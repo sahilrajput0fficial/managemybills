@@ -1,5 +1,5 @@
-import { NavLink } from 'react-router-dom';
-import { useState } from 'react';
+import { NavLink, useLocation } from 'react-router-dom';
+import React, { useState, useEffect } from 'react';
 
 const SidebarItem = ({ icon, label, to = "#", isCollapsed = false }) => {
   const [showTooltip, setShowTooltip] = useState(false);
@@ -38,14 +38,39 @@ const SidebarItem = ({ icon, label, to = "#", isCollapsed = false }) => {
 };
 
 const NavGroup = ({ title, children, isCollapsed = false }) => {
+  const [isExpanded, setIsExpanded] = useState(true);
+  const location = useLocation();
+
+  // Auto-expand if a child route is active
+  useEffect(() => {
+    const hasActiveChild = React.Children.toArray(children).some(
+      (child) => child.props.to && location.pathname.startsWith(child.props.to)
+    );
+    if (hasActiveChild) {
+      setIsExpanded(true);
+    }
+  }, [location.pathname, children]);
+
+  if (isCollapsed) {
+    return (
+      <div className="flex flex-col gap-1">
+        {children}
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-1">
-      {!isCollapsed && (
-        <p className="px-3 text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-2">
-          {title}
-        </p>
-      )}
-      <div className="flex flex-col gap-1">
+      <button
+        onClick={() => setIsExpanded(!isExpanded)}
+        className="w-full flex items-center justify-between px-3 text-[10px] font-black text-slate-400 uppercase tracking-widest mb-2 hover:text-slate-600 dark:hover:text-slate-200 transition-colors group"
+      >
+        <span>{title}</span>
+        <span className={`material-symbols-outlined text-xs transition-transform duration-300 ${isExpanded ? 'rotate-180' : ''}`}>
+          expand_more
+        </span>
+      </button>
+      <div className={`flex flex-col gap-1 overflow-hidden transition-all duration-300 ${isExpanded ? 'max-h-[500px] opacity-100' : 'max-h-0 opacity-0'}`}>
         {children}
       </div>
     </div>
@@ -82,19 +107,34 @@ const Sidebar = ({ isCollapsed, onToggle }) => {
 
         <hr className="border-slate-100 dark:border-slate-800 mx-1 opacity-50" />
 
+
+
+        <NavGroup title="Parties" isCollapsed={isCollapsed}>
+          <SidebarItem icon="group" label="Customers" to="/parties/customers" isCollapsed={isCollapsed} />
+          <SidebarItem icon="local_shipping" label="Suppliers" to="/parties/suppliers" isCollapsed={isCollapsed} />
+          <SidebarItem icon="menu_book" label="Party Ledger" to="/parties/ledger" isCollapsed={isCollapsed} />
+          <SidebarItem icon="analytics" label="Statements" to="/parties/statements" isCollapsed={isCollapsed} />
+          <SidebarItem icon="account_balance_wallet" label="Outstanding" to="/parties/outstanding" isCollapsed={isCollapsed} />
+        </NavGroup>
+
+        <hr className="border-slate-100 dark:border-slate-800 mx-1 opacity-50" />
+
         <NavGroup title="Sales" isCollapsed={isCollapsed}>
-          <SidebarItem icon="description" label="Invoices" to="/sales/invoices" isCollapsed={isCollapsed} />
-          <SidebarItem icon="request_quote" label="Estimates" to="/sales/estimates" isCollapsed={isCollapsed} />
-          <SidebarItem icon="shopping_cart" label="Orders" to="/sales/orders" isCollapsed={isCollapsed} />
-          <SidebarItem icon="payments" label="Payments" to="/sales/payments" isCollapsed={isCollapsed} />
-          <SidebarItem icon="assignment_return" label="Returns" to="/sales/returns" isCollapsed={isCollapsed} />
+          <SidebarItem icon="description" label="Sales Invoices" to="/sales/invoices" isCollapsed={isCollapsed} />
+          <SidebarItem icon="request_quote" label="Estimates/Quotations" to="/sales/estimates" isCollapsed={isCollapsed} />
+          <SidebarItem icon="shopping_cart" label="Sales Orders" to="/sales/orders" isCollapsed={isCollapsed} />
+          <SidebarItem icon="payments" label="Payments In" to="/sales/payments" isCollapsed={isCollapsed} />
+          <SidebarItem icon="assignment_return" label="Sales Returns" to="/sales/returns" isCollapsed={isCollapsed} />
         </NavGroup>
 
         <hr className="border-slate-100 dark:border-slate-800 mx-1 opacity-50" />
 
         <NavGroup title="Purchases" isCollapsed={isCollapsed}>
-          <SidebarItem icon="receipt" label="Bills" isCollapsed={isCollapsed} />
-          <SidebarItem icon="order_approve" label="Purchase Orders" isCollapsed={isCollapsed} />
+          <SidebarItem icon="receipt" label="Purchase Bill" to="/purchase/bills" isCollapsed={isCollapsed} />
+          <SidebarItem icon="payments" label="Payment Out" to="/purchase/payments" isCollapsed={isCollapsed} />
+          <SidebarItem icon="order_approve" label="Purchase Order" to="/purchase/orders" isCollapsed={isCollapsed} />
+          <SidebarItem icon="assignment_return" label="Purchase Return" to="/purchase/returns" isCollapsed={isCollapsed} />
+          <SidebarItem icon="menu_book" label="Vendor Ledger" to="/purchase/vendor-ledger" isCollapsed={isCollapsed} />
         </NavGroup>
 
         <hr className="border-slate-100 dark:border-slate-800 mx-1 opacity-50" />
@@ -111,12 +151,7 @@ const Sidebar = ({ isCollapsed, onToggle }) => {
           <SidebarItem icon="notification_important" label="Low Stock Alert" to="/inventory/low-stock" isCollapsed={isCollapsed} />
         </NavGroup>
 
-        <hr className="border-slate-100 dark:border-slate-800 mx-1 opacity-50" />
 
-        <NavGroup title="Parties" isCollapsed={isCollapsed}>
-          <SidebarItem icon="group" label="Customers" isCollapsed={isCollapsed} />
-          <SidebarItem icon="local_shipping" label="Suppliers" isCollapsed={isCollapsed} />
-        </NavGroup>
 
         <hr className="border-slate-100 dark:border-slate-800 mx-1 opacity-50" />
 

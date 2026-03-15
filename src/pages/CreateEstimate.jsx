@@ -423,8 +423,8 @@ const CreateEstimate = ({ onSave, onCancel, initialEstimateNumber = 'EST-0001' }
               <div className="bg-emerald-500 p-6 flex justify-between items-center transition-all duration-300 relative overflow-hidden group">
                 <div className="absolute inset-0 bg-white/10 translate-y-full group-hover:translate-y-0 transition-transform duration-500"></div>
                 <div className="relative z-10 flex flex-col">
-                  <span className="text-[10px] font-black text-white/70 uppercase tracking-widest">Valuations</span>
-                  <span className="text-sm font-bold text-white">Projected Value</span>
+                  <span className="text-[10px] font-black text-white/70 uppercase tracking-widest">Quotation Balance</span>
+                  <span className="text-sm font-bold text-white">Total Estimate</span>
                 </div>
                 <div className="relative z-10 text-right">
                   <span className="text-2xl font-black text-white tabular-nums">₹ {totals.grandTotal.toFixed(2)}</span>

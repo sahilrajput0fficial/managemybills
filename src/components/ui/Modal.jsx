@@ -16,7 +16,7 @@ const Modal = ({ isOpen, onClose, title, children, footer, maxWidth = 'max-w-md'
           <span className="material-symbols-outlined text-[22px] font-bold group-hover:rotate-90 transition-transform duration-300">close</span>
         </button>
 
-        {title && <h3 className="font-extrabold text-xl mb-6 pr-12 text-slate-900 dark:text-slate-100">{title}</h3>}
+        {title && <div className="font-extrabold text-xl mb-6 pr-12 text-slate-900 dark:text-slate-100">{title}</div>}
         <div className="mb-8">{children}</div>
         {footer && <div className="flex gap-4 pt-6 border-t border-slate-100 dark:border-slate-800">{footer}</div>}
       </div>

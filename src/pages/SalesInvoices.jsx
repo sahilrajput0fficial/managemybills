@@ -5,6 +5,7 @@ import SalesFilters from '../components/sales/SalesFilters';
 import InvoiceTable from '../components/sales/InvoiceTable';
 import BulkActionBar from '../components/ui/BulkActionBar';
 import Pagination from '../components/ui/Pagination';
+import ExportOptions from '../components/ui/ExportOptions';
 const SalesInvoices = () => {
   const [isCreating, setIsCreating] = useState(false);
   const [selectedInvoices, setSelectedInvoices] = useState([]);
@@ -142,25 +143,7 @@ const SalesInvoices = () => {
           <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">Manage and track your customer billing.</p>
         </div>
         <div className="flex items-center gap-4">
-          <div className="flex bg-white dark:bg-slate-800 rounded-lg border border-slate-200 dark:border-slate-700 p-1 shadow-sm transition-colors duration-300">
-            <button
-              onClick={() => handleExport('csv')}
-              className="px-3 py-1.5 text-xs font-bold text-slate-600 dark:text-slate-400 hover:text-primary transition-colors flex items-center gap-2"
-              title="Export CSV"
-            >
-              <span className="material-symbols-outlined text-lg font-bold">csv</span>
-              CSV
-            </button>
-            <div className="w-px h-4 bg-slate-200 dark:bg-slate-700 self-center mx-1"></div>
-            <button
-              onClick={() => handleExport('pdf')}
-              className="px-3 py-1.5 text-xs font-bold text-slate-600 dark:text-slate-400 hover:text-primary transition-colors flex items-center gap-2"
-              title="Download PDF"
-            >
-              <span className="material-symbols-outlined text-lg font-bold">picture_as_pdf</span>
-              PDF
-            </button>
-          </div>
+          <ExportOptions onExport={handleExport} />
 
           <Button variant="outline" className="shadow-sm bg-white dark:bg-slate-800" onClick={handleImport}>
             <span className="material-symbols-outlined text-lg text-slate-400 mr-2">upload</span>

@@ -83,17 +83,26 @@ const RecordPaymentInModal = ({ isOpen, onClose, onSave }) => {
       maxWidth="max-w-2xl"
       footer={
         <div className="flex flex-col gap-4 w-full">
-          <div className="bg-blue-50 dark:bg-blue-900/10 p-3 rounded-xl border border-blue-100 dark:border-blue-900/20 flex items-start gap-3">
-            <span className="material-symbols-outlined text-blue-500 text-[20px]">info</span>
-            <p className="text-[11px] text-blue-700 dark:text-blue-400 font-medium leading-relaxed">
-              Tip: Recording a payment automatically updates the party's ledger and adjusts your cash/bank balances in real-time.
-            </p>
-          </div>
-          <div className="flex justify-end gap-3">
-            <Button variant="outline" onClick={onClose} className="px-6 h-11 text-sm font-bold border-slate-200">Cancel</Button>
-            <Button onClick={handleSave} className="px-10 h-11 text-sm font-bold shadow-lg shadow-primary/20 bg-primary hover:bg-primary/90">
-              RECORD PAYMENT IN
-            </Button>
+          <div className="flex items-center justify-between px-1">
+            <div className="hidden sm:flex items-center gap-6">
+              <div className="flex items-center gap-2 text-[10px] font-bold text-slate-400 uppercase tracking-widest">
+                <kbd className="px-1.5 py-0.5 bg-slate-100 dark:bg-slate-800 rounded border-b-2 border-slate-300 dark:border-slate-700 font-black">CTRL</kbd>
+                <span>+</span>
+                <kbd className="px-1.5 py-0.5 bg-slate-100 dark:bg-slate-800 rounded border-b-2 border-slate-300 dark:border-slate-700 font-black">S</kbd>
+                <span className="ml-1">Quick Save</span>
+              </div>
+              <div className="flex items-center gap-2 text-[10px] font-bold text-slate-400 uppercase tracking-widest">
+                <kbd className="px-1.5 py-0.5 bg-slate-100 dark:bg-slate-800 rounded border-b-2 border-slate-300 dark:border-slate-700 font-black">ESC</kbd>
+                <span className="ml-1">Discard</span>
+              </div>
+            </div>
+            <div className="flex gap-3 ml-auto">
+              <Button variant="outline" onClick={onClose} className="px-6 h-11 text-[10px] font-black uppercase tracking-widest border-slate-200 dark:border-slate-700">Discard</Button>
+              <Button onClick={handleSave} className="px-10 h-11 text-[10px] font-black uppercase tracking-[0.2em] shadow-lg shadow-primary/20 bg-primary hover:bg-primary/90 rounded-xl">
+                <span className="material-symbols-outlined text-lg mr-2">check_circle</span>
+                Record Payment
+              </Button>
+            </div>
           </div>
         </div>
       }

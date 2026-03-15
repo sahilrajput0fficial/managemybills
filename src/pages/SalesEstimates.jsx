@@ -8,6 +8,7 @@ import Checkbox from '../components/ui/Checkbox';
 import BulkActionBar from '../components/ui/BulkActionBar';
 import Pagination from '../components/ui/Pagination';
 import CreateEstimate from './CreateEstimate';
+import ExportOptions from '../components/ui/ExportOptions';
 
 const SalesEstimates = () => {
   const [isCreating, setIsCreating] = useState(false);
@@ -19,11 +20,11 @@ const SalesEstimates = () => {
   const itemsPerPage = 5;
   
   const estimates = useMemo(() => [
-    { id: 'EST-2023-001', customer: 'Acme Corp', date: 'Oct 12, 2023', expiryDate: 'Oct 26, 2023', amount: 1200.00, status: 'sent' },
-    { id: 'EST-2023-002', customer: 'Global Industries', date: 'Sep 15, 2023', expiryDate: 'Sep 29, 2023', amount: 4550.00, status: 'accepted' },
-    { id: 'EST-2023-003', customer: 'Stark Ventures', date: 'Oct 18, 2023', expiryDate: 'Nov 01, 2023', amount: 890.00, status: 'draft' },
-    { id: 'EST-2023-004', customer: 'Wayne Ent.', date: 'Oct 20, 2023', expiryDate: 'Nov 03, 2023', amount: 2100.00, status: 'expired' },
-    { id: 'EST-2023-005', customer: 'Cyberdyne Systems', date: 'Oct 05, 2023', expiryDate: 'Oct 19, 2023', amount: 500.00, status: 'declined' },
+    { id: 'EST-2023-001', customer: 'Acme Corp', date: 'Oct 12, 2023', expiryDate: 'Oct 26, 2023', amount: 1200.00, tdsAmt: 24.00, balanceDue: 0.00, status: 'sent', features: [] },
+    { id: 'EST-2023-002', customer: 'Global Industries', date: 'Sep 15, 2023', expiryDate: 'Sep 29, 2023', amount: 4550.00, tdsAmt: 0.00, balanceDue: 4550.00, status: 'accepted', features: ['urgent'] },
+    { id: 'EST-2023-003', customer: 'Stark Ventures', date: 'Oct 18, 2023', expiryDate: 'Nov 01, 2023', amount: 890.00, tdsAmt: 17.80, balanceDue: 872.20, status: 'draft', features: [] },
+    { id: 'EST-2023-004', customer: 'Wayne Ent.', date: 'Oct 20, 2023', expiryDate: 'Nov 03, 2023', amount: 2100.00, tdsAmt: 42.00, balanceDue: 2058.00, status: 'expired', features: [] },
+    { id: 'EST-2023-005', customer: 'Cyberdyne Systems', date: 'Oct 05, 2023', expiryDate: 'Oct 19, 2023', amount: 500.00, tdsAmt: 0.00, balanceDue: 500.00, status: 'declined', features: [] },
   ], []);
 
   const filteredEstimates = useMemo(() => {
@@ -59,8 +60,10 @@ const SalesEstimates = () => {
 
   const totals = useMemo(() => {
     return filteredEstimates.reduce((acc, est) => ({
-      amount: acc.amount + est.amount
-    }), { amount: 0 });
+      amount: acc.amount + est.amount,
+      tdsAmt: acc.tdsAmt + est.tdsAmt,
+      balanceDue: acc.balanceDue + est.balanceDue
+    }), { amount: 0, tdsAmt: 0, balanceDue: 0 });
   }, [filteredEstimates]);
 
   const handleSelection = (id) => {
@@ -122,10 +125,7 @@ const SalesEstimates = () => {
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">{filteredEstimates.length} Estimates found</p>
         </div>
         <div className="flex items-center gap-2">
-          <Button variant="secondary" className="h-9 px-3 shadow-sm">
-            <span className="material-symbols-outlined text-[18px] mr-1.5 font-bold text-red-500">picture_as_pdf</span>
-            Export PDF
-          </Button>
+          <ExportOptions onExport={(type) => alert(`Exporting Estimates as ${type}...`)} />
           <Button variant="primary" className="h-9 px-4 shadow-md shadow-primary/10" onClick={() => setIsCreating(true)}>
             <span className="material-symbols-outlined text-[18px] mr-1.5 font-bold">add_circle</span>
             New Estimate
@@ -150,11 +150,13 @@ const SalesEstimates = () => {
           <THead className="bg-slate-50/50 dark:bg-slate-800/20">
             <TR className="border-b border-slate-100 dark:border-slate-800">
               <TH className="w-12"><Checkbox checked={selectedItems.length === filteredEstimates.length && filteredEstimates.length > 0} onChange={handleSelectAll} /></TH>
-              <TH className="text-[10px] font-black uppercase tracking-widest text-slate-500 py-3 text-left">EST #</TH>
-              <TH className="text-[10px] font-black uppercase tracking-widest text-slate-500 py-3 text-left">Customer</TH>
-              <TH className="text-[10px] font-black uppercase tracking-widest text-slate-500 py-3 text-center">Date</TH>
-              <TH className="text-[10px] font-black uppercase tracking-widest text-slate-500 py-3 text-center">Expiry</TH>
+              <TH className="text-[10px] font-black uppercase tracking-widest text-slate-500 py-3 text-left">Date</TH>
+              <TH className="text-[10px] font-black uppercase tracking-widest text-slate-500 py-3 text-left">ESTIMATE #</TH>
+              <TH className="text-[10px] font-black uppercase tracking-widest text-slate-500 py-3 text-left">Party Name</TH>
+              <TH className="text-[10px] font-black uppercase tracking-widest text-slate-500 py-3 text-center">Features</TH>
               <TH className="text-[10px] font-black uppercase tracking-widest text-slate-500 py-3 text-right">Amount</TH>
+              <TH className="text-[10px] font-black uppercase tracking-widest text-slate-500 py-3 text-right">TDS AMT</TH>
+              <TH className="text-[10px] font-black uppercase tracking-widest text-slate-500 py-3 text-right">Balance Due</TH>
               <TH className="text-[10px] font-black uppercase tracking-widest text-slate-500 py-3 text-center">Status</TH>
               <TH className="text-[10px] font-black uppercase tracking-widest text-slate-500 py-3 text-right">Actions</TH>
             </TR>
@@ -168,11 +170,20 @@ const SalesEstimates = () => {
                 }`}
               >
                 <TD className="w-12"><Checkbox checked={selectedItems.includes(est.id)} onChange={() => handleSelection(est.id)} /></TD>
+                <TD className="text-xs font-semibold text-slate-500">{est.date}</TD>
                 <TD className={`py-4 font-bold text-sm ${est.status === 'declined' ? 'text-slate-400 line-through' : 'text-primary'}`}>{est.id}</TD>
                 <TD className="py-4 font-bold text-slate-900 dark:text-slate-100 text-sm">{est.customer}</TD>
-                <TD className="text-center text-xs font-semibold text-slate-500">{est.date}</TD>
-                <TD className={`text-center text-xs font-semibold ${est.status === 'expired' ? 'text-rose-500' : 'text-slate-500'}`}>{est.expiryDate}</TD>
+                <TD className="text-center">
+                  <div className="flex justify-center gap-1">
+                    {est.features.map((feature, idx) => (
+                      <span key={idx} className="size-2 rounded-full bg-primary" title={feature}></span>
+                    ))}
+                    {est.features.length === 0 && <span className="text-slate-300">—</span>}
+                  </div>
+                </TD>
                 <TD className="text-right font-black text-slate-900 dark:text-white text-sm">{formatCurrency(est.amount)}</TD>
+                <TD className="text-right text-xs font-bold text-slate-400 italic">{formatCurrency(est.tdsAmt)}</TD>
+                <TD className="text-right font-black text-primary text-sm">{formatCurrency(est.balanceDue)}</TD>
                 <TD className="text-center">
                   <Badge variant={est.status}>
                     {est.status.charAt(0).toUpperCase() + est.status.slice(1)}
@@ -192,10 +203,12 @@ const SalesEstimates = () => {
             ))}
             {/* Total Row */}
             {filteredEstimates.length > 0 && (
-              <TR className="bg-slate-50/80 dark:bg-slate-900/80 font-black border-t-2 border-slate-200 dark:border-slate-700 text-sm">
-                <TD className="px-6 py-4" colSpan={5}>Total</TD>
-                <TD className="px-6 py-4 text-right text-primary">{formatCurrency(totals.amount)}</TD>
-                <TD className="px-6 py-4" colSpan={2}></TD>
+              <TR className="bg-slate-50/80 dark:bg-slate-900/80 font-black border-t-2 border-slate-200 dark:border-slate-700 text-sm text-right">
+                <TD className="px-6 py-4 text-left" colSpan={5}>Total</TD>
+                <TD className="px-6 py-2 py-4 text-slate-900 dark:text-white">{formatCurrency(totals.amount)}</TD>
+                <TD className="px-6 py-2 py-4 text-slate-400 italic">{formatCurrency(totals.tdsAmt)}</TD>
+                <TD className="px-6 py-2 py-4 text-primary">{formatCurrency(totals.balanceDue)}</TD>
+                <TD className="px-6 py-4 text-left" colSpan={2}></TD>
               </TR>
             )}
           </TBody>

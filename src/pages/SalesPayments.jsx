@@ -19,11 +19,11 @@ const SalesPayments = () => {
   const itemsPerPage = 5;
   
   const payments = useMemo(() => [
-    { id: 'PAY-2023-001', customer: 'Acme Corp', date: 'Oct 12, 2023', invoiceNo: 'INV-2023-001', amount: 1200.00, mode: 'Cash', status: 'received' },
-    { id: 'PAY-2023-002', customer: 'Global Industries', date: 'Sep 15, 2023', invoiceNo: 'INV-2023-002', amount: 4550.00, mode: 'Bank Transfer', status: 'received' },
-    { id: 'PAY-2023-003', customer: 'Stark Ventures', date: 'Oct 18, 2023', invoiceNo: 'INV-2023-003', amount: 890.00, mode: 'UPI', status: 'pending' },
-    { id: 'PAY-2023-004', customer: 'Wayne Ent.', date: 'Oct 20, 2023', invoiceNo: 'INV-2023-004', amount: 2100.00, mode: 'Cheque', status: 'received' },
-    { id: 'PAY-2023-005', customer: 'Cyberdyne Systems', date: 'Oct 05, 2023', invoiceNo: 'INV-2023-005', amount: 500.00, mode: 'Cash', status: 'cancelled' },
+    { id: 'PAY-2023-001', customer: 'Acme Corp', date: 'Oct 12, 2023', invoiceNo: 'INV-2023-001', amount: 1200.00, tdsAmt: 24.00, balanceDue: 0.00, status: 'received', features: [] },
+    { id: 'PAY-2023-002', customer: 'Global Industries', date: 'Sep 15, 2023', invoiceNo: 'INV-2023-002', amount: 4550.00, tdsAmt: 0.00, balanceDue: 0.00, status: 'received', features: ['priority'] },
+    { id: 'PAY-2023-003', customer: 'Stark Ventures', date: 'Oct 18, 2023', invoiceNo: 'INV-2023-003', amount: 890.00, tdsAmt: 17.80, balanceDue: 0.00, status: 'pending', features: [] },
+    { id: 'PAY-2023-004', customer: 'Wayne Ent.', date: 'Oct 20, 2023', invoiceNo: 'INV-2023-004', amount: 2100.00, tdsAmt: 42.00, balanceDue: 0.00, status: 'received', features: [] },
+    { id: 'PAY-2023-005', customer: 'Cyberdyne Systems', date: 'Oct 05, 2023', invoiceNo: 'INV-2023-005', amount: 500.00, tdsAmt: 0.00, balanceDue: 500.00, status: 'cancelled', features: [] },
   ], []);
 
   const filteredPayments = useMemo(() => {
@@ -60,8 +60,10 @@ const SalesPayments = () => {
 
   const totals = useMemo(() => {
     return filteredPayments.reduce((acc, pay) => ({
-      amount: acc.amount + pay.amount
-    }), { amount: 0 });
+      amount: acc.amount + pay.amount,
+      tdsAmt: acc.tdsAmt + (pay.tdsAmt || 0),
+      balanceDue: acc.balanceDue + (pay.balanceDue || 0)
+    }), { amount: 0, tdsAmt: 0, balanceDue: 0 });
   }, [filteredPayments]);
 
   const handleSelection = (id) => {
@@ -142,12 +144,13 @@ const SalesPayments = () => {
           <THead className="bg-slate-50/50 dark:bg-slate-800/20">
             <TR className="border-b border-slate-100 dark:border-slate-800">
               <TH className="w-12"><Checkbox checked={selectedItems.length === filteredPayments.length && filteredPayments.length > 0} onChange={handleSelectAll} /></TH>
-              <TH className="text-[10px] font-black uppercase tracking-widest text-slate-500 py-3 text-left">PAYMENT #</TH>
-              <TH className="text-[10px] font-black uppercase tracking-widest text-slate-500 py-3 text-left">Customer</TH>
-              <TH className="text-[10px] font-black uppercase tracking-widest text-slate-500 py-3 text-center">Date</TH>
-              <TH className="text-[10px] font-black uppercase tracking-widest text-slate-500 py-3 text-center">Invoice #</TH>
-              <TH className="text-[10px] font-black uppercase tracking-widest text-slate-500 py-3 text-center">Mode</TH>
+              <TH className="text-[10px] font-black uppercase tracking-widest text-slate-500 py-3 text-left">Date</TH>
+              <TH className="text-[10px] font-black uppercase tracking-widest text-slate-500 py-3 text-left">RECEIPT #</TH>
+              <TH className="text-[10px] font-black uppercase tracking-widest text-slate-500 py-3 text-left">Party Name</TH>
+              <TH className="text-[10px] font-black uppercase tracking-widest text-slate-500 py-3 text-center">Features</TH>
               <TH className="text-[10px] font-black uppercase tracking-widest text-slate-500 py-3 text-right">Amount</TH>
+              <TH className="text-[10px] font-black uppercase tracking-widest text-slate-500 py-3 text-right">TDS AMT</TH>
+              <TH className="text-[10px] font-black uppercase tracking-widest text-slate-500 py-3 text-right">Balance Due</TH>
               <TH className="text-[10px] font-black uppercase tracking-widest text-slate-500 py-3 text-center">Status</TH>
               <TH className="text-[10px] font-black uppercase tracking-widest text-slate-500 py-3 text-right">Actions</TH>
             </TR>
@@ -161,14 +164,20 @@ const SalesPayments = () => {
                 }`}
               >
                 <TD className="w-12"><Checkbox checked={selectedItems.includes(payment.id)} onChange={() => handleSelection(payment.id)} /></TD>
+                <TD className="text-xs font-semibold text-slate-500">{payment.date}</TD>
                 <TD className={`py-4 font-bold text-sm ${payment.status === 'cancelled' ? 'text-slate-400 line-through' : 'text-primary'}`}>{payment.id}</TD>
                 <TD className="py-4 font-bold text-slate-900 dark:text-slate-100 text-sm">{payment.customer}</TD>
-                <TD className="text-center text-xs font-semibold text-slate-500">{payment.date}</TD>
-                <TD className="text-center text-xs font-bold text-slate-500">{payment.invoiceNo}</TD>
                 <TD className="text-center">
-                  <span className="px-2 py-0.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 text-[10px] font-bold">{payment.mode}</span>
+                  <div className="flex justify-center gap-1">
+                    {payment.features && payment.features.map((feature, idx) => (
+                      <span key={idx} className="size-2 rounded-full bg-primary" title={feature}></span>
+                    ))}
+                    {(!payment.features || payment.features.length === 0) && <span className="text-slate-300">—</span>}
+                  </div>
                 </TD>
                 <TD className="text-right font-black text-emerald-600 dark:text-emerald-400 text-sm">{formatCurrency(payment.amount)}</TD>
+                <TD className="text-right text-xs font-bold text-slate-400 italic">{formatCurrency(payment.tdsAmt)}</TD>
+                <TD className="text-right font-black text-primary text-sm">{formatCurrency(payment.balanceDue)}</TD>
                 <TD className="text-center">
                   <Badge variant={payment.status === 'received' ? 'paid' : payment.status}>
                     {payment.status.charAt(0).toUpperCase() + payment.status.slice(1)}
@@ -188,10 +197,12 @@ const SalesPayments = () => {
             ))}
             {/* Total Row */}
             {filteredPayments.length > 0 && (
-              <TR className="bg-slate-50/80 dark:bg-slate-900/80 font-black border-t-2 border-slate-200 dark:border-slate-700 text-sm">
-                <TD className="px-6 py-4" colSpan={6}>Total</TD>
-                <TD className="px-6 py-4 text-right text-emerald-600 dark:text-emerald-400">{formatCurrency(totals.amount)}</TD>
-                <TD className="px-6 py-4" colSpan={2}></TD>
+              <TR className="bg-slate-50/80 dark:bg-slate-900/80 font-black border-t-2 border-slate-200 dark:border-slate-700 text-sm text-right">
+                <TD className="px-6 py-4 text-left" colSpan={5}>Total</TD>
+                <TD className="px-6 py-2 py-4 text-emerald-600 dark:text-emerald-400">{formatCurrency(totals.amount)}</TD>
+                <TD className="px-6 py-2 py-4 text-slate-400 italic">{formatCurrency(totals.tdsAmt)}</TD>
+                <TD className="px-6 py-2 py-4 text-primary">{formatCurrency(totals.balanceDue)}</TD>
+                <TD className="px-6 py-4 text-left" colSpan={2}></TD>
               </TR>
             )}
           </TBody>

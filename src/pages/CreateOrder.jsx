@@ -362,27 +362,36 @@ const CreateOrder = ({ onSave, onCancel, initialOrderNumber = 'SO-0001' }) => {
             <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xl overflow-hidden transition-all duration-300">
               <div className="p-6 space-y-5">
                 <div className="flex justify-between items-center text-[10px] font-bold text-slate-500 uppercase tracking-[0.2em]">
-                  <span>Subtotal</span>
+                  <span>Subtotal Amount</span>
                   <span className="text-slate-900 dark:text-white tabular-nums">₹ {totals.subtotal.toFixed(2)}</span>
                 </div>
                 <div className="flex justify-between items-center text-[10px] font-bold text-slate-500 uppercase tracking-[0.2em]">
-                  <span>Total GST</span>
-                  <span className="text-slate-900 dark:text-white tabular-nums">₹ {totals.totalGST.toFixed(2)}</span>
+                  <span>Taxable Value</span>
+                  <span className="text-slate-900 dark:text-white tabular-nums">₹ {totals.totalTaxable.toFixed(2)}</span>
+                </div>
+                <div className="flex justify-between items-center text-[10px] font-bold text-slate-500 uppercase tracking-[0.2em]">
+                  <span>Total Tax ({orderData.gstType})</span>
+                  <span className="text-slate-900 dark:text-white tabular-nums">+ ₹ {totals.totalGST.toFixed(2)}</span>
                 </div>
                 <div className="pt-6 border-t border-slate-100 dark:border-slate-800 flex justify-between items-end">
                   <div className="space-y-1">
                     <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Order Amount</p>
-                    <span className="text-xs font-bold text-primary bg-primary/10 px-2 py-0.5 rounded uppercase">Total</span>
+                    <span className="text-xs font-bold text-primary bg-primary/10 px-2 py-0.5 rounded uppercase">Final</span>
                   </div>
                   <div className="text-right">
+                    <span className="block text-[10px] font-bold text-slate-400 uppercase mb-1">Grand Total</span>
                     <span className="text-3xl font-black text-slate-900 dark:text-white tracking-tighter tabular-nums">₹ {totals.grandTotal.toFixed(2)}</span>
                   </div>
                 </div>
               </div>
-              <div className="bg-primary p-6 flex justify-between items-center relative overflow-hidden group">
+              <div className="bg-emerald-500 p-6 flex justify-between items-center transition-all duration-300 relative overflow-hidden group">
+                <div className="absolute inset-0 bg-white/10 translate-y-full group-hover:translate-y-0 transition-transform duration-500"></div>
                 <div className="relative z-10 flex flex-col">
-                  <span className="text-[10px] font-black text-white/70 uppercase tracking-widest">Action</span>
-                  <span className="text-sm font-bold text-white uppercase">Confirm Sales Order</span>
+                  <span className="text-[10px] font-black text-white/70 uppercase tracking-widest">Order Balance</span>
+                  <span className="text-sm font-bold text-white">Remaining Balance</span>
+                </div>
+                <div className="relative z-10 text-right">
+                  <span className="text-2xl font-black text-white tabular-nums">₹ {totals.balanceDue.toFixed(2)}</span>
                 </div>
               </div>
             </div>
@@ -391,12 +400,40 @@ const CreateOrder = ({ onSave, onCancel, initialOrderNumber = 'SO-0001' }) => {
 
         {/* Footer Bar */}
         <footer className="fixed bottom-0 left-0 right-0 bg-white/90 dark:bg-slate-900/90 backdrop-blur-xl border-t border-slate-200 dark:border-slate-800 px-8 py-4 flex items-center justify-between z-50 shadow-[0_-10px_40px_-15px_rgba(0,0,0,0.1)]">
-          <div className="flex items-center gap-4">
-            <Button type="button" variant="outline" onClick={onCancel}>Discard</Button>
+          <div className="hidden lg:flex items-center gap-8">
+            <div className="flex items-center gap-3">
+              <div className="flex items-center gap-1">
+                <kbd className="px-2 py-1 bg-slate-100 dark:bg-slate-800 rounded border-b-2 border-slate-300 dark:border-slate-700 text-[10px] font-black text-slate-600 dark:text-slate-300">CTRL</kbd>
+                <span className="text-slate-400 font-bold">+</span>
+                <kbd className="px-2 py-1 bg-slate-100 dark:bg-slate-800 rounded border-b-2 border-slate-300 dark:border-slate-700 text-[10px] font-black text-slate-600 dark:text-slate-300">S</kbd>
+              </div>
+              <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Quick Save</span>
+            </div>
+            <div className="w-px h-4 bg-slate-200 dark:bg-slate-800"></div>
+            <div className="flex items-center gap-3">
+              <kbd className="px-2 py-1 bg-slate-100 dark:bg-slate-800 rounded border-b-2 border-slate-300 dark:border-slate-700 text-[10px] font-black text-slate-600 dark:text-slate-300">ESC</kbd>
+              <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Discard</span>
+            </div>
           </div>
           <div className="flex items-center gap-4 w-full lg:w-auto justify-end">
-            <Button variant="secondary">Save Draft</Button>
-            <Button type="submit" variant="primary" className="w-full lg:w-48">Confirm Order</Button>
+            <div className="flex items-center gap-2 flex-1 lg:flex-none">
+              <Button 
+                type="button"
+                variant="secondary"
+                className="flex-1 lg:flex-none uppercase tracking-widest text-[10px] h-11 px-6 rounded-xl border-slate-200 dark:border-slate-700 shadow-sm"
+              >
+                <span className="material-symbols-outlined text-lg">share</span> Share
+              </Button>
+              <Button 
+                type="button"
+                variant="secondary"
+                className="flex-1 lg:flex-none uppercase tracking-widest text-[10px] h-11 px-6 rounded-xl border-slate-200 dark:border-slate-700 shadow-sm"
+              >
+                <span className="material-symbols-outlined text-lg">picture_as_pdf</span> PDF
+              </Button>
+            </div>
+            <Button type="button" variant="outline" onClick={onCancel} className="uppercase tracking-widest text-[10px] h-11 px-6 rounded-xl">Discard</Button>
+            <Button type="submit" variant="primary" className="w-full lg:w-48 h-11 shadow-lg shadow-primary/25 uppercase tracking-[0.2em] text-[10px] font-black rounded-xl">Confirm Order</Button>
           </div>
         </footer>
       </form>

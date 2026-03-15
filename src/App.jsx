@@ -25,6 +25,16 @@ import SalesEstimates from './pages/SalesEstimates';
 import SalesOrders from './pages/SalesOrders';
 import SalesPayments from './pages/SalesPayments';
 import SalesReturns from './pages/SalesReturns';
+import PartiesCustomers from './pages/PartiesCustomers';
+import PartiesSuppliers from './pages/PartiesSuppliers';
+import PartiesLedger from './pages/PartiesLedger';
+import PartiesStatements from './pages/PartiesStatements';
+import PartiesOutstanding from './pages/PartiesOutstanding';
+import PurchaseBills from './pages/PurchaseBills';
+import PurchasePayments from './pages/PurchasePayments';
+import PurchaseOrders from './pages/PurchaseOrders';
+import PurchaseReturns from './pages/PurchaseReturns';
+import PurchaseVendorLedger from './pages/PurchaseVendorLedger';
 
 const ComponentLibrary = () => {
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -34,7 +44,7 @@ const ComponentLibrary = () => {
         <h1 className="text-3xl font-extrabold mb-2 text-slate-900 dark:text-white">Component Library</h1>
         <p className="text-slate-500 dark:text-slate-400">Standardized UI components for the NowBilling24 SaaS platform.</p>
       </header>
-      
+
       <section id="buttons">
         <div className="flex items-center gap-3 mb-6">
           <span className="material-symbols-outlined text-primary">smart_button</span>
@@ -59,14 +69,14 @@ const ComponentLibrary = () => {
           <div className="space-y-6">
             <Input label="Company Name" placeholder="e.g. Acme Corp" />
             <Input label="Email Address" type="email" icon="mail" placeholder="admin@example.com" />
-            <Select 
-              label="Business Category" 
+            <Select
+              label="Business Category"
               options={[
                 { label: 'Retail', value: 'retail' },
                 { label: 'Service Provider', value: 'service' },
                 { label: 'Manufacturing', value: 'manufacturing' },
                 { label: 'Wholesale', value: 'wholesale' }
-              ]} 
+              ]}
             />
           </div>
           <div className="space-y-6">
@@ -155,9 +165,9 @@ const ComponentLibrary = () => {
         <div className="p-8 bg-white dark:bg-slate-900 rounded-2xl border border-slate-100 dark:border-slate-800 shadow-sm flex flex-col items-center gap-6">
           <p className="text-slate-500">Test our standardized modal implementation with backdrop blur.</p>
           <Button onClick={() => setIsModalOpen(true)}>Open Confirmation Modal</Button>
-          <Modal 
-            isOpen={isModalOpen} 
-            onClose={() => setIsModalOpen(false)} 
+          <Modal
+            isOpen={isModalOpen}
+            onClose={() => setIsModalOpen(false)}
             title="Save Changes?"
             footer={
               <>
@@ -178,8 +188,8 @@ const ComponentLibrary = () => {
           <span className="material-symbols-outlined text-primary">space_dashboard</span>
           <h2 className="text-xl font-bold">Empty States</h2>
         </div>
-        <EmptyState 
-          title="No Invoices Found" 
+        <EmptyState
+          title="No Invoices Found"
           description="You haven't created any invoices yet. Start by adding your first invoice to track your sales."
           onAction={() => alert('New Invoice')}
           actionLabel="Create Invoice"
@@ -195,11 +205,26 @@ function App() {
       <DashboardLayout>
         <Routes>
           <Route path="/" element={<DashboardOverview />} />
+
+          <Route path="/parties/customers" element={<PartiesCustomers />} />
+          <Route path="/parties/suppliers" element={<PartiesSuppliers />} />
+          <Route path="/parties/ledger" element={<PartiesLedger />} />
+          <Route path="/parties/statements" element={<PartiesStatements />} />
+          <Route path="/parties/outstanding" element={<PartiesOutstanding />} />
+
+
           <Route path="/sales/invoices" element={<SalesInvoices />} />
           <Route path="/sales/estimates" element={<SalesEstimates />} />
           <Route path="/sales/orders" element={<SalesOrders />} />
           <Route path="/sales/payments" element={<SalesPayments />} />
           <Route path="/sales/returns" element={<SalesReturns />} />
+
+          <Route path="/purchase/bills" element={<PurchaseBills />} />
+          <Route path="/purchase/payments" element={<PurchasePayments />} />
+          <Route path="/purchase/orders" element={<PurchaseOrders />} />
+          <Route path="/purchase/returns" element={<PurchaseReturns />} />
+          <Route path="/purchase/vendor-ledger" element={<PurchaseVendorLedger />} />
+
           <Route path="/inventory/items" element={<InventoryItems />} />
           <Route path="/inventory/products" element={<Navigate to="/inventory/items" replace />} />
           {/* Inventory Sub-Modules placeholders - Redirecting to items for now */}
@@ -211,7 +236,9 @@ function App() {
           <Route path="/inventory/transfers" element={<InventoryTransfers />} />
           <Route path="/inventory/adjustments" element={<InventoryAdjustments />} />
           <Route path="/inventory/low-stock" element={<InventoryAlerts />} />
-          
+
+
+
           <Route path="/components" element={<ComponentLibrary />} />
           {/* Fallback */}
           <Route path="*" element={<Navigate to="/" replace />} />

@@ -8,6 +8,7 @@ import Dropdown from '../components/ui/Dropdown';
 import Checkbox from '../components/ui/Checkbox';
 import BulkActionBar from '../components/ui/BulkActionBar';
 import Pagination from '../components/ui/Pagination';
+import ExportOptions from '../components/ui/ExportOptions';
 
 const SalesOrders = () => {
   const [isCreating, setIsCreating] = useState(false);
@@ -18,11 +19,11 @@ const SalesOrders = () => {
   const [selectedItems, setSelectedItems] = useState([]);
   const itemsPerPage = 5;
     const initialOrders = [
-    { id: 'SO-2023-001', customer: 'Acme Corp', date: 'Oct 12, 2023', shipDate: 'Oct 20, 2023', amount: 1200.00, status: 'confirmed' },
-    { id: 'SO-2023-002', customer: 'Global Industries', date: 'Sep 15, 2023', shipDate: 'Sep-25, 2023', amount: 4550.00, status: 'shipped' },
-    { id: 'SO-2023-003', customer: 'Stark Ventures', date: 'Oct 18, 2023', shipDate: 'Oct 28, 2023', amount: 890.00, status: 'pending' },
-    { id: 'SO-2023-004', customer: 'Wayne Ent.', date: 'Oct 20, 2023', shipDate: 'Oct 30, 2023', amount: 2100.00, status: 'cancelled' },
-    { id: 'SO-2023-005', customer: 'Cyberdyne Systems', date: 'Oct 05, 2023', shipDate: 'Oct 15, 2023', amount: 500.00, status: 'delivered' },
+    { id: 'SO-2023-001', customer: 'Acme Corp', date: 'Oct 12, 2023', shipDate: 'Oct 20, 2023', amount: 1200.00, tdsAmt: 24.00, balanceDue: 0.00, status: 'confirmed', features: [] },
+    { id: 'SO-2023-002', customer: 'Global Industries', date: 'Sep 15, 2023', shipDate: 'Sep-25, 2023', amount: 4550.00, tdsAmt: 0.00, balanceDue: 4550.00, status: 'shipped', features: ['express'] },
+    { id: 'SO-2023-003', customer: 'Stark Ventures', date: 'Oct 18, 2023', shipDate: 'Oct 28, 2023', amount: 890.00, tdsAmt: 17.80, balanceDue: 872.20, status: 'pending', features: [] },
+    { id: 'SO-2023-004', customer: 'Wayne Ent.', date: 'Oct 20, 2023', shipDate: 'Oct 30, 2023', amount: 2100.00, tdsAmt: 42.00, balanceDue: 2058.00, status: 'cancelled', features: [] },
+    { id: 'SO-2023-005', customer: 'Cyberdyne Systems', date: 'Oct 05, 2023', shipDate: 'Oct 15, 2023', amount: 500.00, tdsAmt: 0.00, balanceDue: 500.00, status: 'delivered', features: [] },
   ];
 
   const [orders, setOrders] = useState(initialOrders);
@@ -65,8 +66,10 @@ const SalesOrders = () => {
 
   const totals = useMemo(() => {
     return filteredOrders.reduce((acc, order) => ({
-      amount: acc.amount + order.amount
-    }), { amount: 0 });
+      amount: acc.amount + order.amount,
+      tdsAmt: acc.tdsAmt + (order.tdsAmt || 0),
+      balanceDue: acc.balanceDue + (order.balanceDue || 0)
+    }), { amount: 0, tdsAmt: 0, balanceDue: 0 });
   }, [filteredOrders]);
 
   const handleSelection = (id) => {
@@ -132,10 +135,7 @@ const SalesOrders = () => {
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">{filteredOrders.length} Orders found</p>
         </div>
         <div className="flex items-center gap-2">
-          <Button variant="secondary" className="h-9 px-3 shadow-sm">
-            <span className="material-symbols-outlined text-[18px] mr-1.5 font-bold text-red-500">picture_as_pdf</span>
-            Export PDF
-          </Button>
+          <ExportOptions onExport={(type) => alert(`Exporting Orders as ${type}...`)} />
           <Button variant="primary" className="h-9 px-4 shadow-md shadow-primary/10" onClick={() => setIsCreating(true)}>
             <span className="material-symbols-outlined text-[18px] mr-1.5 font-bold">add_circle</span>
             New Sales Order
@@ -160,11 +160,13 @@ const SalesOrders = () => {
           <THead className="bg-slate-50/50 dark:bg-slate-800/20">
             <TR className="border-b border-slate-100 dark:border-slate-800">
               <TH className="w-12"><Checkbox checked={selectedItems.length === filteredOrders.length && filteredOrders.length > 0} onChange={handleSelectAll} /></TH>
+              <TH className="text-[10px] font-black uppercase tracking-widest text-slate-500 py-3 text-left">Date</TH>
               <TH className="text-[10px] font-black uppercase tracking-widest text-slate-500 py-3 text-left">ORDER #</TH>
-              <TH className="text-[10px] font-black uppercase tracking-widest text-slate-500 py-3 text-left">Customer</TH>
-              <TH className="text-[10px] font-black uppercase tracking-widest text-slate-500 py-3 text-center">Date</TH>
-              <TH className="text-[10px] font-black uppercase tracking-widest text-slate-500 py-3 text-center">Ship Date</TH>
+              <TH className="text-[10px] font-black uppercase tracking-widest text-slate-500 py-3 text-left">Party Name</TH>
+              <TH className="text-[10px] font-black uppercase tracking-widest text-slate-500 py-3 text-center">Features</TH>
               <TH className="text-[10px] font-black uppercase tracking-widest text-slate-500 py-3 text-right">Amount</TH>
+              <TH className="text-[10px] font-black uppercase tracking-widest text-slate-500 py-3 text-right">TDS AMT</TH>
+              <TH className="text-[10px] font-black uppercase tracking-widest text-slate-500 py-3 text-right">Balance Due</TH>
               <TH className="text-[10px] font-black uppercase tracking-widest text-slate-500 py-3 text-center">Status</TH>
               <TH className="text-[10px] font-black uppercase tracking-widest text-slate-500 py-3 text-right">Actions</TH>
             </TR>
@@ -178,11 +180,20 @@ const SalesOrders = () => {
                 }`}
               >
                 <TD className="w-12"><Checkbox checked={selectedItems.includes(order.id)} onChange={() => handleSelection(order.id)} /></TD>
+                <TD className="text-xs font-semibold text-slate-500">{order.date}</TD>
                 <TD className={`py-4 font-bold text-sm ${order.status === 'cancelled' ? 'text-slate-400 line-through' : 'text-primary'}`}>{order.id}</TD>
                 <TD className="py-4 font-bold text-slate-900 dark:text-slate-100 text-sm">{order.customer}</TD>
-                <TD className="text-center text-xs font-semibold text-slate-500">{order.date}</TD>
-                <TD className="text-center text-xs font-semibold text-slate-500">{order.shipDate}</TD>
+                <TD className="text-center">
+                  <div className="flex justify-center gap-1">
+                    {order.features && order.features.map((feature, idx) => (
+                      <span key={idx} className="size-2 rounded-full bg-primary" title={feature}></span>
+                    ))}
+                    {(!order.features || order.features.length === 0) && <span className="text-slate-300">—</span>}
+                  </div>
+                </TD>
                 <TD className="text-right font-black text-slate-900 dark:text-white text-sm">{formatCurrency(order.amount)}</TD>
+                <TD className="text-right text-xs font-bold text-slate-400 italic">{formatCurrency(order.tdsAmt)}</TD>
+                <TD className="text-right font-black text-primary text-sm">{formatCurrency(order.balanceDue)}</TD>
                 <TD className="text-center">
                   <Badge variant={order.status === 'confirmed' ? 'confirmed' : order.status === 'shipped' ? 'pending' : order.status === 'delivered' ? 'paid' : order.status}>
                     {order.status.charAt(0).toUpperCase() + order.status.slice(1)}
@@ -202,10 +213,12 @@ const SalesOrders = () => {
             ))}
             {/* Total Row */}
             {filteredOrders.length > 0 && (
-              <TR className="bg-slate-50/80 dark:bg-slate-900/80 font-black border-t-2 border-slate-200 dark:border-slate-700 text-sm">
-                <TD className="px-6 py-4" colSpan={5}>Total</TD>
-                <TD className="px-6 py-4 text-right text-primary">{formatCurrency(totals.amount)}</TD>
-                <TD className="px-6 py-4" colSpan={2}></TD>
+              <TR className="bg-slate-50/80 dark:bg-slate-900/80 font-black border-t-2 border-slate-200 dark:border-slate-700 text-sm text-right">
+                <TD className="px-6 py-4 text-left" colSpan={5}>Total</TD>
+                <TD className="px-6 py-2 py-4 text-slate-900 dark:text-white">{formatCurrency(totals.amount)}</TD>
+                <TD className="px-6 py-2 py-4 text-slate-400 italic">{formatCurrency(totals.tdsAmt)}</TD>
+                <TD className="px-6 py-2 py-4 text-primary">{formatCurrency(totals.balanceDue)}</TD>
+                <TD className="px-6 py-4 text-left" colSpan={2}></TD>
               </TR>
             )}
           </TBody>

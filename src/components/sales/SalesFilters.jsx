@@ -10,7 +10,8 @@ const SalesFilters = ({
   onDateRangeChange,
   onReset,
   statuses = ['All', 'Draft', 'Confirmed', 'Paid', 'Cancelled'],
-  placeholder = "Search by number or customer..."
+  placeholder = "Search by number or customer...",
+  children
 }) => {
   return (
     <div className="flex flex-col gap-4 bg-white dark:bg-slate-800 p-4 rounded-xl border border-slate-200 dark:border-slate-700 shadow-sm transition-all mb-6">
@@ -60,6 +61,8 @@ const SalesFilters = ({
             />
           </div>
         </div>
+
+        {children}
         
         <button 
           type="button"
