@@ -1,8 +1,46 @@
 import React from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useCompany } from '../../context/CompanyContext';
+import { useAuth } from '../../context/AuthContext';
+
+import Dropdown from '../ui/Dropdown';
 
 const Header = ({ onMenuToggle }) => {
   const { activeCompany } = useCompany();
+  const { user, logout } = useAuth();
+  const navigate = useNavigate();
+
+  const handleLogout = () => {
+    logout();
+    navigate('/login', { replace: true });
+  };
+
+  const profileMenuItems = [
+    { 
+      label: 'My profile', 
+      icon: 'person', 
+      onClick: () => navigate('/profile') 
+    },
+    { 
+      label: 'My companies', 
+      icon: 'corporate_fare', 
+      onClick: () => navigate('/settings/workspace') 
+    },
+    { 
+      label: 'Settings', 
+      icon: 'settings', 
+      onClick: () => navigate('/settings') 
+    },
+    { 
+      label: 'Logout', 
+      icon: 'logout', 
+      variant: 'danger', 
+      onClick: handleLogout 
+    }
+  ];
+
+  const userName = user?.name || 'User';
+  const userInitial = userName.charAt(0).toUpperCase();
 
   return (
     <header className="flex h-16 items-center justify-between border-b border-slate-300 bg-white px-4 dark:border-slate-700 dark:bg-slate-900 z-10 flex-shrink-0">
@@ -45,16 +83,24 @@ const Header = ({ onMenuToggle }) => {
           <span className="absolute top-2.5 right-2.5 size-2 bg-rose-500 rounded-full border-2 border-white dark:border-slate-900"></span>
         </button>
         
-        <div className="flex items-center gap-3 pl-3 border-l border-slate-200 dark:border-slate-700 ml-1 cursor-pointer group">
-          <div className="hidden sm:flex flex-col items-end leading-tight">
-            <span className="text-xs font-black text-slate-900 dark:text-white">Rahul</span>
-            <span className="text-[9px] font-black text-slate-400 uppercase tracking-widest">Admin</span>
-          </div>
-          <div className="h-9 w-9 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden border border-slate-200 dark:border-slate-700 transition-all group-hover:border-[#372fa2]">
-            <div className="h-full w-full flex items-center justify-center bg-[#372fa2]/10 text-[#372fa2] font-black text-xs">
-              R
-            </div>
-          </div>
+        <div className="pl-3 border-l border-slate-200 dark:border-slate-700 ml-1">
+          <Dropdown
+            align="right"
+            trigger={
+              <div className="flex items-center gap-3 cursor-pointer group">
+                <div className="hidden sm:flex flex-col items-end leading-tight">
+                  <span className="text-xs font-black text-slate-900 dark:text-white">{userName}</span>
+                  <span className="text-[9px] font-black text-slate-400 uppercase tracking-widest">{user?.email}</span>
+                </div>
+                <div className="h-9 w-9 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden border border-slate-200 dark:border-slate-700 transition-all group-hover:border-[#372fa2]">
+                  <div className="h-full w-full flex items-center justify-center bg-[#372fa2]/10 text-[#372fa2] font-black text-xs">
+                    {userInitial}
+                  </div>
+                </div>
+              </div>
+            }
+            items={profileMenuItems}
+          />
         </div>
       </div>
     </header>

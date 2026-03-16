@@ -76,7 +76,7 @@ const BillingPlan = () => {
                             </div>
                         </div>
                         <p className="text-slate-400 text-sm font-medium leading-relaxed">
-                            Your Professional Plan includes advanced analytics, multi-user support, and priority help desk access. 
+                            Your Professional Plan includes advanced analytics, multi-user support, and priority help desk access.
                             Your next renewal is on <span className="text-white font-bold">March 01, 2027</span>.
                         </p>
                         <div className="flex flex-wrap gap-4 pt-2">
@@ -84,7 +84,7 @@ const BillingPlan = () => {
                             <Button variant="outline" className="h-11 px-8 rounded-xl font-black uppercase tracking-widest text-[10px] border-slate-700 bg-slate-800/50 hover:bg-slate-800 text-white">View Invoice</Button>
                         </div>
                     </div>
-                    
+
                     {/* Compact Usage Stats in Hero */}
                     <div className="bg-white/5 border border-white/10 rounded-3xl p-6 backdrop-blur-xl w-full md:w-80 space-y-6">
                         <h4 className="text-[10px] font-black uppercase tracking-widest text-slate-400 border-b border-white/10 pb-3">Usage This Month</h4>
@@ -96,7 +96,7 @@ const BillingPlan = () => {
                                         <span className="text-white">{metric.used}{metric.unit || ''} / {metric.total}{metric.unit || ''}</span>
                                     </div>
                                     <div className="h-1.5 w-full bg-white/10 rounded-full overflow-hidden">
-                                        <div 
+                                        <div
                                             className={`h-full ${metric.color} rounded-full transition-all duration-1000 ease-out`}
                                             style={{ width: `${(metric.used / metric.total) * 100}%` }}
                                         ></div>
@@ -118,13 +118,13 @@ const BillingPlan = () => {
                         <h3 className="text-xl font-black text-slate-900 dark:text-white uppercase tracking-tight">Expand Your Potential</h3>
                         <p className="text-sm text-slate-500 font-medium">Choose a plan that scales with your business ambitions.</p>
                     </div>
-                    
+
                     {/* Period Toggle */}
                     <div className="flex items-center gap-4 bg-slate-50 dark:bg-slate-900 p-1.5 rounded-2xl border border-slate-200 dark:border-slate-800 self-start md:self-auto">
                         <span className={`text-[10px] font-black uppercase tracking-widest px-4 transition-colors ${!isAnnual ? 'text-[#372fa2]' : 'text-slate-400'}`}>Monthly</span>
-                        <Switch 
-                            checked={isAnnual} 
-                            onChange={setIsAnnual} 
+                        <Switch
+                            checked={isAnnual}
+                            onChange={setIsAnnual}
                         />
                         <div className="flex items-center gap-2 pr-4">
                             <span className={`text-[10px] font-black uppercase tracking-widest transition-colors ${isAnnual ? 'text-[#372fa2]' : 'text-slate-400'}`}>Annually</span>
@@ -138,14 +138,14 @@ const BillingPlan = () => {
                     {pricingPlans.map((plan, idx) => {
                         const price = isAnnual ? plan.annualPrice : plan.monthlyPrice;
                         return (
-                            <Card 
-                                key={idx} 
+                            <Card
+                                key={idx}
                                 className={`p-8 flex flex-col gap-8 relative transition-all duration-500 group ${plan.primary ? 'ring-2 ring-primary shadow-2xl scale-[1.02] bg-white dark:bg-slate-900' : 'bg-slate-50/50 hover:bg-white hover:shadow-xl dark:bg-slate-900/50'}`}
                             >
                                 {plan.primary && (
                                     <div className="absolute -top-4 left-1/2 -translate-x-1/2 bg-[#372fa2] text-white text-[9px] font-black uppercase px-6 py-2 rounded-full tracking-[0.2em] shadow-lg">Most Popular</div>
                                 )}
-                                
+
                                 <div className="space-y-4">
                                     <div className="space-y-1">
                                         <h4 className="text-lg font-black text-slate-900 dark:text-white uppercase tracking-tight group-hover:text-primary transition-colors">{plan.name}</h4>
@@ -175,8 +175,8 @@ const BillingPlan = () => {
                                     </div>
                                 </div>
 
-                                <Button 
-                                    variant={plan.isCurrent ? 'outline' : plan.primary ? 'primary' : 'outline'} 
+                                <Button
+                                    variant={plan.isCurrent ? 'outline' : plan.primary ? 'primary' : 'outline'}
                                     className={`w-full h-12 rounded-2xl font-black uppercase text-[11px] tracking-widest shadow-lg transition-transform active:scale-95 ${plan.isCurrent ? 'opacity-50 cursor-default' : ''}`}
                                     disabled={plan.isCurrent}
                                 >
@@ -194,7 +194,7 @@ const BillingPlan = () => {
                     <h3 className="text-sm font-black text-slate-900 dark:text-white uppercase tracking-widest px-1">Order history</h3>
                     <Button variant="outline" className="h-8 px-4 text-[9px] font-black text-slate-500 uppercase tracking-widest border-slate-200">Export All</Button>
                 </div>
-                
+
                 <div className="bg-white dark:bg-slate-900 rounded-[2rem] border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
                     <Table>
                         <THead>

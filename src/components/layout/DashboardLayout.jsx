@@ -1,14 +1,23 @@
 import React, { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import Sidebar from './Sidebar';
 import Header from './Header';
 import MobileBottomNav from './MobileBottomNav';
+import { useAuth } from '../../context/AuthContext';
 
 const DashboardLayout = ({ children }) => {
-  const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(true); // Default to collapsed as per refined wireframe
+  const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(true);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+  const { user, logout } = useAuth();
+  const navigate = useNavigate();
 
   const toggleSidebar = () => setIsSidebarCollapsed(!isSidebarCollapsed);
   const toggleMobileMenu = () => setIsMobileMenuOpen(!isMobileMenuOpen);
+
+  const handleLogout = () => {
+    logout();
+    navigate('/login', { replace: true });
+  };
 
   return (
     <div className="flex h-screen w-full bg-background-light dark:bg-background-dark text-slate-900 dark:text-slate-100 overflow-hidden font-display transition-colors duration-300 flex-col">
@@ -34,7 +43,7 @@ const DashboardLayout = ({ children }) => {
                     <span className="material-symbols-outlined text-slate-600 dark:text-slate-400">person</span>
                   </div>
                   <div>
-                    <p className="text-sm font-bold text-slate-900 dark:text-white">Alex Smith</p>
+                    <p className="text-sm font-bold text-slate-900 dark:text-white">{user?.name || 'User'}</p>
                     <p className="text-xs text-slate-500">Premium Account</p>
                   </div>
                 </div>
@@ -45,7 +54,7 @@ const DashboardLayout = ({ children }) => {
               </div>
 
               <div className="border-t border-slate-200 dark:border-slate-800 p-4">
-                <button className="flex w-full items-center gap-4 rounded-xl px-4 py-3 text-slate-600 hover:bg-slate-50 dark:text-slate-400 dark:hover:bg-slate-800/50 transition-colors">
+                <button onClick={handleLogout} className="flex w-full items-center gap-4 rounded-xl px-4 py-3 text-slate-600 hover:bg-slate-50 dark:text-slate-400 dark:hover:bg-slate-800/50 transition-colors">
                   <span className="material-symbols-outlined">logout</span>
                   <span className="text-sm font-bold">Log out</span>
                 </button>

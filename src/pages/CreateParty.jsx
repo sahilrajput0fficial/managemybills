@@ -97,25 +97,25 @@ const CreateParty = ({ isOpen, onClose, onSave, type: defaultType = 'Customer' }
             <span className="text-2xl font-black tracking-tight text-slate-900 dark:text-white uppercase">Add Party</span>
           </div>
           <div className="flex items-center gap-6">
-             <div className="flex items-center gap-4 bg-slate-100 dark:bg-slate-800/50 p-1 rounded-lg border border-slate-200 dark:border-slate-700">
-                <Radio 
-                  label="Customer" 
-                  checked={formData.type === 'Customer'} 
-                  onChange={() => handleCustomChange('type', 'Customer')} 
-                />
-                <Radio 
-                  label="Supplier" 
-                  checked={formData.type === 'Supplier'} 
-                  onChange={() => handleCustomChange('type', 'Supplier')} 
-                />
-             </div>
-             <div className="h-8 w-px bg-slate-200 dark:bg-slate-700 mx-2 hidden md:block"></div>
-             <Switch 
-               id="party-status"
-               label="Status" 
-               checked={formData.status === 'Active'} 
-               onChange={(checked) => handleCustomChange('status', checked ? 'Active' : 'Inactive')} 
-             />
+            <div className="flex items-center gap-4 bg-slate-100 dark:bg-slate-800/50 p-1 rounded-lg border border-slate-200 dark:border-slate-700">
+              <Radio
+                label="Customer"
+                checked={formData.type === 'Customer'}
+                onChange={() => handleCustomChange('type', 'Customer')}
+              />
+              <Radio
+                label="Supplier"
+                checked={formData.type === 'Supplier'}
+                onChange={() => handleCustomChange('type', 'Supplier')}
+              />
+            </div>
+            <div className="h-8 w-px bg-slate-200 dark:bg-slate-700 mx-2 hidden md:block"></div>
+            <Switch
+              id="party-status"
+              label="Status"
+              checked={formData.status === 'Active'}
+              onChange={(checked) => handleCustomChange('status', checked ? 'Active' : 'Inactive')}
+            />
           </div>
         </div>
       }
@@ -143,8 +143,8 @@ const CreateParty = ({ isOpen, onClose, onSave, type: defaultType = 'Customer' }
           <SectionTitle icon="info" title="Basic Information" />
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
             <div className="md:col-span-2">
-              <Input 
-                label="Party Name" 
+              <Input
+                label="Party Name"
                 name="name"
                 placeholder="Enter party or business name"
                 value={formData.name}
@@ -153,16 +153,16 @@ const CreateParty = ({ isOpen, onClose, onSave, type: defaultType = 'Customer' }
                 className="h-11 font-bold border-2 focus:border-primary"
               />
             </div>
-            <Input 
-              label="Mobile / Phone" 
+            <Input
+              label="Mobile / Phone"
               name="mobile"
               placeholder="10-digit number"
               value={formData.mobile}
               onChange={handleChange}
               className="h-11 border-2"
             />
-            <Input 
-              label="Email Address" 
+            <Input
+              label="Email Address"
               name="email"
               type="email"
               placeholder="example@mail.com"
@@ -170,7 +170,7 @@ const CreateParty = ({ isOpen, onClose, onSave, type: defaultType = 'Customer' }
               onChange={handleChange}
               className="h-11 border-2"
             />
-            <Select 
+            <Select
               label="GST Type"
               name="gstType"
               value={formData.gstType}
@@ -178,7 +178,7 @@ const CreateParty = ({ isOpen, onClose, onSave, type: defaultType = 'Customer' }
               options={GST_TYPES.map(t => ({ label: t, value: t }))}
               className="h-11 border-2"
             />
-            <Select 
+            <Select
               label="State / Place of Supply"
               name="placeOfSupply"
               value={formData.placeOfSupply}
@@ -186,23 +186,23 @@ const CreateParty = ({ isOpen, onClose, onSave, type: defaultType = 'Customer' }
               options={INDIAN_STATES.map(s => ({ label: s, value: s }))}
               className="h-11 border-2"
             />
-            <Input 
-              label="GSTIN" 
+            <Input
+              label="GSTIN"
               name="gstin"
               placeholder="e.g. 22AAAAA0000A1Z5"
               value={formData.gstin}
               onChange={handleChange}
               className="h-11 uppercase font-mono text-xs border-2 focus:border-primary"
             />
-            <Input 
-              label="PAN Number" 
+            <Input
+              label="PAN Number"
               name="pan"
               placeholder="ABCDE1234F"
               value={formData.pan}
               onChange={handleChange}
               className="h-11 uppercase border-2"
             />
-            <Select 
+            <Select
               label="Payment Terms"
               name="paymentTerms"
               value={formData.paymentTerms}
@@ -210,7 +210,7 @@ const CreateParty = ({ isOpen, onClose, onSave, type: defaultType = 'Customer' }
               options={PAYMENT_TERMS.map(t => ({ label: t, value: t }))}
               className="h-11 border-2"
             />
-            <Select 
+            <Select
               label="Payment Mode"
               name="paymentMode"
               value={formData.paymentMode}
@@ -228,7 +228,7 @@ const CreateParty = ({ isOpen, onClose, onSave, type: defaultType = 'Customer' }
             <div className="space-y-4">
               <div className="space-y-2">
                 <label className="text-[10px] font-black uppercase tracking-widest text-slate-400 ml-1">Billing Address</label>
-                <textarea 
+                <textarea
                   name="billingAddress"
                   placeholder="Street, area, city, pincode details..."
                   value={formData.billingAddress}
@@ -242,8 +242,8 @@ const CreateParty = ({ isOpen, onClose, onSave, type: defaultType = 'Customer' }
               <div className="flex items-center justify-between ml-1">
                 <label className="text-[10px] font-black uppercase tracking-widest text-slate-400">Shipping Address</label>
                 <div className="flex items-center gap-2">
-                  <Checkbox 
-                    label="Same as Billing" 
+                  <Checkbox
+                    label="Same as Billing"
                     id="sameAsBilling"
                     name="sameAsBilling"
                     checked={formData.sameAsBilling}
@@ -252,51 +252,50 @@ const CreateParty = ({ isOpen, onClose, onSave, type: defaultType = 'Customer' }
                   />
                 </div>
               </div>
-              <textarea 
+              <textarea
                 name="shippingAddress"
                 placeholder={formData.sameAsBilling ? "Same as billing address" : "Enter shipping address..."}
                 value={formData.shippingAddress}
                 onChange={handleChange}
                 disabled={formData.sameAsBilling}
-                className={`w-full p-4 border-2 rounded-xl transition-all text-sm font-medium outline-none min-h-[100px] resize-none ${
-                    formData.sameAsBilling 
-                      ? 'bg-slate-50 dark:bg-slate-800/50 border-slate-100 dark:border-slate-800 text-slate-400 italic' 
-                      : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 focus:ring-4 focus:ring-primary/10 focus:border-primary shadow-sm'
+                className={`w-full p-4 border-2 rounded-xl transition-all text-sm font-medium outline-none min-h-[100px] resize-none ${formData.sameAsBilling
+                  ? 'bg-slate-50 dark:bg-slate-800/50 border-slate-100 dark:border-slate-800 text-slate-400 italic'
+                  : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 focus:ring-4 focus:ring-primary/10 focus:border-primary shadow-sm'
                   }`}
               />
             </div>
 
             <div className="grid grid-cols-2 gap-5 p-5 bg-slate-50 dark:bg-slate-800/30 rounded-2xl border border-slate-100 dark:border-slate-700">
-               <div className="space-y-2">
-                  <label className="text-[10px] font-black uppercase tracking-widest text-slate-400 ml-1">Opening Balance (₹)</label>
-                  <div className="flex">
-                    <input 
-                      type="number"
-                      name="openingBalance"
-                      value={formData.openingBalance}
-                      onChange={handleChange}
-                      className="w-full px-4 py-2 bg-white dark:bg-slate-900 border-2 border-r-0 border-slate-200 dark:border-slate-800 rounded-l-xl focus:ring-0 focus:border-primary transition-all text-sm font-black outline-none h-11"
-                    />
-                    <select
-                      name="balanceType"
-                      value={formData.balanceType}
-                      onChange={handleChange}
-                      className="bg-slate-100 dark:bg-slate-800 border-2 border-slate-200 dark:border-slate-800 rounded-r-xl px-2 text-[10px] font-black uppercase outline-none focus:border-primary transition-all h-11 cursor-pointer"
-                    >
-                      <option value="Dr">Dr</option>
-                      <option value="Cr">Cr</option>
-                    </select>
-                  </div>
-               </div>
-               <Input 
-                 label="Credit Limit (₹)" 
-                 name="creditLimit"
-                 type="number"
-                 placeholder="0.00"
-                 value={formData.creditLimit}
-                 onChange={handleChange}
-                 className="h-11 border-2"
-               />
+              <div className="space-y-2">
+                <label className="text-[10px] font-black uppercase tracking-widest text-slate-400 ml-1">Opening Balance (₹)</label>
+                <div className="flex">
+                  <input
+                    type="number"
+                    name="openingBalance"
+                    value={formData.openingBalance}
+                    onChange={handleChange}
+                    className="w-full px-4 py-2 bg-white dark:bg-slate-900 border-2 border-r-0 border-slate-200 dark:border-slate-800 rounded-l-xl focus:ring-0 focus:border-primary transition-all text-sm font-black outline-none h-11"
+                  />
+                  <select
+                    name="balanceType"
+                    value={formData.balanceType}
+                    onChange={handleChange}
+                    className="bg-slate-100 dark:bg-slate-800 border-2 border-slate-200 dark:border-slate-800 rounded-r-xl px-2 text-[10px] font-black uppercase outline-none focus:border-primary transition-all h-11 cursor-pointer"
+                  >
+                    <option value="Dr">Dr</option>
+                    <option value="Cr">Cr</option>
+                  </select>
+                </div>
+              </div>
+              <Input
+                label="Credit Limit (₹)"
+                name="creditLimit"
+                type="number"
+                placeholder="0.00"
+                value={formData.creditLimit}
+                onChange={handleChange}
+                className="h-11 border-2"
+              />
             </div>
           </div>
         </div>
@@ -305,24 +304,24 @@ const CreateParty = ({ isOpen, onClose, onSave, type: defaultType = 'Customer' }
         <div className="animate-in fade-in slide-in-from-top-4 duration-500 delay-150">
           <SectionTitle icon="account_balance" title="Bank Details (Optional)" />
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            <Input 
-              label="Bank Name" 
+            <Input
+              label="Bank Name"
               name="bankName"
               placeholder="e.g. HDFC Bank"
               value={formData.bankName}
               onChange={handleChange}
               className="h-11 border-2"
             />
-            <Input 
-              label="Account No." 
+            <Input
+              label="Account No."
               name="accountNo"
               placeholder="Account number"
               value={formData.accountNo}
               onChange={handleChange}
               className="h-11 border-2"
             />
-            <Input 
-              label="IFSC Code" 
+            <Input
+              label="IFSC Code"
               name="ifscCode"
               placeholder="HDFC0001234"
               value={formData.ifscCode}
@@ -337,7 +336,7 @@ const CreateParty = ({ isOpen, onClose, onSave, type: defaultType = 'Customer' }
           <SectionTitle icon="notes" title="Additional Details" />
           <div className="space-y-2">
             <label className="text-[10px] font-black uppercase tracking-widest text-slate-400 ml-1">Remarks (Optional)</label>
-            <textarea 
+            <textarea
               name="remarks"
               placeholder="Any notes about this party..."
               value={formData.remarks}
