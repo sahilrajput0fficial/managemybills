@@ -1,9 +1,7 @@
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
-import { supabase } from '../lib/supabase';
+import apiClient from '../api/apiClient';
 
 const AuthContext = createContext(null);
-
-const BACKEND_API = 'http://localhost:3000/api/v1/auth';
 
 export const useAuth = () => {
     const context = useContext(AuthContext);
@@ -19,63 +17,27 @@ export const AuthProvider = ({ children }) => {
     const [error, setError] = useState(null);
     const [isEmailVerified, setIsEmailVerified] = useState(false);
 
-    // Sync user session with Supabase and Backend
+    // Initial check to see if we have valid HttpOnly cookies
     useEffect(() => {
-        // Get initial session
-        supabase.auth.getSession().then(({ data: { session } }) => {
+        checkUserSession();
+    }, []);
 
-            if (session) {
-                setIsEmailVerified(session.user?.email_confirmed_at !== undefined);
-                syncUserWithBackend(session);
-            } else {
-                setLoading(false);
-            }
-        });
-
-        // Listen for auth changes
-        const { data: { subscription } } = supabase.auth.onAuthStateChange(async (event, session) => {
-            if (session) {
-                console.log(session);
-                setIsEmailVerified(session.user?.email_confirmed_at !== undefined);
-                syncUserWithBackend(session);
+    const checkUserSession = async () => {
+        try {
+            const res = await apiClient.get('/auth/me');
+            if (res.data.success && res.data.user) {
+                setUser(res.data.user);
+                // Currently assuming email is verified if they can fetch /me and have a valid session
+                // You can expand the backend /me to explicitly return `email_verified` if needed.
+                setIsEmailVerified(true);
             } else {
                 setUser(null);
                 setIsEmailVerified(false);
-                setLoading(false);
-            }
-        });
-
-        return () => subscription.unsubscribe();
-    }, []);
-
-    const syncUserWithBackend = async (session) => {
-        try {
-            // Ensure backend knows about this user
-            const res = await fetch(`${BACKEND_API}/me`, {
-                headers: {
-                    Authorization: `Bearer ${session.access_token}`
-                },
-            });
-
-            if (res.ok) {
-                const data = await res.json();
-                setUser(data.user);
-            } else {
-                // If backend check fails (e.g. user not synced yet), we might still want to set local user from session
-                setUser({
-                    id: session.user.id,
-                    email: session.user.email,
-                    name: session.user.user_metadata?.name || session.user.email.split('@')[0],
-                });
             }
         } catch (err) {
-            console.error('Backend sync error:', err);
-            // Fallback to supabase user
-            setUser({
-                id: session.user.id,
-                email: session.user.email,
-                name: session.user.user_metadata?.name,
-            });
+            console.error('Session check failed:', err);
+            setUser(null);
+            setIsEmailVerified(false);
         } finally {
             setLoading(false);
         }
@@ -83,50 +45,53 @@ export const AuthProvider = ({ children }) => {
 
     const login = useCallback(async (email, password) => {
         setError(null);
-        const { data, error: authError } = await supabase.auth.signInWithPassword({
-            email,
-            password,
-        });
-
-        if (authError) {
-            setError(authError.message);
-            throw authError;
+        try {
+            const res = await apiClient.post('/auth/login', { email, password });
+            if (res.data.success) {
+                await checkUserSession(); // re-fetch user details
+                return res.data;
+            }
+        } catch (err) {
+            const message = err.response?.data?.message || err.message || 'Login failed';
+            setError(message);
+            throw new Error(message);
         }
-
-        return data;
     }, []);
 
     const signup = useCallback(async (name, email, password) => {
         setError(null);
-        const { data, error: authError } = await supabase.auth.signUp({
-            email,
-            password,
-            options: {
-                data: { name },
-            },
-        });
-
-        if (authError) {
-            setError(authError.message);
-            throw authError;
+        try {
+            const res = await apiClient.post('/auth/signup', { name, email, password });
+            if (res.data.success) {
+                await checkUserSession();
+                return res.data;
+            }
+        } catch (err) {
+            const message = err.response?.data?.message || err.message || 'Signup failed';
+            setError(message);
+            throw new Error(message);
         }
-
-        return data;
     }, []);
 
     const resendVerification = useCallback(async (email) => {
-        const { error: authError } = await supabase.auth.resend({
-            type: 'signup',
-            email: email,
-        });
-        if (authError) throw authError;
+        try {
+            await apiClient.post('/auth/resend-verification', { email });
+        } catch (err) {
+            const message = err.response?.data?.message || err.message || 'Failed to resend';
+            throw new Error(message);
+        }
     }, []);
 
     const logout = useCallback(async () => {
-        await supabase.auth.signOut();
-        setUser(null);
-        setIsEmailVerified(false);
-        setError(null);
+        try {
+            await apiClient.post('/auth/logout');
+        } catch (err) {
+            console.error('Logout error:', err);
+        } finally {
+            setUser(null);
+            setIsEmailVerified(false);
+            setError(null);
+        }
     }, []);
 
     const clearError = useCallback(() => {

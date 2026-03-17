@@ -1,24 +1,73 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useCompany } from '../../context/CompanyContext';
 import Card from '../../components/ui/Card';
 import Button from '../../components/ui/Button';
 import Input from '../../components/ui/Input';
 import Select from '../../components/ui/Select';
+import Modal from '../../components/ui/Modal';
+import CreateCompanyModal from '../../components/modals/CreateCompanyModal';
 
 const WorkspaceSettings = () => {
     const navigate = useNavigate();
-    const { activeCompany, updateCompany } = useCompany();
+    const { activeCompany, updateCompany, companies, switchCompany } = useCompany();
     const [formData, setFormData] = useState({ ...activeCompany });
     const [isSaving, setIsSaving] = useState(false);
+    const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
+    const [newWorkspaceData, setNewWorkspaceData] = useState({
+        name: '',
+        type: 'Retail',
+        gstin: '',
+        address: ''
+    });
 
-    const handleSave = () => {
+    // Sync formData when activeCompany changes (switching workspaces)
+    useEffect(() => {
+        if (activeCompany) {
+            setFormData({
+                name: activeCompany.name || '',
+                type: activeCompany.type || '',
+                gstin: activeCompany.gstin || '',
+                address: activeCompany.address || '',
+                logoUrl: activeCompany.logoUrl || '',
+                currency: activeCompany.currency || 'INR',
+                financialYearStart: activeCompany.financialYearStart || '2026-04-01'
+            });
+        }
+    }, [activeCompany]);
+
+    const handleSave = async () => {
         setIsSaving(true);
-        setTimeout(() => {
-            updateCompany(activeCompany.id, formData);
-            setIsSaving(false);
+        try {
+            // Ensure payload has everything validator needs
+            const updatePayload = {
+                name: formData.name,
+                gstin: formData.gstin,
+                address: formData.address,
+                logoUrl: formData.logoUrl || 'default_logo.png', // Fallback for backend empty checks
+                type: formData.type,
+                currency: formData.currency,
+                financialYearStart: formData.financialYearStart
+            };
+
+            await updateCompany(activeCompany.id || activeCompany._id, updatePayload);
             alert('Settings saved successfully!');
-        }, 1000);
+        } catch (error) {
+            console.error(error);
+            alert('Failed to save settings. Please ensure all required fields are filled.');
+        } finally {
+            setIsSaving(false);
+        }
+    };
+
+    const handleCreateWorkspace = () => {
+        if (!newWorkspaceData.name) {
+            alert('Business name is required');
+            return;
+        }
+        addCompany(newWorkspaceData);
+        setIsCreateModalOpen(false);
+        setNewWorkspaceData({ name: '', type: 'Retail', gstin: '', address: '' });
     };
 
     return (
@@ -26,9 +75,9 @@ const WorkspaceSettings = () => {
             {/* Header */}
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 shrink-0">
                 <div className="flex items-start gap-4">
-                    <Button 
-                        variant="outline" 
-                        size="sm" 
+                    <Button
+                        variant="outline"
+                        size="sm"
                         onClick={() => navigate('/settings')}
                         className="mt-1 h-10 w-10 p-0 rounded-xl"
                     >
@@ -36,7 +85,7 @@ const WorkspaceSettings = () => {
                     </Button>
                     <div className="space-y-1">
                         <h2 className="text-xl font-bold text-slate-900 dark:text-white">Workspace Settings</h2>
-                        <p className="text-xs text-slate-500 mt-0.5">Manage identity, branding and legal identifiers for <span className="text-primary font-bold italic">{activeCompany.name}</span>.</p>
+                        <p className="text-xs text-slate-500 mt-0.5">Manage identity, branding and legal identifiers for <span className="text-primary font-bold italic">{activeCompany?.name || 'your business'}</span>.</p>
                     </div>
                 </div>
                 <div className="flex gap-3">
@@ -46,6 +95,56 @@ const WorkspaceSettings = () => {
                     </Button>
                 </div>
             </div>
+
+            {/* Workspace Switcher */}
+            <Card className="p-6 border-slate-200 dark:border-slate-800 shadow-sm bg-white dark:bg-slate-800">
+                <div className="flex items-center justify-between mb-4 pb-4 border-b border-slate-100 dark:border-slate-700">
+                    <div className="flex items-center gap-3">
+                        <span className="material-symbols-outlined text-primary">business_center</span>
+                        <h3 className="text-sm font-bold text-slate-900 dark:text-white uppercase tracking-wider">Switch Workspace</h3>
+                    </div>
+                    <Button
+                        variant="outline"
+                        size="sm"
+                        className="gap-2"
+                        onClick={() => setIsCreateModalOpen(true)}
+                    >
+                        <span className="material-symbols-outlined text-sm">add</span>
+                        Create New
+                    </Button>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                    {companies.map((company) => (
+                        <button
+                            key={company.id}
+                            onClick={() => switchCompany(company.id)}
+                            className={`flex items-center gap-4 p-4 rounded-2xl border-2 transition-all text-left ${activeCompany.id === company.id
+                                ? 'border-primary bg-primary/5 ring-4 ring-primary/5'
+                                : 'border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/50 hover:border-slate-200 dark:hover:border-slate-700'
+                                }`}
+                        >
+                            <div className={`h-12 w-12 rounded-xl flex items-center justify-center font-black text-lg ${activeCompany.id === company.id
+                                ? 'bg-primary text-white'
+                                : 'bg-slate-200 dark:bg-slate-800 text-slate-500'
+                                }`}>
+                                {company.name.charAt(0).toUpperCase()}
+                            </div>
+                            <div className="flex-1 min-w-0">
+                                <p className={`font-bold truncate ${activeCompany.id === company.id ? 'text-primary' : 'text-slate-900 dark:text-white'
+                                    }`}>
+                                    {company.name}
+                                </p>
+                                <p className="text-[10px] text-slate-500 uppercase tracking-widest font-bold truncate">
+                                    {company.type || 'Business'}
+                                </p>
+                            </div>
+                            {activeCompany.id === company.id && (
+                                <span className="material-symbols-outlined text-primary font-bold">check_circle</span>
+                            )}
+                        </button>
+                    ))}
+                </div>
+            </Card>
 
             <div className="grid grid-cols-1 gap-6">
                 {/* Branding Section */}
@@ -58,28 +157,55 @@ const WorkspaceSettings = () => {
                     <div className="space-y-6">
                         <div className="flex flex-col md:flex-row gap-8 items-start">
                             <div className="size-28 rounded-2xl bg-slate-50 dark:bg-slate-900/50 border-2 border-dashed border-slate-200 dark:border-slate-700 flex flex-col items-center justify-center gap-2 group cursor-pointer hover:border-primary transition-colors shrink-0">
-                                <span className="material-symbols-outlined text-2xl text-slate-400 group-hover:text-primary transition-colors">add_a_photo</span>
-                                <span className="text-[9px] font-bold text-slate-400 group-hover:text-primary uppercase tracking-widest text-center">Update Logo</span>
+                                {formData.logoUrl && formData.logoUrl !== 'default_logo.png' ? (
+                                    <div className="w-full h-full p-2 flex items-center justify-center overflow-hidden">
+                                        <img src={formData.logoUrl} alt="Logo" className="max-w-full max-h-full object-contain" />
+                                    </div>
+                                ) : (
+                                    <>
+                                        <span className="material-symbols-outlined text-2xl text-slate-400 group-hover:text-primary transition-colors">add_a_photo</span>
+                                        <span className="text-[9px] font-bold text-slate-400 group-hover:text-primary uppercase tracking-widest text-center">Update Logo</span>
+                                    </>
+                                )}
                             </div>
                             <div className="flex-1 space-y-4 w-full">
                                 <Input
                                     label="Business Legal Name"
-                                    value={formData.name}
+                                    value={formData.name || ''}
                                     onChange={(e) => setFormData({ ...formData, name: e.target.value })}
                                 />
                                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                                    <Input
+                                    <Select
                                         label="Business Type"
-                                        placeholder="e.g. Retailer"
-                                        value={formData.type}
+                                        value={formData.type || ''}
+                                        options={["Retail", "Service", "Manufacturing", "Wholesale", "Services"].map(t => ({ label: t, value: t }))}
                                         onChange={(e) => setFormData({ ...formData, type: e.target.value })}
-                                    />
-                                    <Input
-                                        label="Financial Year"
-                                        defaultValue="2025-2026"
-                                        disabled
+                                        required
                                     />
                                 </div>
+                                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                    <Select
+                                        label="Currency"
+                                        value={formData.currency || 'INR'}
+                                        options={['INR', 'USD', 'EUR', 'GBP', 'AUD'].map(c => ({ label: c, value: c }))}
+                                        onChange={(e) => setFormData({ ...formData, currency: e.target.value })}
+                                        required
+                                    />
+                                    <Input
+                                        label="Financial Year Start"
+                                        type="date"
+                                        defaultValue="2025-04-01"
+                                        value={formData.financialYearStart || ''}
+                                        onChange={(e) => setFormData({ ...formData, financialYearStart: e.target.value })}
+                                        required
+                                    />
+                                </div>
+                                <Input
+                                    label="Logo URL"
+                                    placeholder="https://example.com/logo.png"
+                                    value={formData.logoUrl || ''}
+                                    onChange={(e) => setFormData({ ...formData, logoUrl: e.target.value })}
+                                />
                             </div>
                         </div>
                     </div>
@@ -96,8 +222,8 @@ const WorkspaceSettings = () => {
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                             <Input
                                 label="GSTIN Number"
-                                value={formData.gst}
-                                onChange={(e) => setFormData({ ...formData, gst: e.target.value })}
+                                value={formData.gstin || ''}
+                                onChange={(e) => setFormData({ ...formData, gstin: e.target.value })}
                                 icon="verified"
                             />
                             <Input
@@ -133,7 +259,7 @@ const WorkspaceSettings = () => {
                     <div className="space-y-4">
                         <Input
                             label="Registered Office Address"
-                            value={formData.address}
+                            value={formData.address || ''}
                             onChange={(e) => setFormData({ ...formData, address: e.target.value })}
                             icon="map"
                         />
@@ -152,6 +278,13 @@ const WorkspaceSettings = () => {
                     </div>
                 </Card>
             </div>
+
+            {/* Create New Workspace Modal */}
+            <CreateCompanyModal
+                isOpen={isCreateModalOpen}
+                onClose={() => setIsCreateModalOpen(false)}
+            />
+
         </div>
     );
 };

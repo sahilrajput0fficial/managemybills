@@ -106,7 +106,7 @@ const Sidebar = ({ isCollapsed, onToggle }) => {
             className={`w-full flex items-center gap-3 p-3 rounded-xl bg-slate-50 dark:bg-slate-800/50 hover:bg-slate-100 dark:hover:bg-slate-800 transition-all group ${isCollapsed ? 'justify-center overflow-hidden h-12' : ''}`}
           >
             <div className="size-8 rounded bg-primary text-white flex items-center justify-center flex-shrink-0 font-black text-xs shadow-lg shadow-primary/20">
-              {activeCompany.name.charAt(0).toUpperCase()}
+              {activeCompany?.name?.charAt(0).toUpperCase()}
             </div>
             {!isCollapsed && (
               <div className="flex-1 text-left overflow-hidden">
@@ -136,11 +136,11 @@ const Sidebar = ({ isCollapsed, onToggle }) => {
                     className={`w-full flex items-center gap-3 p-2 rounded-lg transition-colors mb-1 ${activeCompany.id === company.id ? 'bg-primary/5 border border-primary/20' : 'hover:bg-slate-50 dark:hover:bg-slate-800 border border-transparent'}`}
                   >
                     <div className={`size-7 rounded flex items-center justify-center text-[10px] font-black ${activeCompany.id === company.id ? 'bg-primary text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-500'}`}>
-                      {company.name.charAt(0).toUpperCase()}
+                      {company?.name?.charAt(0).toUpperCase() || '?'}
                     </div>
                     <div className="text-left overflow-hidden">
-                      <p className={`text-[11px] font-bold truncate ${activeCompany.id === company.id ? 'text-primary' : 'text-slate-700 dark:text-slate-300'}`}>{company.name}</p>
-                      <p className="text-[9px] text-slate-500 truncate">{company.gst}</p>
+                      <p className={`text-[11px] font-bold truncate ${activeCompany.id === company.id ? 'text-primary' : 'text-slate-700 dark:text-slate-300'}`}>{company?.name || 'Unknown'}</p>
+                      <p className="text-[9px] text-slate-500 truncate">{company?.gstin || "Unregistered"}</p>
                     </div>
                   </button>
                 ))}

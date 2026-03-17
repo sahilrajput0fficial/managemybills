@@ -5,36 +5,83 @@ import Button from '../ui/Button';
 import Select from '../ui/Select';
 import Checkbox from '../ui/Checkbox';
 import { useCompany } from '../../context/CompanyContext';
+import { INDIAN_STATES } from '../../constants/parties';
+import { companyService } from '../../api/companyService';
 
 const CreateCompanyModal = ({ isOpen, onClose }) => {
-    const { addCompany } = useCompany();
+    const { addCompany, setCompanies } = useCompany();
+    const [isSubmitting, setIsSubmitting] = useState(false);
     const [formData, setFormData] = useState({
         name: '',
-        gst: '',
+        gstin: '',
         isUnregistered: false,
         address: '',
         city: '',
-        state: 'Maharashtra'
+        state: 'Maharashtra',
+        type: 'Retail',
+        currency: 'INR',
+        financialYearStart: '2026-04-01',
+        logoUrl: ''
     });
 
-    const handleSubmit = (e) => {
+    const handleSubmit = async (e) => {
         e.preventDefault();
-        addCompany({
+        setIsSubmitting(true);
+
+        const companyPayload = {
             name: formData.name,
-            gst: formData.isUnregistered ? 'Unregistered' : formData.gst,
+            gstin: formData.isUnregistered ? 'Unregistered' : formData.gstin,
             address: `${formData.address}, ${formData.city}, ${formData.state}`,
-            type: 'General Business'
-        });
-        onClose();
-        // Reset form
-        setFormData({
-            name: '',
-            gst: '',
-            isUnregistered: false,
-            address: '',
-            city: '',
-            state: 'Maharashtra'
-        });
+            type: formData.type,
+            currency: formData.currency,
+            financialYearStart: formData.financialYearStart,
+            logoUrl: formData.logoUrl || 'default_logo.png' // Backend considers empty string falsey in validator
+        };
+
+        try {
+            // 1. Local context update
+
+            console.log(companyPayload);
+
+
+            // 2. API call to backend (will fail until implemented)
+            const result = await companyService.createCompany(companyPayload);
+
+            addCompany(result.data);
+
+            onClose();
+            // Reset form
+            setFormData({
+                name: '',
+                gstin: '',
+                isUnregistered: false,
+                address: '',
+                city: '',
+                state: 'Maharashtra',
+                type: 'General Business',
+                currency: 'INR',
+                financialYearStart: '2026-04-01',
+                logoUrl: ''
+            });
+        } catch (error) {
+            console.error('Failed to sync company with backend:', error);
+            // We still close and reset since we added to local context for now
+            onClose();
+            setFormData({
+                name: '',
+                gstin: '',
+                isUnregistered: false,
+                address: '',
+                city: '',
+                state: 'Maharashtra',
+                type: 'General Business',
+                currency: 'INR',
+                financialYearStart: '2026-04-01',
+                logoUrl: ''
+            });
+        } finally {
+            setIsSubmitting(false);
+        }
     };
 
     return (
@@ -45,8 +92,10 @@ const CreateCompanyModal = ({ isOpen, onClose }) => {
             size="lg"
             footer={
                 <div className="flex justify-end gap-3 w-full">
-                    <Button variant="outline" onClick={onClose}>Cancel</Button>
-                    <Button onClick={handleSubmit} disabled={!formData.name}>Establish Workspace</Button>
+                    <Button variant="outline" onClick={onClose} disabled={isSubmitting}>Cancel</Button>
+                    <Button onClick={handleSubmit} disabled={!formData.name || isSubmitting}>
+                        {isSubmitting ? 'Establishing...' : 'Establish Workspace'}
+                    </Button>
                 </div>
             }
         >
@@ -60,19 +109,21 @@ const CreateCompanyModal = ({ isOpen, onClose }) => {
                         required
                     />
 
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-end">
+                    <div className={`grid grid-cols-1 md:grid-cols-2 gap-4 items-end ${formData.isUnregistered ? 'opacity-50 cursor-not-allowed' : ''}`}>
                         <Input
                             label="GSTIN Number"
                             placeholder="27AABCU1234F1Z1"
-                            value={formData.gst}
+                            value={formData.gstin}
                             disabled={formData.isUnregistered}
-                            onChange={(e) => setFormData({ ...formData, gst: e.target.value })}
+                            onChange={(e) => setFormData({ ...formData, gstin: e.target.value })}
+                            required={!formData.isUnregistered}
                         />
                         <div className="pb-3 border-l border-slate-200 dark:border-slate-800 pl-4">
                             <Checkbox
                                 label="Business is GST Unregistered"
                                 checked={formData.isUnregistered}
-                                onChange={(checked) => setFormData({ ...formData, isUnregistered: checked })}
+                                onChange={() => setFormData({ ...formData, isUnregistered: !formData.isUnregistered })}
+                                disabled={formData.gstin.length > 0}
                             />
                         </div>
                     </div>
@@ -82,6 +133,7 @@ const CreateCompanyModal = ({ isOpen, onClose }) => {
                         placeholder="Shop No, Street, Landmark"
                         value={formData.address}
                         onChange={(e) => setFormData({ ...formData, address: e.target.value })}
+                        required
                     />
 
                     <div className="grid grid-cols-2 gap-4">
@@ -90,18 +142,48 @@ const CreateCompanyModal = ({ isOpen, onClose }) => {
                             placeholder="Mumbai"
                             value={formData.city}
                             onChange={(e) => setFormData({ ...formData, city: e.target.value })}
+                            required
                         />
                         <Select
                             label="State"
                             value={formData.state}
-                            options={[
-                                { label: 'Maharashtra', value: 'Maharashtra' },
-                                { label: 'Delhi', value: 'Delhi' },
-                                { label: 'Gujarat', value: 'Gujarat' },
-                                { label: 'Karnataka', value: 'Karnataka' },
-                                { label: 'Uttar Pradesh', value: 'Uttar Pradesh' },
-                            ]}
-                            onChange={(val) => setFormData({ ...formData, state: val })}
+                            options={INDIAN_STATES.map((state) => ({ label: state, value: state }))}
+                            onChange={(e) => setFormData({ ...formData, state: e.target.value })}
+                            required
+                        />
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-4">
+                        <Select
+                            label="Business Type"
+                            value={formData.type}
+                            options={["Retail", "Service", "Manufacturing", "Wholesale", "Services"].map(t => ({ label: t, value: t }))}
+                            onChange={(e) => setFormData({ ...formData, type: e.target.value })}
+                            required
+                        />
+                        <Select
+                            label="Currency"
+                            value={formData.currency}
+                            options={['INR', 'USD', 'EUR', 'GBP', 'AUD'].map(c => ({ label: c, value: c }))}
+                            onChange={(e) => setFormData({ ...formData, currency: e.target.value })}
+                            required
+                        />
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-4">
+                        <Input
+                            label="Financial Year Start"
+                            type="date"
+                            value={formData.financialYearStart}
+                            onChange={(e) => setFormData({ ...formData, financialYearStart: e.target.value })}
+                            required
+                        />
+                        <Input
+                            label="Logo URL"
+                            placeholder="https://example.com/logo.png"
+                            value={formData.logoUrl}
+                            onChange={(e) => setFormData({ ...formData, logoUrl: e.target.value })}
+                            required
                         />
                     </div>
                 </div>

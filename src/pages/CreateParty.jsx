@@ -54,6 +54,8 @@ const CreateParty = ({ isOpen, onClose, onSave, type: defaultType = 'Customer' }
 
   const handleSubmit = (e) => {
     if (e) e.preventDefault();
+
+    console.log(formData);
     onSave(formData);
     onClose();
   };
