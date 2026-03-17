@@ -3,12 +3,18 @@ import cors from "cors";
 import router from "./routes/index.js";
 import errorHandler from "./middlewares/errorHandler.js";
 
+import cookieParser from "cookie-parser";
+
 const app = express();
 
 // Middlewares
-app.use(cors());
+app.use(cors({
+    origin: process.env.FRONTEND_URL || "http://localhost:5173", // Need to configure exact origins
+    credentials: true // Crucial for cookies
+}));
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
+app.use(cookieParser());
 
 // API Routes
 app.use("/api/v1", router);

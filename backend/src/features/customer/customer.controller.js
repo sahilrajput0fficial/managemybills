@@ -1,0 +1,73 @@
+
+
+import { getCustomers } from "./customer.services.js";
+export const createCustomerController = async (req, res, next) => {
+    try {
+        let data = req.body;
+        data.user = req.user.id;
+        const result = await createCustomer(data);
+        res.status(201).json({
+            success: true,
+            message: "Customer created successfully",
+            data: result
+        });
+
+    } catch (error) {
+        next(error);
+    }
+
+}
+
+
+export const getCustomerController = async (req, res, next) => {
+    try {
+        const page = req.query.page;
+        const limit = 10;
+        const offset = (page - 1) * limit;
+
+        const company_id = req.params.company_id;
+        const user = req.user.id;
+        let result = await getCustomers(user, limit, offset, company_id);
+
+        // If user has no companies, always add a default company for user
+
+        res.status(200).json({
+            success: true,
+            message: "Customers fetched successfully",
+            data: result
+        });
+    } catch (error) {
+        next(error);
+    }
+}
+
+
+export const getCompanyByIdController = async (req, res, next) => {
+    try {
+        const id = req.params.id;
+        let result = await getCustomerById(id);
+        res.status(200).json({
+            success: true,
+            message: "Customer fetched successfully",
+            data: result
+        });
+    } catch (error) {
+        next(error);
+    }
+}
+
+
+export const updateCompanyController = async (req, res, next) => {
+    try {
+        const id = req.params.id;
+        const data = req.body;
+        let result = await updateCompany(id, data);
+        res.status(200).json({
+            success: true,
+            message: "Company updated successfully",
+            data: result
+        });
+    } catch (error) {
+        next(error);
+    }
+}

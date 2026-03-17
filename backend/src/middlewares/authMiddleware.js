@@ -1,42 +1,83 @@
-import jwt from "jsonwebtoken";
+import { createClient } from "@supabase/supabase-js";
 
-const JWT_SECRET = process.env.SUPABASE_JWT_SECRET;
+// Initialize local supabase client for middleware
+const supabaseUrl = process.env.SUPABASE_URL;
+const supabaseKey = process.env.SUPABASE_ANON_KEY;
+const supabase = createClient(supabaseUrl, supabaseKey);
 
-const authMiddleware = (req, res, next) => {
+const authMiddleware = async (req, res, next) => {
     try {
-        const authHeader = req.headers.authorization;
+        // Priority 1: HttpOnly Cookie (access_token)
+        // Priority 2: Authorization header (Fallback)
+        let token = req.cookies?.access_token;
 
-        if (!authHeader || !authHeader.startsWith("Bearer ")) {
-            const error = new Error("Access denied. No token provided.");
+        if (!token) {
+            const authHeader = req.headers.authorization;
+            if (authHeader && authHeader.startsWith("Bearer ")) {
+                token = authHeader.split(" ")[1];
+            }
+        }
+
+        if (!token) {
+            const error = new Error("Access denied. No token provided (verify cookies are sent).");
             error.statusCode = 401;
             throw error;
         }
 
-        const token = authHeader.split(" ")[1];
-        
-        if (!JWT_SECRET) {
-            console.error("SUPABASE_JWT_SECRET is not defined in environment variables");
-            const error = new Error("Server configuration error");
-            error.statusCode = 500;
-            throw error;
+        // Use Supabase to verify the token
+        let { data: { user }, error: authError } = await supabase.auth.getUser(token);
+
+        if (authError || !user) {
+            // If token verification fails, check for a refresh token
+            const refreshToken = req.cookies?.refresh_token;
+
+            if (refreshToken) {
+                // Try to refresh the session
+                const { data: refreshData, error: refreshError } = await supabase.auth.refreshSession({ refresh_token: refreshToken });
+
+                if (!refreshError && refreshData?.session) {
+                    // Update the user object
+                    user = refreshData.session.user;
+
+                    // Set new cookies
+                    const isProduction = process.env.NODE_ENV === "production";
+                    res.cookie("access_token", refreshData.session.access_token, {
+                        httpOnly: true,
+                        secure: isProduction,
+                        sameSite: "strict",
+                        maxAge: refreshData.session.expires_in * 1000,
+                    });
+                    
+                    if (refreshData.session.refresh_token) {
+                        res.cookie("refresh_token", refreshData.session.refresh_token, {
+                            httpOnly: true,
+                            secure: isProduction,
+                            sameSite: "strict",
+                            maxAge: 30 * 24 * 60 * 60 * 1000, // 30 days
+                        });
+                    }
+                } else {
+                    const error = new Error("Invalid or expired token, and refresh failed");
+                    error.statusCode = 401;
+                    throw error;
+                }
+            } else {
+                const error = new Error("Invalid or expired token");
+                error.statusCode = 401;
+                throw error;
+            }
         }
 
-        const decoded = jwt.verify(token, JWT_SECRET);
-
-        // Supabase JWTs use 'sub' for user ID
-        // and 'email' is in the top level payload
+        // Attach user info to request
         req.user = {
-            id: decoded.sub,
-            email: decoded.email,
-            // Supabase metadata can be accessed via decoded.user_metadata if needed
+            id: user.id,
+            email: user.email,
         };
 
         next();
     } catch (error) {
-        if (error.name === "JsonWebTokenError" || error.name === "TokenExpiredError") {
-            const authError = new Error("Invalid or expired token");
-            authError.statusCode = 401;
-            return next(authError);
+        if (!error.statusCode) {
+             error.statusCode = 500;
         }
         next(error);
     }

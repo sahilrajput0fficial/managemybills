@@ -1,0 +1,215 @@
+import pool from "../../config/db.js";
+//import { createCustomerValidator, updateCustomerValidator } from "./customer.validators.js";
+
+// export const createCustomer = async (data) => {
+//     const { name, gstin, address, logoUrl, type, currency, financialYearStart, user } = data;
+//     await createCustomerValidator(data);
+//     const query = `INSERT INTO customers (type,name, status, mobile, email, reg_type , gstin ,pan , place_of_supply ,  currency, financial_year_start, user_fk) VALUES ("Customer", $2, $3, $4, $5, $6, $7, $8) RETURNING *`;
+//     const result = await pool.query(query, [name, gstin, address, logoUrl, type, currency, financialYearStart, user]);
+//     return result.rows[0];
+// }
+// ------------Work in progress------------>
+
+
+
+export const getCustomers = async (user_fk, limit, offset, company_id) => {
+
+    const query = `SELECT * FROM parties where created_by = $1::uuid AND type = 'Customer' AND company_id = $2::uuid LIMIT $3::int OFFSET $4::int`;
+    const result = await pool.query(query, [user_fk, company_id, limit, offset]);
+    return result.rows;
+}
+
+
+export const getCompanyById = async (id) => {
+    const query = `SELECT * FROM companies where id = $1::uuid`;
+    const result = await pool.query(query, [id]);
+    return result.rows[0];
+}
+
+
+export const updateCompany = async (id, data) => {
+    const { name, gstin, address, logoUrl, type, currency, financialYearStart } = data;
+    await updateCustomerValidator(data);
+    const query = `UPDATE customers SET name = $1, gstin = $2, address = $3, logo_url = $4, type = $5, currency = $6, financial_year_start = $7 WHERE id = $8 RETURNING *`;
+    const result = await pool.query(query, [name, gstin, address, logoUrl, type, currency, financialYearStart, id]);
+    return result.rows[0];
+}
+
+
+/**? 
+ * accountNo
+: 
+"61045100002470"
+balanceType
+: 
+"Cr"
+bankName
+: 
+"SBI Bank"
+billingAddress
+: 
+"B-1832 ShASTRI NAGAR DELHI"
+creditLimit
+: 
+"150000"
+email
+: 
+"rajpootsahil51@gmail.com"
+gstType
+: 
+"Registered"
+gstin
+: 
+"22AAAAA0000A1Z5"
+ifscCode
+: 
+"SBIN0011545"
+mobile
+: 
+"9136457486"
+name
+: 
+"Sahil Rajput``"
+openingBalance
+: 
+"0"
+pan
+: 
+"BCPPR1814R"
+paymentMode
+: 
+"Bank Transfer"
+paymentTerms
+: 
+"30 Days"
+placeOfSupply
+: 
+"Delhi"
+remarks
+: 
+"Test 1 for party "
+sameAsBilling
+: 
+true
+shippingAddress
+: 
+"B-1832 ShASTRI NAGAR DELHI"
+status
+: 
+"Inactive"
+type
+: 
+"Customer"
+
+
+Name	Format	Type	Description
+id	
+uuid
+
+string	
+company_id	
+uuid
+
+string	
+type	
+public.party_type_enum
+
+string	
+name	
+character varying
+
+string	
+status	
+public.party_status_enum
+
+string	
+mobile	
+character varying
+
+string	
+email	
+character varying
+
+string	
+reg_type	
+public.reg_type_enum
+
+string	
+gstin	
+character
+
+string	
+pan	
+character
+
+string	
+place_of_supply	
+character varying
+
+string	
+payment_terms	
+character varying
+
+string	
+payment_mode	
+public.payment_mode_enum
+
+string	
+billing_address	
+text
+
+string	
+shipping_address	
+text
+
+string	
+opening_balance	
+numeric
+
+number	
+opening_balance_date	
+date
+
+string	
+balance_type	
+public.balance_type_enum
+
+string	
+credit_limit	
+numeric
+
+number	
+bank_name	
+character varying
+
+string	
+account_no	
+character varying
+
+string	
+ifsc_code	
+character
+
+string	
+remarks	
+text
+
+string	
+created_at	
+timestamp without time zone
+
+string	
+updated_at	
+timestamp without time zone
+
+string	
+created_by	
+uuid
+
+string	
+updated_by	
+uuid
+
+string	
+*/
+
