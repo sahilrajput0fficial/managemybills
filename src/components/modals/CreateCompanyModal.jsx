@@ -4,12 +4,13 @@ import Input from '../ui/Input';
 import Button from '../ui/Button';
 import Select from '../ui/Select';
 import Checkbox from '../ui/Checkbox';
-import { useCompany } from '../../context/CompanyContext';
+import { useDispatch } from 'react-redux';
+import { createCompany } from '../../store/slices/companySlice';
 import { INDIAN_STATES } from '../../constants/parties';
 import { companyService } from '../../api/companyService';
 
 const CreateCompanyModal = ({ isOpen, onClose }) => {
-    const { addCompany, setCompanies } = useCompany();
+    const dispatch = useDispatch();
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [formData, setFormData] = useState({
         name: '',
@@ -44,10 +45,8 @@ const CreateCompanyModal = ({ isOpen, onClose }) => {
             console.log(companyPayload);
 
 
-            // 2. API call to backend (will fail until implemented)
-            const result = await companyService.createCompany(companyPayload);
-
-            addCompany(result.data);
+            // 2. API call to backend (via Redux Thunk)
+            await dispatch(createCompany(companyPayload)).unwrap();
 
             onClose();
             // Reset form

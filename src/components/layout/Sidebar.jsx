@@ -1,6 +1,7 @@
 import { NavLink, useLocation } from 'react-router-dom';
 import React, { useState, useEffect, useRef } from 'react';
-import { useCompany } from '../../context/CompanyContext';
+import { useSelector, useDispatch } from 'react-redux';
+import { setActiveCompanyId, selectActiveCompany } from '../../store/slices/companySlice';
 import CreateCompanyModal from '../modals/CreateCompanyModal';
 
 const SidebarItem = ({ icon, label, to = "#", isCollapsed = false }) => {
@@ -78,7 +79,9 @@ const NavGroup = ({ title, children, isCollapsed = false }) => {
 };
 
 const Sidebar = ({ isCollapsed, onToggle }) => {
-  const { companies, activeCompany, switchCompany } = useCompany();
+  const { companies } = useSelector(state => state.company);
+  const activeCompany = useSelector(selectActiveCompany);
+  const dispatch = useDispatch();
   const [isSelectorOpen, setIsSelectorOpen] = useState(false);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const selectorRef = useRef(null);
@@ -130,7 +133,7 @@ const Sidebar = ({ isCollapsed, onToggle }) => {
                   <button
                     key={company.id}
                     onClick={() => {
-                      switchCompany(company.id);
+                      dispatch(setActiveCompanyId(company.id || company._id));
                       setIsSelectorOpen(false);
                     }}
                     className={`w-full flex items-center gap-3 p-2 rounded-lg transition-colors mb-1 ${activeCompany.id === company.id ? 'bg-primary/5 border border-primary/20' : 'hover:bg-slate-50 dark:hover:bg-slate-800 border border-transparent'}`}

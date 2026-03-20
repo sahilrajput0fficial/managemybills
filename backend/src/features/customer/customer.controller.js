@@ -1,6 +1,6 @@
 
 
-import { getCustomers } from "./customer.services.js";
+import { getCustomers, createCustomer } from "./customer.services.js";
 export const createCustomerController = async (req, res, next) => {
     try {
         let data = req.body;
@@ -21,20 +21,20 @@ export const createCustomerController = async (req, res, next) => {
 
 export const getCustomerController = async (req, res, next) => {
     try {
-        const page = req.query.page;
-        const limit = 10;
+        const page = parseInt(req.query.page) || 1;
+        const limit = parseInt(req.query.limit) || 10;
         const offset = (page - 1) * limit;
 
         const company_id = req.params.company_id;
         const user = req.user.id;
-        let result = await getCustomers(user, limit, offset, company_id);
-
-        // If user has no companies, always add a default company for user
+        const search = req.query.search || '';
+        const { data, totalCount } = await getCustomers(user, limit, offset, company_id, search);
 
         res.status(200).json({
             success: true,
             message: "Customers fetched successfully",
-            data: result
+            data,
+            totalCount
         });
     } catch (error) {
         next(error);

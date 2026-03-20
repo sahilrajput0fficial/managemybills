@@ -15,9 +15,10 @@ const PartiesTable = ({
   emptyStateDescription,
   onAddClick,
   totals,
-  selectable = true
+  selectable = true,
+  loading = false
 }) => {
-  const isAllSelected = data.length > 0 && selectedItems.length === data.length;
+  const isAllSelected = !loading && data.length > 0 && selectedItems.length === data.length;
 
   const formatCurrency = (value) => {
     return new Intl.NumberFormat('en-IN', {
@@ -28,8 +29,13 @@ const PartiesTable = ({
   };
 
   return (
-    <div className="overflow-x-auto">
-      {data.length === 0 ? (
+    <div className="overflow-x-auto relative min-h-[200px]">
+      {loading ? (
+        <div className="flex flex-col justify-center items-center w-full py-20 bg-white/50 dark:bg-slate-800/50 backdrop-blur-[2px] transition-all">
+          <div className="size-10 border-4 border-primary/20 border-t-primary rounded-full animate-spin mb-4"></div>
+          <p className="text-[10px] font-black uppercase tracking-widest text-slate-400 animate-pulse">Syncing Data...</p>
+        </div>
+      ) : data.length === 0 ? (
         <div className="flex justify-center items-center w-full py-12">
           <EmptyState
             icon="group"
@@ -40,7 +46,7 @@ const PartiesTable = ({
           />
         </div>
       ) : (
-        <Table className="border-none rounded-none w-full">
+        <Table className="border-none rounded-none w-full opacity-100 transition-opacity duration-300">
           <THead shadow={false}>
             <TR className="bg-slate-50 dark:bg-slate-900/50 border-b border-slate-200 dark:border-slate-700">
               {selectable && (

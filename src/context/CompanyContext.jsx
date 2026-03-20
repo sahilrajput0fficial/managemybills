@@ -99,6 +99,7 @@ export const CompanyProvider = ({ children }) => {
         setActiveCompanyId(id);
     };
 
+
     return (
         <CompanyContext.Provider value={{
             companies,

@@ -3,11 +3,12 @@ import { useNavigate } from 'react-router-dom';
 import Card from '../../components/ui/Card';
 import Button from '../../components/ui/Button';
 import Checkbox from '../../components/ui/Checkbox';
-import { useCompany } from '../../context/CompanyContext';
+import { useSelector } from 'react-redux';
+import { selectActiveCompany } from '../../store/slices/companySlice';
 
 const InvoiceTemplates = () => {
     const navigate = useNavigate();
-    const { activeCompany } = useCompany();
+    const activeCompany = useSelector(selectActiveCompany);
     const [selectedTemplate, setSelectedTemplate] = useState('modern');
     const [visibility, setVisibility] = useState({
         logo: true,

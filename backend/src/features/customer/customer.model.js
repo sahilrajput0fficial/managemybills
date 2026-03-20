@@ -1,5 +1,3 @@
-
-
 // const customers = [
 //   { id: 'CUST-001', name: 'Acme Corp', contact: '9876543210', gstType: 'Registered', creditLimit: 100000, balance: 45000.00, dueDate: 'Nov 12, 2023', status: 'Active' },
 //   { id: 'CUST-002', name: 'Global Industries', contact: '9876543211', gstType: 'Registered', creditLimit: 50000, balance: 12500.00, dueDate: 'Oct 15, 2023', status: 'Active' },

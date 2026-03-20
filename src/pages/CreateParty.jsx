@@ -7,8 +7,11 @@ import Checkbox from '../components/ui/Checkbox';
 import Radio from '../components/ui/Radio';
 import Switch from '../components/ui/Switch';
 import { INDIAN_STATES, GST_TYPES, PAYMENT_TERMS, PAYMENT_MODES } from '../constants/parties';
+import { useDispatch } from 'react-redux';
+import { createCustomer } from '../store/slices/customerSlice';
 
 const CreateParty = ({ isOpen, onClose, onSave, type: defaultType = 'Customer' }) => {
+  const dispatch = useDispatch();
   const [formData, setFormData] = useState({
     name: '',
     type: defaultType,
@@ -52,31 +55,44 @@ const CreateParty = ({ isOpen, onClose, onSave, type: defaultType = 'Customer' }
     setFormData(prev => ({ ...prev, [name]: value }));
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     if (e) e.preventDefault();
-
-    console.log(formData);
-    onSave(formData);
-    onClose();
+    try {
+      const result = await dispatch(createCustomer(formData)).unwrap();
+      onSave(result.customer || formData);
+      onClose();
+    } catch (error) {
+      console.error('Error creating party:', error);
+      const errorMessage = typeof error === 'string' ? error : (error.message || 'Failed to create party.');
+      alert(errorMessage);
+    }
   };
 
-  const handleSaveAndNew = () => {
-    onSave(formData);
-    setFormData({
-      ...formData,
-      name: '',
-      mobile: '',
-      email: '',
-      gstin: '',
-      pan: '',
-      billingAddress: '',
-      shippingAddress: '',
-      openingBalance: '0.00',
-      bankName: '',
-      accountNo: '',
-      ifscCode: '',
-      remarks: ''
-    });
+  const handleSaveAndNew = async (e) => {
+    if (e) e.preventDefault();
+    try {
+      const result = await dispatch(createCustomer(formData)).unwrap();
+      onSave(result.customer || formData);
+      setFormData({
+        ...formData,
+        name: '',
+        mobile: '',
+        email: '',
+        gstin: '',
+        pan: '',
+        billingAddress: '',
+        shippingAddress: '',
+        openingBalance: '0.00',
+        bankName: '',
+        accountNo: '',
+        ifscCode: '',
+        remarks: ''
+      });
+    } catch (error) {
+      console.error('Error creating party:', error);
+      const errorMessage = typeof error === 'string' ? error : (error.message || 'Failed to create party.');
+      alert(errorMessage);
+    }
   };
 
   const SectionTitle = ({ icon, title }) => (

@@ -1,10 +1,10 @@
 import React, { useState } from 'react';
-import { useAuth } from '../context/AuthContext';
+import { useSelector } from 'react-redux';
 
 const API_BASE = 'http://localhost:3000/api/v1/auth';
 
 const Profile = () => {
-    const { user } = useAuth();
+    const { user } = useSelector(state => state.auth);
     const [currentPassword, setCurrentPassword] = useState('');
     const [newPassword, setNewPassword] = useState('');
     const [confirmPassword, setConfirmPassword] = useState('');

@@ -1,10 +1,12 @@
 import React, { useState } from 'react';
-import { useAuth } from '../context/AuthContext';
+import { useSelector, useDispatch } from 'react-redux';
+import { logout, resendVerification } from '../store/slices/authSlice';
 import { useNavigate } from 'react-router-dom';
 import { Mail, ArrowLeft, RefreshCcw, CheckCircle2 } from 'lucide-react';
 
 const VerifyEmail = () => {
-    const { user, logout, resendVerification } = useAuth();
+    const { user } = useSelector(state => state.auth);
+    const dispatch = useDispatch();
     const navigate = useNavigate();
     const [sending, setSending] = useState(false);
     const [sent, setSent] = useState(false);
@@ -14,7 +16,7 @@ const VerifyEmail = () => {
         setSending(true);
         setError(null);
         try {
-            await resendVerification(user.email);
+            await dispatch(resendVerification(user.email)).unwrap();
             setSent(true);
             setTimeout(() => setSent(false), 5000);
         } catch (err) {
@@ -25,7 +27,7 @@ const VerifyEmail = () => {
     };
 
     const handleBackToLogin = async () => {
-        await logout();
+        await dispatch(logout()).unwrap();
         navigate('/login', { replace: true });
     };
 

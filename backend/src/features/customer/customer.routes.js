@@ -1,6 +1,6 @@
 import express from "express";
 //import { getCompanies, getCompanyById, updateCompany, deleteCompany, createCompanyController } from "./companies.controller.js";
-import { getCustomerController } from "./customer.controller.js";
+import { getCustomerController, createCustomerController } from "./customer.controller.js";
 export const router = express.Router();
 
 

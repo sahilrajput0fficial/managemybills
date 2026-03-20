@@ -8,40 +8,46 @@ import Dropdown from '../components/ui/Dropdown';
 import Checkbox from '../components/ui/Checkbox';
 import BulkActionBar from '../components/ui/BulkActionBar';
 import Pagination from '../components/ui/Pagination';
-
+import { useDispatch, useSelector } from 'react-redux';
+import { useEffect } from 'react';
+import { fetchCategories } from '../store/slices/itemsSlice';
+import { selectActiveCompany } from '../store/slices/companySlice';
 const InventoryCategories = () => {
   const [search, setSearch] = useState('');
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [currentPage, setCurrentPage] = useState(1);
   const [selectedItems, setSelectedItems] = useState([]);
   const itemsPerPage = 8;
-  
-  const categories = useMemo(() => [
-    { id: 1, name: 'Electronics', items: 124, status: 'Active' },
-    { id: 2, name: 'Audio & Sound', items: 45, status: 'Active' },
-    { id: 3, name: 'Accessories', items: 230, status: 'Active' },
-    { id: 4, name: 'Health & Food', items: 12, status: 'Active' },
-    { id: 5, name: 'Photography', items: 8, status: 'Active' },
-  ], []);
 
-  const filteredCategories = categories.filter(category => 
-    category.name.toLowerCase().includes(search.toLowerCase())
-  );
+  const dispatch = useDispatch();
+  const { categories, totalItems, loading, error } = useSelector(state => state.items);
+  const activeCompany = useSelector(selectActiveCompany);
 
-  const paginatedCategories = useMemo(() => {
-    const startIndex = (currentPage - 1) * itemsPerPage;
-    return filteredCategories.slice(startIndex, startIndex + itemsPerPage);
-  }, [filteredCategories, currentPage]);
+  useEffect(() => {
+    const delayDebounceFn = setTimeout(() => {
+      if (activeCompany?.id || activeCompany?._id) {
+        const companyId = activeCompany.id || activeCompany._id;
+        dispatch(fetchCategories({ 
+          page: currentPage, 
+          limit: itemsPerPage, 
+          companyId, 
+          search 
+        }));
+      }
+    }, 500);
+
+    return () => clearTimeout(delayDebounceFn);
+  }, [dispatch, activeCompany, currentPage, search, itemsPerPage]);
 
   const handleSelection = (id) => {
     setSelectedItems(prev => prev.includes(id) ? prev.filter(p => p !== id) : [...prev, id]);
   };
 
   const handleSelectAll = () => {
-    if (selectedItems.length === filteredCategories.length) {
+    if (selectedItems.length === categories.length) {
       setSelectedItems([]);
     } else {
-      setSelectedItems(filteredCategories.map(p => p.id));
+      setSelectedItems(categories.map(p => p.id));
     }
   };
 
@@ -61,7 +67,7 @@ const InventoryCategories = () => {
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-8">
         <div>
           <h1 className="text-2xl font-extrabold tracking-tight text-slate-900 dark:text-white">Product Categories</h1>
-          <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">{filteredCategories.length} Categories registered</p>
+          <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">{totalItems} Categories registered</p>
         </div>
         <div className="flex items-center gap-2">
           <Button variant="secondary" className="h-9 px-3 shadow-sm">
@@ -83,9 +89,9 @@ const InventoryCategories = () => {
 
       <div className="mb-6 relative max-w-md">
         <span className="material-symbols-outlined absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 text-[20px]">search</span>
-        <input 
+        <input
           type="text"
-          placeholder="Search categories..." 
+          placeholder="Search categories..."
           className="w-full pl-11 pr-4 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl focus:ring-2 focus:ring-primary/20 shadow-sm transition-all text-sm font-medium outline-none h-11"
           value={search}
           onChange={(e) => {
@@ -99,7 +105,7 @@ const InventoryCategories = () => {
         <Table>
           <THead className="bg-slate-50/50 dark:bg-slate-800/20">
             <TR className="border-b border-slate-100 dark:border-slate-800">
-              <TH className="w-12"><Checkbox checked={selectedItems.length === filteredCategories.length && filteredCategories.length > 0} onChange={handleSelectAll} /></TH>
+              <TH className="w-12"><Checkbox checked={selectedItems.length === categories.length && categories.length > 0} onChange={handleSelectAll} /></TH>
               <TH className="text-[10px] font-black uppercase tracking-widest text-slate-500 py-3">Category Name</TH>
               <TH className="text-[10px] font-black uppercase tracking-widest text-slate-500 py-3 text-center">Items Stock</TH>
               <TH className="text-[10px] font-black uppercase tracking-widest text-slate-500 py-3 text-center">Status</TH>
@@ -107,16 +113,22 @@ const InventoryCategories = () => {
             </TR>
           </THead>
           <TBody>
-            {paginatedCategories.map(category => (
+            {categories.map(category => (
               <TR key={category.id}>
                 <TD className="w-12"><Checkbox checked={selectedItems.includes(category.id)} onChange={() => handleSelection(category.id)} /></TD>
                 <TD className="font-bold text-slate-900 dark:text-slate-100 text-sm">{category.name}</TD>
-                <TD className="text-center font-bold text-xs">{category.items}</TD>
+                <TD className="text-center font-bold text-xs">{category.items || 0}</TD>
                 <TD className="text-center">
-                  <span className="px-2 py-0.5 rounded-lg bg-emerald-100 text-emerald-600 dark:bg-emerald-900/30 dark:text-emerald-400 text-[10px] font-black uppercase tracking-wider">{category.status}</span>
+                  <span className={`px-2 py-0.5 rounded-lg text-[10px] font-black uppercase tracking-wider ${
+                    category.status === 'Active' 
+                      ? 'bg-emerald-100 text-emerald-600 dark:bg-emerald-900/30 dark:text-emerald-400' 
+                      : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400'
+                  }`}>
+                    {category.status}
+                  </span>
                 </TD>
                 <TD className="text-right">
-                  <Dropdown 
+                  <Dropdown
                     trigger={
                       <button className="size-8 flex items-center justify-center rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-400 transition-all">
                         <span className="material-symbols-outlined text-[18px]">more_vert</span>
@@ -129,20 +141,20 @@ const InventoryCategories = () => {
             ))}
           </TBody>
         </Table>
-        <Pagination 
+        <Pagination
           currentPage={currentPage}
-          totalItems={filteredCategories.length}
+          totalItems={totalItems}
           itemsPerPage={itemsPerPage}
           onPageChange={setCurrentPage}
         />
       </div>
 
-      <AddCategoryModal 
+      <AddCategoryModal
         isOpen={isModalOpen}
         onClose={() => setIsModalOpen(false)}
       />
 
-      <BulkActionBar 
+      <BulkActionBar
         selectedCount={selectedItems.length}
         onClear={() => setSelectedItems([])}
         actions={bulkActions}

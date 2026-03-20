@@ -1,17 +1,19 @@
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
-import { useCompany } from '../../context/CompanyContext';
-import { useAuth } from '../../context/AuthContext';
+import { useSelector, useDispatch } from 'react-redux';
+import { selectActiveCompany } from '../../store/slices/companySlice';
+import { logout } from '../../store/slices/authSlice';
 
 import Dropdown from '../ui/Dropdown';
 
 const Header = ({ onMenuToggle }) => {
-  const { activeCompany } = useCompany();
-  const { user, logout } = useAuth();
+  const activeCompany = useSelector(selectActiveCompany);
+  const { user } = useSelector(state => state.auth);
+  const dispatch = useDispatch();
   const navigate = useNavigate();
 
   const handleLogout = () => {
-    logout();
+    dispatch(logout());
     navigate('/login', { replace: true });
   };
 

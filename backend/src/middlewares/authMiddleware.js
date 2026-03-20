@@ -45,9 +45,9 @@ const authMiddleware = async (req, res, next) => {
                         httpOnly: true,
                         secure: isProduction,
                         sameSite: "strict",
-                        maxAge: refreshData.session.expires_in * 1000,
+                        maxAge: 24 * 60 * 60 * 1000,
                     });
-                    
+
                     if (refreshData.session.refresh_token) {
                         res.cookie("refresh_token", refreshData.session.refresh_token, {
                             httpOnly: true,
@@ -72,12 +72,13 @@ const authMiddleware = async (req, res, next) => {
         req.user = {
             id: user.id,
             email: user.email,
+            email_confirmed_at: user.email_confirmed_at,
         };
 
         next();
     } catch (error) {
         if (!error.statusCode) {
-             error.statusCode = 500;
+            error.statusCode = 500;
         }
         next(error);
     }

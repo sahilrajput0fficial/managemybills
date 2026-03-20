@@ -5,6 +5,8 @@ import companiesRouter from "../features/companies/companies.routes.js";
 import errorHandler from "../middlewares/errorHandler.js";
 import authMiddleware from "../middlewares/authMiddleware.js";
 import customerRouter from "../features/customer/customer.routes.js";
+import supplierRouter from "../features/suppliers/supplier.routes.js";
+import itemsRouter from "../features/items/items.routes.js";
 
 const router = express.Router();
 
@@ -12,5 +14,7 @@ router.use("/health", healthRouter);
 router.use("/auth", authRouter);
 router.use("/companies", authMiddleware, companiesRouter);
 router.use("/customer", authMiddleware, customerRouter);
+router.use("/supplier", authMiddleware, supplierRouter);
+router.use("/items", authMiddleware, itemsRouter);
 
 export default router;

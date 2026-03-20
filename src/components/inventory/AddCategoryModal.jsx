@@ -1,4 +1,6 @@
 import React, { useState } from 'react';
+import { useDispatch, useSelector } from 'react-redux';
+import { addCategory } from '../../store/slices/itemsSlice';
 import Modal from '../ui/Modal';
 import Button from '../ui/Button';
 import Input from '../ui/Input';
@@ -11,14 +13,25 @@ const AddCategoryModal = ({ isOpen, onClose }) => {
     status: 'Active'
   });
 
+  const dispatch = useDispatch();
+  const { loading } = useSelector(state => state.items);
+
   const handleChange = (e) => {
     const { name, value } = e.target;
     setFormData(prev => ({ ...prev, [name]: value }));
   };
 
-  const handleSave = () => {
-    console.log('Saving Category:', formData);
-    onClose();
+  const handleSave = async (e) => {
+    e.preventDefault();
+    if (!formData.name) return;
+    
+    try {
+      await dispatch(addCategory(formData)).unwrap();
+      setFormData({ name: '', description: '', status: 'Active' });
+      onClose();
+    } catch (err) {
+      console.error('Failed to save category:', err);
+    }
   };
 
   return (
@@ -29,8 +42,15 @@ const AddCategoryModal = ({ isOpen, onClose }) => {
       maxWidth="max-w-lg"
       footer={
         <div className="flex justify-end gap-3 w-full">
-          <Button variant="outline" onClick={onClose} className="px-6 h-10">Cancel</Button>
-          <Button onClick={handleSave} className="px-8 h-10 shadow-md shadow-primary/20">Save Category</Button>
+          <Button variant="outline" onClick={onClose} disabled={loading} className="px-6 h-10">Cancel</Button>
+          <Button 
+            onClick={handleSave} 
+            loading={loading}
+            disabled={!formData.name || loading}
+            className="px-8 h-10 shadow-md shadow-primary/20"
+          >
+            Save Category
+          </Button>
         </div>
       }
     >

@@ -8,7 +8,8 @@ import { cva } from "class-variance-authority";
 import { Eye, EyeOff } from "lucide-react";
 import { clsx } from "clsx";
 import { twMerge } from "tailwind-merge";
-import { useAuth } from "../../context/AuthContext";
+import { useDispatch, useSelector } from "react-redux";
+import { login, signup, clearError } from "../../store/slices/authSlice";
 import { useNavigate } from "react-router-dom";
 
 function cn(...inputs) {
@@ -163,7 +164,8 @@ const PasswordInput = React.forwardRef(
 PasswordInput.displayName = "PasswordInput";
 
 function SignInForm() {
-  const { login, error, clearError } = useAuth();
+  const dispatch = useDispatch();
+  const { error } = useSelector(state => state.auth);
   const navigate = useNavigate();
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [formError, setFormError] = useState(null);
@@ -171,24 +173,29 @@ function SignInForm() {
   const handleSignIn = async (event) => {
     event.preventDefault();
     setFormError(null);
-    clearError();
+    dispatch(clearError());
     setIsSubmitting(true);
     try {
       const formData = new FormData(event.target);
-      const data = await login(formData.get('email'), formData.get('password'));
-      console.log(data);
-      if (data.user?.user_metadata?.email_verified) {
+      const user = await dispatch(login({ 
+        email: formData.get('email'), 
+        password: formData.get('password') 
+      })).unwrap();
+      
+      const isVerified = user?.emailVerified || user?.email_confirmed_at || user?.user_metadata?.email_verified;
+      
+      if (isVerified) {
         navigate('/', { replace: true });
       } else {
         navigate('/verify-email', { replace: true });
       }
     } catch (err) {
-      console.log(Object.keys(err))
+      const errorMessage = typeof err === 'string' ? err : (err.message || 'Login failed');
 
-      if (err.message === 'Email not confirmed') {
+      if (errorMessage === 'Email not confirmed') {
         navigate('/verify-email', { replace: true });
       }
-      setFormError(err.message);
+      setFormError(errorMessage);
 
     } finally {
       setIsSubmitting(false);
@@ -211,7 +218,8 @@ function SignInForm() {
 }
 
 function SignUpForm() {
-  const { signup, error, clearError } = useAuth();
+  const dispatch = useDispatch();
+  const { error } = useSelector(state => state.auth);
   const navigate = useNavigate();
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [formError, setFormError] = useState(null);
@@ -219,19 +227,26 @@ function SignUpForm() {
   const handleSignUp = async (event) => {
     event.preventDefault();
     setFormError(null);
-    clearError();
+    dispatch(clearError());
     setIsSubmitting(true);
     try {
       const formData = new FormData(event.target);
-      const data = await signup(formData.get('name'), formData.get('email'), formData.get('password'));
-      console.log(data);
-      if (data.user?.user_metadata?.email_verified) {
+      const user = await dispatch(signup({
+        name: formData.get('name'),
+        email: formData.get('email'),
+        password: formData.get('password')
+      })).unwrap();
+
+      const isVerified = user?.emailVerified || user?.email_confirmed_at || user?.user_metadata?.email_verified;
+      
+      if (isVerified) {
         navigate('/', { replace: true });
       } else {
         navigate('/verify-email', { replace: true });
       }
     } catch (err) {
-      setFormError(err.message);
+      const errorMessage = typeof err === 'string' ? err : (err.message || 'Signup failed');
+      setFormError(errorMessage);
     } finally {
       setIsSubmitting(false);
     }

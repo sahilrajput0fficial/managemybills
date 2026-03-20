@@ -1,10 +1,29 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import Card from '../components/ui/Card';
 import AnalyticsChart from '../components/dashboard/AnalyticsChart';
 import ProductPerformance from '../components/dashboard/ProductPerformance';
 import OperationalAlerts from '../components/dashboard/OperationalAlerts';
+import { useSelector, useDispatch } from 'react-redux';
+import { selectActiveCompany } from '../store/slices/companySlice';
+import { fetchCustomers } from '../store/slices/customerSlice';
+import { fetchSuppliers } from '../store/slices/supplierSlice';
 
 const DashboardOverview = () => {
+  const dispatch = useDispatch();
+  const activeCompany = useSelector(selectActiveCompany);
+  const totalCustomers = useSelector(state => state.customer.totalItems);
+  const totalSuppliers = useSelector(state => state.supplier.totalItems);
+
+  useEffect(() => {
+    if (activeCompany?.id || activeCompany?._id) {
+      const companyId = activeCompany.id || activeCompany._id;
+      dispatch(fetchCustomers({ page: 1, limit: 1, companyId }));
+      dispatch(fetchSuppliers({ page: 1, limit: 1, companyId }));
+    }
+  }, [dispatch, activeCompany]);
+
+  console.log('Total Customers:', totalCustomers);
+  console.log('Total Suppliers:', totalSuppliers);
   return (
     <div className="space-y-6">
       {/* Header Section */}
@@ -13,7 +32,7 @@ const DashboardOverview = () => {
           <h2 className="text-xl font-bold text-slate-900 dark:text-white">Business Overview</h2>
           <p className="text-xs text-slate-500 mt-0.5">Real-time performance and operational insights.</p>
         </div>
-        
+
         <div className="flex flex-wrap items-center bg-white dark:bg-slate-800 p-1 rounded-xl border border-slate-200 dark:border-slate-700 shadow-sm">
           <button className="px-3.5 py-1.5 text-xs font-semibold rounded-lg bg-primary text-white shadow-sm shadow-primary/20 transition-all">
             This Month
@@ -35,68 +54,68 @@ const DashboardOverview = () => {
 
       {/* KPI Cards Grid */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <Card 
-          title="Total Sales" 
-          value="$45,230.00" 
-          trend="up" 
-          trendValue="12.5%" 
-          icon="payments" 
+        <Card
+          title="Total Sales"
+          value="$45,230.00"
+          trend="up"
+          trendValue="12.5%"
+          icon="payments"
           iconColor="primary"
         />
-        <Card 
-          title="Total Purchases" 
-          value="$32,100.00" 
-          trend="down" 
-          trendValue="4.2%" 
-          icon="shopping_cart" 
+        <Card
+          title="Total Purchases"
+          value="$32,100.00"
+          trend="down"
+          trendValue="4.2%"
+          icon="shopping_cart"
           iconColor="rose"
         />
-        <Card 
-          title="Receivables" 
-          value="$12,450.00" 
-          trend="up" 
-          trendValue="2.1%" 
-          icon="trending_up" 
+        <Card
+          title="Receivables"
+          value="$12,450.00"
+          trend="up"
+          trendValue="2.1%"
+          icon="trending_up"
           iconColor="emerald"
         />
-        <Card 
-          title="Payables" 
-          value="$8,900.00" 
-          trend="down" 
-          trendValue="1.5%" 
-          icon="trending_down" 
+        <Card
+          title="Payables"
+          value="$8,900.00"
+          trend="down"
+          trendValue="1.5%"
+          icon="trending_down"
           iconColor="rose"
         />
-        <Card 
-          title="Inventory Value" 
-          value="$215,800.00" 
-          trend="up" 
-          trendValue="5.3%" 
-          icon="inventory_2" 
+        <Card
+          title="Inventory Value"
+          value="$215,800.00"
+          trend="up"
+          trendValue="5.3%"
+          icon="inventory_2"
           iconColor="amber"
         />
-        <Card 
-          title="Average Order" 
-          value="$1,248.00" 
-          trend="up" 
-          trendValue="8%" 
-          icon="receipt_long" 
+        <Card
+          title="Average Order"
+          value="$1,248.00"
+          trend="up"
+          trendValue="8%"
+          icon="receipt_long"
           iconColor="blue"
         />
-        <Card 
-          title="Total Customers" 
-          value="1,248" 
-          trend="up" 
-          trendValue="18%" 
-          icon="group" 
+        <Card
+          title="Total Customers"
+          value={totalCustomers}
+          trend="up"
+          trendValue="18%"
+          icon="group"
           iconColor="primary"
         />
-        <Card 
-          title="Total Suppliers" 
-          value="84" 
-          trend="up" 
-          trendValue="0%" 
-          icon="local_shipping" 
+        <Card
+          title="Total Suppliers"
+          value={totalSuppliers}
+          trend="up"
+          trendValue="0%"
+          icon="local_shipping"
           iconColor="slate"
         />
       </div>

@@ -9,8 +9,10 @@ import Card from './components/ui/Card';
 import { Table, THead, TBody, TR, TH, TD } from './components/ui/Table';
 import EmptyState from './components/ui/EmptyState';
 import Modal from './components/ui/Modal';
-import { CompanyProvider } from './context/CompanyContext';
-import { AuthProvider } from './context/AuthContext';
+import { Provider, useDispatch, useSelector } from 'react-redux';
+import { store } from './store';
+import { checkUserSession } from './store/slices/authSlice';
+import { fetchCompanies } from './store/slices/companySlice';
 import ProtectedRoute from './components/ProtectedRoute';
 import DashboardLayout from './components/layout/DashboardLayout';
 import DashboardOverview from './pages/DashboardOverview';
@@ -263,138 +265,155 @@ const ComponentLibrary = () => {
   );
 };
 
+function AppContent() {
+  const dispatch = useDispatch();
+  const { user } = useSelector(state => state.auth);
+
+  React.useEffect(() => {
+    dispatch(checkUserSession());
+  }, [dispatch]);
+
+  React.useEffect(() => {
+    if (user) {
+      dispatch(fetchCompanies());
+    }
+  }, [user, dispatch]);
+
+  return (
+    <BrowserRouter>
+      <Routes>
+        {/* Public Routes */}
+        <Route path="/login" element={<Login />} />
+        <Route path="/signup" element={<Signup />} />
+        <Route path="/forgot-password" element={<ForgotPassword />} />
+        <Route path="/verify-email" element={<VerifyEmail />} />
+
+        {/* Protected Routes (Wrapped in DashboardLayout) */}
+        <Route
+          path="/*"
+          element={
+            <ProtectedRoute>
+              <DashboardLayout>
+                <Routes>
+                  <Route path="/" element={<DashboardOverview />} />
+                  <Route path="/profile" element={<Profile />} />
+
+                  <Route path="/parties/customers" element={<PartiesCustomers />} />
+                  <Route path="/parties/suppliers" element={<PartiesSuppliers />} />
+                  <Route path="/parties/ledger" element={<PartiesLedger />} />
+                  <Route path="/parties/statements" element={<PartiesStatements />} />
+                  <Route path="/parties/outstanding" element={<PartiesOutstanding />} />
+
+
+                  <Route path="/sales/invoices" element={<SalesInvoices />} />
+                  <Route path="/sales/estimates" element={<SalesEstimates />} />
+                  <Route path="/sales/orders" element={<SalesOrders />} />
+                  <Route path="/sales/payments" element={<SalesPayments />} />
+                  <Route path="/sales/returns" element={<SalesReturns />} />
+
+                  <Route path="/purchase/bills" element={<PurchaseBills />} />
+                  <Route path="/purchase/payments" element={<PurchasePayments />} />
+                  <Route path="/purchase/orders" element={<PurchaseOrders />} />
+                  <Route path="/purchase/returns" element={<PurchaseReturns />} />
+                  <Route path="/purchase/vendor-ledger" element={<PurchaseVendorLedger />} />
+
+                  <Route path="/cash-bank/accounts" element={<CashBankAccounts />} />
+                  <Route path="/cash-bank/bank-transactions" element={<BankTransactions />} />
+                  <Route path="/cash-bank/cash-transactions" element={<CashTransactions />} />
+                  <Route path="/cash-bank/cheques" element={<Cheques />} />
+
+                  <Route path="/inventory/items" element={<InventoryItems />} />
+                  <Route path="/inventory/products" element={<Navigate to="/inventory/items" replace />} />
+                  {/* Inventory Sub-Modules placeholders - Redirecting to items for now */}
+                  <Route path="/inventory/categories" element={<InventoryCategories />} />
+                  <Route path="/inventory/brands" element={<InventoryBrands />} />
+                  <Route path="/inventory/models" element={<InventoryModels />} />
+                  <Route path="/inventory/units" element={<InventoryUnits />} />
+                  <Route path="/inventory/warehouses" element={<InventoryGodowns />} />
+                  <Route path="/inventory/transfers" element={<InventoryTransfers />} />
+                  <Route path="/inventory/adjustments" element={<InventoryAdjustments />} />
+                  <Route path="/inventory/low-stock" element={<InventoryAlerts />} />
+
+                  <Route path="/income-expenses/income" element={<IncomeEntries />} />
+                  <Route path="/income-expenses/expenses" element={<ExpenseEntries />} />
+                  <Route path="/income-expenses/income-categories" element={<IncomeCategories />} />
+                  <Route path="/income-expenses/expense-categories" element={<ExpenseCategories />} />
+
+                  {/* Reports Routes */}
+                  <Route path="/reports/sales" element={<SalesReports />} />
+                  <Route path="/reports/sales/summary" element={<SalesSummary />} />
+                  <Route path="/reports/sales/item-wise" element={<ItemWiseSales />} />
+                  <Route path="/reports/sales/customer-wise" element={<CustomerWiseSales />} />
+                  <Route path="/reports/sales/returns" element={<SalesReturnReport />} />
+                  <Route path="/reports/purchase" element={<PurchaseReports />} />
+                  <Route path="/reports/purchase/summary" element={<PurchaseSummary />} />
+                  <Route path="/reports/purchase/item-wise" element={<ItemWisePurchase />} />
+                  <Route path="/reports/purchase/vendor-wise" element={<VendorWisePurchase />} />
+                  <Route path="/reports/purchase/returns" element={<PurchaseReturnReport />} />
+                  <Route path="/reports/accounts-tax" element={<AccountsTaxReports />} />
+                  <Route path="/reports/accounts-tax/gstr-1" element={<GSTR1Report />} />
+                  <Route path="/reports/accounts-tax/gstr-3b" element={<GSTR3BSummary />} />
+                  <Route path="/reports/accounts-tax/p-l" element={<ProfitLossStatement />} />
+                  <Route path="/reports/accounts-tax/balance-sheet" element={<BalanceSheet />} />
+                  <Route path="/reports/accounts-tax/cash-flow" element={<CashFlowReport />} />
+                  <Route path="/reports/accounts-tax/day-book" element={<DayBook />} />
+                  <Route path="/reports/inventory" element={<InventoryReports />} />
+                  <Route path="/reports/inventory/stock-summary" element={<StockSummary />} />
+                  <Route path="/reports/inventory/low-stock" element={<LowStockReport />} />
+                  <Route path="/reports/inventory/item-wise" element={<ItemWiseStock />} />
+                  <Route path="/reports/inventory/valuation" element={<StockValuation />} />
+                  <Route path="/reports/inventory/aging" element={<StockAging />} />
+                  <Route path="/reports/inventory/godown-wise" element={<GodownWiseStock />} />
+                  <Route path="/reports/party" element={<PartyReports />} />
+                  <Route path="/reports/party/statement" element={<PartyStatement />} />
+                  <Route path="/reports/party/outstanding" element={<PartyOutstanding />} />
+                  <Route path="/reports/party/profitability" element={<PartyProfitability />} />
+                  <Route path="/reports/tds" element={<TDSReports />} />
+                  <Route path="/reports/tds/receivable" element={<TDSReceivable />} />
+                  <Route path="/reports/tds/payable" element={<TDSPayable />} />
+
+                  {/* Utilities Routes */}
+                  <Route path="/utilities/gst-calculator" element={<GSTCalculator />} />
+                  <Route path="/utilities/hsn-finder" element={<HSNFinder />} />
+                  <Route path="/utilities/unit-converter" element={<UnitConverter />} />
+                  <Route path="/utilities/cash-counter" element={<CashCounter />} />
+                  <Route path="/utilities/export-data" element={<ExportData />} />
+                  <Route path="/utilities/import-data" element={<ImportData />} />
+                  <Route path="/utilities/sample-templates" element={<SampleTemplates />} />
+                  <Route path="/utilities/backup-restore" element={<BackupRestore />} />
+
+                  {/* Settings Routes */}
+                  <Route path="/settings" element={<SettingsOverview />} />
+                  <Route path="/settings/workspace" element={<WorkspaceSettings />} />
+                  <Route path="/settings/payments" element={<PaymentSettings />} />
+                  <Route path="/settings/staff" element={<StaffManagement />} />
+                  <Route path="/settings/templates" element={<InvoiceTemplates />} />
+                  <Route path="/settings/profile" element={<WorkspaceSettings />} />
+
+
+                  <Route path="/audit-logs" element={<SystemLogs />} />
+                  <Route path="/recycle-bin" element={<RecycleBin />} />
+                  <Route path="/billing-plan" element={<BillingPlan />} />
+                  <Route path="/support" element={<Support />} />
+
+                  <Route path="/components" element={<ComponentLibrary />} />
+                  {/* Fallback */}
+                  <Route path="*" element={<Navigate to="/" replace />} />
+                </Routes>
+              </DashboardLayout>
+            </ProtectedRoute>
+          }
+        />
+      </Routes>
+    </BrowserRouter>
+  );
+}
+
 function App() {
   return (
-    <AuthProvider>
-      <CompanyProvider>
-        <BrowserRouter>
-          <Routes>
-            {/* Public Routes */}
-            <Route path="/login" element={<Login />} />
-            <Route path="/signup" element={<Signup />} />
-            <Route path="/forgot-password" element={<ForgotPassword />} />
-            <Route path="/verify-email" element={<VerifyEmail />} />
-
-            {/* Protected Routes (Wrapped in DashboardLayout) */}
-            <Route
-              path="/*"
-              element={
-                <ProtectedRoute>
-                  <DashboardLayout>
-                    <Routes>
-                      <Route path="/" element={<DashboardOverview />} />
-                      <Route path="/profile" element={<Profile />} />
-
-                      <Route path="/parties/customers" element={<PartiesCustomers />} />
-                      <Route path="/parties/suppliers" element={<PartiesSuppliers />} />
-                      <Route path="/parties/ledger" element={<PartiesLedger />} />
-                      <Route path="/parties/statements" element={<PartiesStatements />} />
-                      <Route path="/parties/outstanding" element={<PartiesOutstanding />} />
-
-
-                      <Route path="/sales/invoices" element={<SalesInvoices />} />
-                      <Route path="/sales/estimates" element={<SalesEstimates />} />
-                      <Route path="/sales/orders" element={<SalesOrders />} />
-                      <Route path="/sales/payments" element={<SalesPayments />} />
-                      <Route path="/sales/returns" element={<SalesReturns />} />
-
-                      <Route path="/purchase/bills" element={<PurchaseBills />} />
-                      <Route path="/purchase/payments" element={<PurchasePayments />} />
-                      <Route path="/purchase/orders" element={<PurchaseOrders />} />
-                      <Route path="/purchase/returns" element={<PurchaseReturns />} />
-                      <Route path="/purchase/vendor-ledger" element={<PurchaseVendorLedger />} />
-
-                      <Route path="/cash-bank/accounts" element={<CashBankAccounts />} />
-                      <Route path="/cash-bank/bank-transactions" element={<BankTransactions />} />
-                      <Route path="/cash-bank/cash-transactions" element={<CashTransactions />} />
-                      <Route path="/cash-bank/cheques" element={<Cheques />} />
-
-                      <Route path="/inventory/items" element={<InventoryItems />} />
-                      <Route path="/inventory/products" element={<Navigate to="/inventory/items" replace />} />
-                      {/* Inventory Sub-Modules placeholders - Redirecting to items for now */}
-                      <Route path="/inventory/categories" element={<InventoryCategories />} />
-                      <Route path="/inventory/brands" element={<InventoryBrands />} />
-                      <Route path="/inventory/models" element={<InventoryModels />} />
-                      <Route path="/inventory/units" element={<InventoryUnits />} />
-                      <Route path="/inventory/warehouses" element={<InventoryGodowns />} />
-                      <Route path="/inventory/transfers" element={<InventoryTransfers />} />
-                      <Route path="/inventory/adjustments" element={<InventoryAdjustments />} />
-                      <Route path="/inventory/low-stock" element={<InventoryAlerts />} />
-
-                      <Route path="/income-expenses/income" element={<IncomeEntries />} />
-                      <Route path="/income-expenses/expenses" element={<ExpenseEntries />} />
-                      <Route path="/income-expenses/income-categories" element={<IncomeCategories />} />
-                      <Route path="/income-expenses/expense-categories" element={<ExpenseCategories />} />
-
-                      {/* Reports Routes */}
-                      <Route path="/reports/sales" element={<SalesReports />} />
-                      <Route path="/reports/sales/summary" element={<SalesSummary />} />
-                      <Route path="/reports/sales/item-wise" element={<ItemWiseSales />} />
-                      <Route path="/reports/sales/customer-wise" element={<CustomerWiseSales />} />
-                      <Route path="/reports/sales/returns" element={<SalesReturnReport />} />
-                      <Route path="/reports/purchase" element={<PurchaseReports />} />
-                      <Route path="/reports/purchase/summary" element={<PurchaseSummary />} />
-                      <Route path="/reports/purchase/item-wise" element={<ItemWisePurchase />} />
-                      <Route path="/reports/purchase/vendor-wise" element={<VendorWisePurchase />} />
-                      <Route path="/reports/purchase/returns" element={<PurchaseReturnReport />} />
-                      <Route path="/reports/accounts-tax" element={<AccountsTaxReports />} />
-                      <Route path="/reports/accounts-tax/gstr-1" element={<GSTR1Report />} />
-                      <Route path="/reports/accounts-tax/gstr-3b" element={<GSTR3BSummary />} />
-                      <Route path="/reports/accounts-tax/p-l" element={<ProfitLossStatement />} />
-                      <Route path="/reports/accounts-tax/balance-sheet" element={<BalanceSheet />} />
-                      <Route path="/reports/accounts-tax/cash-flow" element={<CashFlowReport />} />
-                      <Route path="/reports/accounts-tax/day-book" element={<DayBook />} />
-                      <Route path="/reports/inventory" element={<InventoryReports />} />
-                      <Route path="/reports/inventory/stock-summary" element={<StockSummary />} />
-                      <Route path="/reports/inventory/low-stock" element={<LowStockReport />} />
-                      <Route path="/reports/inventory/item-wise" element={<ItemWiseStock />} />
-                      <Route path="/reports/inventory/valuation" element={<StockValuation />} />
-                      <Route path="/reports/inventory/aging" element={<StockAging />} />
-                      <Route path="/reports/inventory/godown-wise" element={<GodownWiseStock />} />
-                      <Route path="/reports/party" element={<PartyReports />} />
-                      <Route path="/reports/party/statement" element={<PartyStatement />} />
-                      <Route path="/reports/party/outstanding" element={<PartyOutstanding />} />
-                      <Route path="/reports/party/profitability" element={<PartyProfitability />} />
-                      <Route path="/reports/tds" element={<TDSReports />} />
-                      <Route path="/reports/tds/receivable" element={<TDSReceivable />} />
-                      <Route path="/reports/tds/payable" element={<TDSPayable />} />
-
-                      {/* Utilities Routes */}
-                      <Route path="/utilities/gst-calculator" element={<GSTCalculator />} />
-                      <Route path="/utilities/hsn-finder" element={<HSNFinder />} />
-                      <Route path="/utilities/unit-converter" element={<UnitConverter />} />
-                      <Route path="/utilities/cash-counter" element={<CashCounter />} />
-                      <Route path="/utilities/export-data" element={<ExportData />} />
-                      <Route path="/utilities/import-data" element={<ImportData />} />
-                      <Route path="/utilities/sample-templates" element={<SampleTemplates />} />
-                      <Route path="/utilities/backup-restore" element={<BackupRestore />} />
-
-                      {/* Settings Routes */}
-                      <Route path="/settings" element={<SettingsOverview />} />
-                      <Route path="/settings/workspace" element={<WorkspaceSettings />} />
-                      <Route path="/settings/payments" element={<PaymentSettings />} />
-                      <Route path="/settings/staff" element={<StaffManagement />} />
-                      <Route path="/settings/templates" element={<InvoiceTemplates />} />
-                      <Route path="/settings/profile" element={<WorkspaceSettings />} />
-
-
-                      <Route path="/audit-logs" element={<SystemLogs />} />
-                      <Route path="/recycle-bin" element={<RecycleBin />} />
-                      <Route path="/billing-plan" element={<BillingPlan />} />
-                      <Route path="/support" element={<Support />} />
-
-                      <Route path="/components" element={<ComponentLibrary />} />
-                      {/* Fallback */}
-                      <Route path="*" element={<Navigate to="/" replace />} />
-                    </Routes>
-                  </DashboardLayout>
-                </ProtectedRoute>
-              }
-            />
-          </Routes>
-        </BrowserRouter>
-      </CompanyProvider>
-    </AuthProvider>
+    <Provider store={store}>
+      <AppContent />
+    </Provider>
   );
 }
 

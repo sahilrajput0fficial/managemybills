@@ -56,6 +56,7 @@ export const getMe = async (req, res, next) => {
                 id: user.id,
                 name: user.name,
                 email: user.email,
+                emailVerified: !!req.user.email_confirmed_at,
                 createdAt: user.created_at,
                 updatedAt: user.updated_at,
             },

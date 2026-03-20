@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { useCompany } from '../../context/CompanyContext';
+import { useSelector, useDispatch } from 'react-redux';
+import { selectActiveCompany, updateCompany, setActiveCompanyId } from '../../store/slices/companySlice';
 import Card from '../../components/ui/Card';
 import Button from '../../components/ui/Button';
 import Input from '../../components/ui/Input';
@@ -10,7 +11,9 @@ import CreateCompanyModal from '../../components/modals/CreateCompanyModal';
 
 const WorkspaceSettings = () => {
     const navigate = useNavigate();
-    const { activeCompany, updateCompany, companies, switchCompany } = useCompany();
+    const dispatch = useDispatch();
+    const activeCompany = useSelector(selectActiveCompany);
+    const { companies } = useSelector(state => state.company);
     const [formData, setFormData] = useState({ ...activeCompany });
     const [isSaving, setIsSaving] = useState(false);
     const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
@@ -50,7 +53,10 @@ const WorkspaceSettings = () => {
                 financialYearStart: formData.financialYearStart
             };
 
-            await updateCompany(activeCompany.id || activeCompany._id, updatePayload);
+            await dispatch(updateCompany({ 
+                id: activeCompany.id || activeCompany._id, 
+                updates: updatePayload 
+            })).unwrap();
             alert('Settings saved successfully!');
         } catch (error) {
             console.error(error);
@@ -60,14 +66,8 @@ const WorkspaceSettings = () => {
         }
     };
 
-    const handleCreateWorkspace = () => {
-        if (!newWorkspaceData.name) {
-            alert('Business name is required');
-            return;
-        }
-        addCompany(newWorkspaceData);
-        setIsCreateModalOpen(false);
-        setNewWorkspaceData({ name: '', type: 'Retail', gstin: '', address: '' });
+    const handleSwitchWorkspace = (id) => {
+        dispatch(setActiveCompanyId(id));
     };
 
     return (
@@ -116,8 +116,8 @@ const WorkspaceSettings = () => {
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
                     {companies.map((company) => (
                         <button
-                            key={company.id}
-                            onClick={() => switchCompany(company.id)}
+                            key={company.id || company._id}
+                            onClick={() => handleSwitchWorkspace(company.id || company._id)}
                             className={`flex items-center gap-4 p-4 rounded-2xl border-2 transition-all text-left ${activeCompany.id === company.id
                                 ? 'border-primary bg-primary/5 ring-4 ring-primary/5'
                                 : 'border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/50 hover:border-slate-200 dark:hover:border-slate-700'
