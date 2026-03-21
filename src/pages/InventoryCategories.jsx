@@ -117,7 +117,7 @@ const InventoryCategories = () => {
               <TR key={category.id}>
                 <TD className="w-12"><Checkbox checked={selectedItems.includes(category.id)} onChange={() => handleSelection(category.id)} /></TD>
                 <TD className="font-bold text-slate-900 dark:text-slate-100 text-sm">{category.name}</TD>
-                <TD className="text-center font-bold text-xs">{category.items || 0}</TD>
+                <TD className="text-center font-bold text-xs">{category.total_items || 0}</TD>
                 <TD className="text-center">
                   <span className={`px-2 py-0.5 rounded-lg text-[10px] font-black uppercase tracking-wider ${
                     category.status === 'Active' 

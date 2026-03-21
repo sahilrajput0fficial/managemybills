@@ -1,9 +1,18 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import Modal from '../ui/Modal';
 import Button from '../ui/Button';
 import Input from '../ui/Input';
 import Select from '../ui/Select';
 import Checkbox from '../ui/Checkbox';
+import { useDispatch, useSelector } from 'react-redux';
+import { fetchCategories, fetchBrands, fetchUnits, fetchModels, addItem } from '../../store/slices/itemsSlice';
+import { selectActiveCompany } from '../../store/slices/companySlice';
+
+// Sub-modals
+import AddCategoryModal from './AddCategoryModal';
+import AddBrandModal from './AddBrandModal';
+import AddUnitModal from './AddUnitModal';
+import AddModelModal from './AddModelModal';
 
 const UNITS = [
   { label: 'Bags (BAG)', value: 'BAG' },
@@ -38,20 +47,26 @@ const GST_RATES = [
 ];
 
 const AddItemModal = ({ isOpen, onClose }) => {
+  const dispatch = useDispatch();
+  const activeCompany = useSelector(selectActiveCompany);
+  const { categories, brands, units, models, loading } = useSelector(state => state.items);
+
   const [formData, setFormData] = useState({
     name: '',
-    category: '',
-    brand: '',
+    sku: '', // Added SKU
+    category_id: '', // Using category_id instead of name
+    brand_id: '', // Changed brand to brand_id
     model: '',
-    type: 'Product', // Product (Inventory) or Service (Non-Inventory)
+    type: 'Product',
     hsn: '',
     gstRate: '18',
-    gstType: 'Exclusive', // Exclusive or Inclusive
+    gstType: 'Exclusive',
     mrp: '',
     salePrice: '',
     purchasePrice: '',
     openingStock: '',
-    unit: 'PCS',
+    minStock: '', // Added Min Stock
+    unit_id: '', // Using unit_id instead of name
     barcode: '',
     batchNumber: '',
     expiryDate: '',
@@ -62,6 +77,22 @@ const AddItemModal = ({ isOpen, onClose }) => {
     image: null
   });
 
+  // Sub-modal visibility state
+  const [showAddCategory, setShowAddCategory] = useState(false);
+  const [showAddBrand, setShowAddBrand] = useState(false);
+  const [showAddUnit, setShowAddUnit] = useState(false);
+  const [showAddModel, setShowAddModel] = useState(false);
+
+  useEffect(() => {
+    if (isOpen && activeCompany) {
+      const companyId = activeCompany.id || activeCompany._id;
+      dispatch(fetchCategories({ companyId, page: 1, limit: 100 }));
+      dispatch(fetchBrands({ companyId, page: 1, limit: 100 }));
+      dispatch(fetchUnits({ companyId, page: 1, limit: 100 }));
+      dispatch(fetchModels({ companyId, page: 1, limit: 100 }));
+    }
+  }, [isOpen, activeCompany, dispatch]);
+
   const handleChange = (e) => {
     const { name, value, type, checked } = e.target;
     setFormData(prev => ({
@@ -70,9 +101,39 @@ const AddItemModal = ({ isOpen, onClose }) => {
     }));
   };
 
-  const handleSave = () => {
-    console.log('Saving Item:', formData);
-    onClose();
+  const handleSave = async () => {
+    if (!formData.name || !formData.hsn || !formData.unit_id) {
+      console.error('Required fields missing');
+      return;
+    }
+
+    try {
+      const companyId = activeCompany.id || activeCompany._id;
+      const itemData = {
+        company_id: companyId,
+        name: formData.name,
+        sku: formData.sku || `${formData.name.substring(0, 3).toUpperCase()}-${Date.now().toString().slice(-4)}`,
+        barcode: formData.barcode,
+        category_id: formData.category_id || null,
+        brand_id: formData.brand_id || null, // Changed to brand_id
+        model: formData.model,
+        hsn: formData.hsn,
+        unit_id: formData.unit_id,
+        type: formData.type,
+        sale_price: parseFloat(formData.salePrice) || 0,
+        purchase_price: parseFloat(formData.purchasePrice) || 0,
+        stock: parseFloat(formData.openingStock) || 0,
+        min_stock: parseFloat(formData.minStock) || null,
+        gst: parseFloat(formData.gstRate) || 0,
+        expiry: formData.expiryDate || null,
+        status: 'Active'
+      };
+
+      await dispatch(addItem(itemData)).unwrap();
+      onClose();
+    } catch (err) {
+      console.error('Failed to save item:', err);
+    }
   };
 
   return (
@@ -83,8 +144,15 @@ const AddItemModal = ({ isOpen, onClose }) => {
       maxWidth="max-w-5xl"
       footer={
         <div className="flex justify-end gap-3 w-full">
-          <Button variant="outline" onClick={onClose} className="px-6 h-10">Cancel</Button>
-          <Button onClick={handleSave} className="px-10 h-10 shadow-md shadow-primary/20">Save Item</Button>
+          <Button variant="outline" onClick={onClose} disabled={loading} className="px-6 h-10">Cancel</Button>
+          <Button 
+            onClick={handleSave} 
+            loading={loading}
+            disabled={!formData.name || !formData.hsn || !formData.unit_id || loading}
+            className="px-10 h-10 shadow-md shadow-primary/20"
+          >
+            Save Item
+          </Button>
         </div>
       }
     >
@@ -96,7 +164,7 @@ const AddItemModal = ({ isOpen, onClose }) => {
             Basic Information
           </h3>
           <div className="grid grid-cols-1 md:grid-cols-12 gap-6">
-            <div className="md:col-span-8">
+            <div className="md:col-span-5">
               <Input 
                 label="Item Name" 
                 name="name"
@@ -107,35 +175,57 @@ const AddItemModal = ({ isOpen, onClose }) => {
                 className="h-11"
               />
             </div>
-            <div className="md:col-span-4">
+            <div className="md:col-span-3">
+              <Input 
+                label="SKU / Item Code" 
+                name="sku"
+                placeholder="PROD-001" 
+                value={formData.sku}
+                onChange={handleChange}
+                className="h-11 font-mono uppercase"
+              />
+            </div>
+            <div className="md:col-span-4 relative group">
               <Select 
                 label="Category" 
-                name="category"
-                value={formData.category}
+                name="category_id"
+                value={formData.category_id}
                 onChange={handleChange}
                 options={[
                   { label: 'Select Category', value: '' },
-                  { label: 'Electronics', value: 'Electronics' },
-                  { label: 'Audio & Sound', value: 'Audio' }
+                  ...categories.map(c => ({ label: c.name, value: c.id }))
                 ]} 
                 className="h-11"
               />
+              <button 
+                type="button"
+                onClick={() => setShowAddCategory(true)}
+                className="absolute right-0 top-0 text-[10px] text-primary font-black uppercase tracking-widest hover:underline"
+              >
+                + Add New
+              </button>
             </div>
-            <div className="md:col-span-6">
+            <div className="md:col-span-6 relative group">
               <Select 
                 label="Brand" 
-                name="brand"
-                value={formData.brand}
+                name="brand_id"
+                value={formData.brand_id}
                 onChange={handleChange}
                 options={[
                   { label: 'Select Brand', value: '' },
-                  { label: 'Sony', value: 'Sony' },
-                  { label: 'Samsung', value: 'Samsung' }
+                  ...brands.map(b => ({ label: b.name, value: b.id }))
                 ]} 
                 className="h-11"
               />
+              <button 
+                type="button"
+                onClick={() => setShowAddBrand(true)}
+                className="absolute right-0 top-0 text-[10px] text-primary font-black uppercase tracking-widest hover:underline"
+              >
+                + Add New
+              </button>
             </div>
-            <div className="md:col-span-6">
+            <div className="md:col-span-6 relative group">
               <Select 
                 label="Model" 
                 name="model"
@@ -143,10 +233,17 @@ const AddItemModal = ({ isOpen, onClose }) => {
                 onChange={handleChange}
                 options={[
                   { label: 'Select Model', value: '' },
-                  { label: 'WH-1000XM5', value: 'WH-1000XM5' }
+                  ...models.map(m => ({ label: m.name, value: m.name }))
                 ]} 
                 className="h-11"
               />
+              <button 
+                type="button"
+                onClick={() => setShowAddModel(true)}
+                className="absolute right-0 top-0 text-[10px] text-primary font-black uppercase tracking-widest hover:underline"
+              >
+                + Add New
+              </button>
             </div>
           </div>
         </div>
@@ -219,15 +316,34 @@ const AddItemModal = ({ isOpen, onClose }) => {
               <Input label="Sale Price" placeholder="₹ 0.00" name="salePrice" type="number" value={formData.salePrice} onChange={handleChange} className="h-11" />
               <Input label="Purchase Price" placeholder="₹ 0.00" name="purchasePrice" type="number" value={formData.purchasePrice} onChange={handleChange} className="h-11" />
             </div>
-            <div className="md:col-span-4 space-y-5 border-x border-slate-50 dark:border-slate-800 px-6">
+            <div className="md:col-span-4 space-y-5 border-x border-slate-50 dark:border-slate-800 px-6 relative group">
               <h3 className="text-[11px] font-black uppercase tracking-[0.2em] text-slate-400">Stock Management</h3>
               <Input label="Opening Stock" placeholder="0" name="openingStock" type="number" value={formData.openingStock} onChange={handleChange} className="h-11" />
-              <Select label="Unit of Measure" name="unit" value={formData.unit} onChange={handleChange} options={UNITS} className="h-11" />
+              <div className="relative">
+                <Select 
+                  label="Unit of Measure" 
+                  name="unit_id" 
+                  value={formData.unit_id} 
+                  onChange={handleChange} 
+                  options={[
+                    { label: 'Select Unit', value: '' },
+                    ...units.map(u => ({ label: `${u.name} (${u.short_name})`, value: u.id }))
+                  ]} 
+                  className="h-11" 
+                />
+                <button 
+                  type="button"
+                  onClick={() => setShowAddUnit(true)}
+                  className="absolute right-0 top-0 text-[10px] text-primary font-black uppercase tracking-widest hover:underline"
+                >
+                  + Add New
+                </button>
+              </div>
             </div>
             <div className="md:col-span-4 space-y-5">
-              <h3 className="text-[11px] font-black uppercase tracking-[0.2em] text-slate-400">Additional Details</h3>
+              <h3 className="text-[11px] font-black uppercase tracking-[0.2em] text-slate-400">Inventory Details</h3>
+              <Input label="Min Stock Alert" placeholder="0" name="minStock" type="number" value={formData.minStock} onChange={handleChange} className="h-11 border-amber-200" />
               <Input label="Barcode" placeholder="Scan or enter barcode" name="barcode" value={formData.barcode} onChange={handleChange} icon="barcode_scanner" className="h-11" />
-              <Input label="Batch Number" placeholder="e.g. BATCH-001" name="batchNumber" value={formData.batchNumber} onChange={handleChange} className="h-11" />
               <Input label="Expiry Date" type="date" name="expiryDate" value={formData.expiryDate} onChange={handleChange} className="h-11 text-xs" />
             </div>
           </div>
@@ -270,6 +386,24 @@ const AddItemModal = ({ isOpen, onClose }) => {
           </div>
         </div>
       </div>
+      
+      {/* Sub-modals */}
+      <AddCategoryModal 
+        isOpen={showAddCategory}
+        onClose={() => setShowAddCategory(false)}
+      />
+      <AddBrandModal 
+        isOpen={showAddBrand}
+        onClose={() => setShowAddBrand(false)}
+      />
+      <AddUnitModal 
+        isOpen={showAddUnit}
+        onClose={() => setShowAddUnit(false)}
+      />
+      <AddModelModal 
+        isOpen={showAddModel}
+        onClose={() => setShowAddModel(false)}
+      />
     </Modal>
   );
 };

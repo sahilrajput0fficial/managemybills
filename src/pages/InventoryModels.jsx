@@ -1,6 +1,5 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState } from 'react';
 import Button from '../components/ui/Button';
-import Input from '../components/ui/Input';
 import { Table, THead, TBody, TR, TH, TD } from '../components/ui/Table';
 import InventorySubNav from '../components/inventory/InventorySubNav';
 import AddModelModal from '../components/inventory/AddModelModal';
@@ -8,6 +7,10 @@ import Dropdown from '../components/ui/Dropdown';
 import Checkbox from '../components/ui/Checkbox';
 import BulkActionBar from '../components/ui/BulkActionBar';
 import Pagination from '../components/ui/Pagination';
+import { useDispatch, useSelector } from 'react-redux';
+import { useEffect } from 'react';
+import { fetchModels } from '../store/slices/itemsSlice';
+import { selectActiveCompany } from '../store/slices/companySlice';
 
 const InventoryModels = () => {
   const [search, setSearch] = useState('');
@@ -15,33 +18,36 @@ const InventoryModels = () => {
   const [currentPage, setCurrentPage] = useState(1);
   const [selectedItems, setSelectedItems] = useState([]);
   const itemsPerPage = 8;
+
+  const dispatch = useDispatch();
+  const { models, totalModels, loading, error } = useSelector(state => state.items);
+  const activeCompany = useSelector(selectActiveCompany);
+
+  useEffect(() => {
+    const delayDebounceFn = setTimeout(() => {
+      if (activeCompany?.id || activeCompany?._id) {
+        const companyId = activeCompany.id || activeCompany._id;
+        dispatch(fetchModels({ 
+          page: currentPage, 
+          limit: itemsPerPage, 
+          companyId, 
+          search 
+        }));
+      }
+    }, 500);
+
+    return () => clearTimeout(delayDebounceFn);
+  }, [dispatch, activeCompany, currentPage, search, itemsPerPage]);
   
-  const models = useMemo(() => [
-    { id: 1, name: 'WH-1000XM5', brand: 'Sony', items: 8, status: 'Active' },
-    { id: 2, name: 'K2 v2', brand: 'Keychron', items: 15, status: 'Active' },
-    { id: 3, name: 'iPhone 15 Pro', brand: 'Apple', items: 5, status: 'Active' },
-    { id: 4, name: 'MX Master 3S', brand: 'Logitech', items: 12, status: 'Active' },
-  ], []);
-
-  const filteredModels = models.filter(model => 
-    model.name.toLowerCase().includes(search.toLowerCase()) ||
-    model.brand.toLowerCase().includes(search.toLowerCase())
-  );
-
-  const paginatedModels = useMemo(() => {
-    const startIndex = (currentPage - 1) * itemsPerPage;
-    return filteredModels.slice(startIndex, startIndex + itemsPerPage);
-  }, [filteredModels, currentPage]);
-
   const handleSelection = (id) => {
     setSelectedItems(prev => prev.includes(id) ? prev.filter(p => p !== id) : [...prev, id]);
   };
 
   const handleSelectAll = () => {
-    if (selectedItems.length === filteredModels.length) {
+    if (selectedItems.length === models.length) {
       setSelectedItems([]);
     } else {
-      setSelectedItems(filteredModels.map(p => p.id));
+      setSelectedItems(models.map(p => p.id));
     }
   };
 
@@ -61,7 +67,7 @@ const InventoryModels = () => {
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-8">
         <div>
           <h1 className="text-2xl font-extrabold tracking-tight text-slate-900 dark:text-white">Product Models</h1>
-          <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">{filteredModels.length} Models registered</p>
+          <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">{totalModels} Models registered</p>
         </div>
         <div className="flex items-center gap-2">
           <Button variant="secondary" className="h-9 px-3 shadow-sm">
@@ -99,7 +105,7 @@ const InventoryModels = () => {
         <Table>
           <THead className="bg-slate-50/50 dark:bg-slate-800/20">
             <TR className="border-b border-slate-100 dark:border-slate-800">
-              <TH className="w-12"><Checkbox checked={selectedItems.length === filteredModels.length && filteredModels.length > 0} onChange={handleSelectAll} /></TH>
+              <TH className="w-12"><Checkbox checked={selectedItems.length === models.length && models.length > 0} onChange={handleSelectAll} /></TH>
               <TH className="text-[10px] font-black uppercase tracking-widest text-slate-500 py-3">Model Name</TH>
               <TH className="text-[10px] font-black uppercase tracking-widest text-slate-500 py-3">Brand</TH>
               <TH className="text-[10px] font-black uppercase tracking-widest text-slate-500 py-3 text-center">Items Stock</TH>
@@ -108,14 +114,20 @@ const InventoryModels = () => {
             </TR>
           </THead>
           <TBody>
-            {paginatedModels.map(model => (
+            {models.map(model => (
               <TR key={model.id}>
                 <TD className="w-12"><Checkbox checked={selectedItems.includes(model.id)} onChange={() => handleSelection(model.id)} /></TD>
                 <TD className="font-bold text-slate-900 dark:text-slate-100 text-sm">{model.name}</TD>
                 <TD className="text-xs font-semibold text-slate-500">{model.brand}</TD>
-                <TD className="text-center font-bold text-xs">{model.items}</TD>
+                <TD className="text-center font-bold text-xs">{model.items || 0}</TD>
                 <TD className="text-center">
-                  <span className="px-2 py-0.5 rounded-lg bg-emerald-100 text-emerald-600 dark:bg-emerald-900/30 dark:text-emerald-400 text-[10px] font-black uppercase tracking-wider">{model.status}</span>
+                  <span className={`px-2 py-0.5 rounded-lg text-[10px] font-black uppercase tracking-wider ${
+                    model.status === 'Active' 
+                      ? 'bg-emerald-100 text-emerald-600 dark:bg-emerald-900/30 dark:text-emerald-400' 
+                      : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400'
+                  }`}>
+                    {model.status || 'Active'}
+                  </span>
                 </TD>
                 <TD className="text-right">
                   <Dropdown 
@@ -133,7 +145,7 @@ const InventoryModels = () => {
         </Table>
         <Pagination 
           currentPage={currentPage}
-          totalItems={filteredModels.length}
+          totalItems={totalModels}
           itemsPerPage={itemsPerPage}
           onPageChange={setCurrentPage}
         />

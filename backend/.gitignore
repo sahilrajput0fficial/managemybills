@@ -127,6 +127,7 @@ dist
 .vscode-test
 
 # pnpm
+scripts
 .pnpm-store
 
 # yarn v3

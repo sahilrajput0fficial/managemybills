@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import Button from '../components/ui/Button';
 import Input from '../components/ui/Input';
 import Select from '../components/ui/Select';
@@ -11,6 +11,17 @@ import AddItemModal from '../components/inventory/AddItemModal';
 import Dropdown from '../components/ui/Dropdown';
 import BulkActionBar from '../components/ui/BulkActionBar';
 import Pagination from '../components/ui/Pagination';
+import { useDispatch, useSelector } from 'react-redux';
+import { fetchItems, setCurrentProductsPage } from '../store/slices/itemsSlice';
+import { selectActiveCompany } from '../store/slices/companySlice';
+
+const debounce = (func, wait) => {
+  let timeout;
+  return (...args) => {
+    clearTimeout(timeout);
+    timeout = setTimeout(() => func(...args), wait);
+  };
+};
 const UNITS = [
   { label: 'KGS (Kilograms)', value: 'KGS' },
   { label: 'GMS (Grams)', value: 'GMS' },
@@ -53,6 +64,10 @@ const CATEGORIES = [
 ];
 
 const InventoryItems = () => {
+  const dispatch = useDispatch();
+  const activeCompany = useSelector(selectActiveCompany);
+  const { products, totalProducts, currentProductsPage, categories, units, loading } = useSelector(state => state.items);
+
   const [selectedItems, setSelectedItems] = useState([]);
   const [isImportModalOpen, setIsImportModalOpen] = useState(false);
   const [isAddItemModalOpen, setIsAddItemModalOpen] = useState(false);
@@ -61,71 +76,45 @@ const InventoryItems = () => {
   const [category, setCategory] = useState('All');
   const [unit, setUnit] = useState('All');
   const [gstRate, setGstRate] = useState('All');
-  const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 8;
 
-  const initialItems = [
-    {
-      id: 1,
-      name: 'Wireless Headphones Pro',
-      category: 'Audio & Sound',
-      brand: 'Sony',
-      model: 'WH-1000XM5',
-      hsn: '8518',
-      salePrice: 24999,
-      purchasePrice: 18500,
-      stock: 428,
-      unit: 'NOS',
-      gst: '18%',
-      expiry: 'Dec 12, 2025',
-      status: 'Active'
-    },
-    {
-      id: 2,
-      name: 'Mechanical Keyboard RGB',
-      category: 'Accessories',
-      brand: 'Keychron',
-      model: 'K2 v2',
-      hsn: '8471',
-      salePrice: 8999,
-      purchasePrice: 5200,
-      stock: 42,
-      unit: 'PCS',
-      gst: '12%',
-      expiry: null,
-      status: 'Active'
-    },
-  ];
+  const debouncedFetch = useCallback(
+    debounce((searchVal, companyId) => {
+      dispatch(fetchItems({ companyId, page: 1, limit: itemsPerPage, search: searchVal }));
+    }, 500),
+    []
+  );
 
-  const filteredItems = useMemo(() => {
-    return initialItems.filter(item => {
-      const matchesSearch = item.name.toLowerCase().includes(search.toLowerCase()) ||
-        item.hsn.includes(search);
-      const matchesBarcode = item.barcode ? item.barcode.includes(barcode) : true;
-      const matchesCategory = category === 'All' || item.category === category;
-      const matchesUnit = unit === 'All' || item.unit === unit;
-      const matchesGST = gstRate === 'All' || item.gst.includes(gstRate);
+  useEffect(() => {
+    if (activeCompany) {
+      const companyId = activeCompany.id || activeCompany._id;
+      dispatch(fetchItems({ companyId, page: currentProductsPage, limit: itemsPerPage, search }));
+    }
+  }, [activeCompany, currentProductsPage, dispatch]);
 
-      return matchesSearch && matchesBarcode && matchesCategory && matchesUnit && matchesGST;
-    });
-  }, [search, barcode, category, unit, gstRate]);
+  const handleSearchChange = (e) => {
+    const value = e.target.value;
+    setSearch(value);
+    if (activeCompany) {
+      const companyId = activeCompany.id || activeCompany._id;
+      debouncedFetch(value, companyId);
+    }
+  };
 
-  const paginatedItems = useMemo(() => {
-    const startIndex = (currentPage - 1) * itemsPerPage;
-    return filteredItems.slice(startIndex, startIndex + itemsPerPage);
-  }, [filteredItems, currentPage]);
+  const handlePageChange = (page) => {
+    dispatch(setCurrentProductsPage(page));
+  };
 
-  const totalPages = Math.ceil(filteredItems.length / itemsPerPage);
 
   const handleSelection = (id) => {
     setSelectedItems(prev => prev.includes(id) ? prev.filter(p => p !== id) : [...prev, id]);
   };
 
   const handleSelectAll = () => {
-    if (selectedItems.length === paginatedItems.length) {
+    if (selectedItems.length === products.length) {
       setSelectedItems([]);
     } else {
-      setSelectedItems(paginatedItems.map(p => p.id));
+      setSelectedItems(products.map(p => p.id));
     }
   };
 
@@ -152,7 +141,7 @@ const InventoryItems = () => {
           <h1 className="text-2xl font-extrabold tracking-tight text-slate-900 dark:text-white">Inventory Items</h1>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 flex items-center gap-2">
             <span className="size-1.5 rounded-full bg-primary animate-pulse"></span>
-            {filteredItems.length.toLocaleString()} Items found in inventory
+            {totalProducts.toLocaleString()} Items found in inventory
           </p>
         </div>
         <div className="flex items-center gap-2 flex-wrap">
@@ -189,7 +178,7 @@ const InventoryItems = () => {
             placeholder="Search items by name, HSN..."
             className="w-full pl-11 pr-4 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl focus:ring-2 focus:ring-primary/20 shadow-sm transition-all text-sm font-medium outline-none h-11"
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
+            onChange={handleSearchChange}
           />
         </div>
         <div className="lg:col-span-2 flex gap-3">
@@ -227,7 +216,12 @@ const InventoryItems = () => {
       </div>
 
       <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden min-h-[400px]">
-        {filteredItems.length === 0 ? (
+        {loading && products.length === 0 ? (
+          <div className="flex flex-col items-center justify-center py-24">
+            <div className="size-12 border-4 border-primary/20 border-t-primary rounded-full animate-spin mb-4"></div>
+            <p className="text-xs text-slate-500 font-bold tracking-widest uppercase">Fetching Inventory...</p>
+          </div>
+        ) : products.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-24 text-center">
             <div className="size-16 bg-slate-100 dark:bg-slate-800 rounded-full flex items-center justify-center mb-4">
               <span className="material-symbols-outlined text-3xl text-slate-400">inventory_2</span>
@@ -244,43 +238,50 @@ const InventoryItems = () => {
             <Table>
               <THead className="bg-slate-50/50 dark:bg-slate-800/20">
                 <TR className="border-b border-slate-100 dark:border-slate-800">
-                  <TH className="w-12"><Checkbox checked={selectedItems.length === paginatedItems.length && paginatedItems.length > 0} onChange={handleSelectAll} /></TH>
+                  <TH className="w-12"><Checkbox checked={selectedItems.length === products.length && products.length > 0} onChange={handleSelectAll} /></TH>
                   <TH className="text-[10px] font-black uppercase tracking-widest text-slate-500 py-3 min-w-[180px]">Item Name</TH>
                   <TH className="text-[10px] font-black uppercase tracking-widest text-slate-500 py-3 min-w-[120px]">Category</TH>
-                  <TH className="text-[10px] font-black uppercase tracking-widest text-slate-500 py-3 min-w-[100px]">Brand</TH>
-                  <TH className="text-[10px] font-black uppercase tracking-widest text-slate-500 py-3 min-w-[100px]">Model</TH>
+                  <TH className="text-[10px] font-black uppercase tracking-widest text-slate-500 py-3 min-w-[100px]">Brand / Model</TH>
                   <TH className="text-[10px] font-black uppercase tracking-widest text-slate-500 py-3 min-w-[100px]">HSN/SAC</TH>
                   <TH className="text-[10px] font-black uppercase tracking-widest text-slate-500 py-3 text-right min-w-[110px]">Sale Price</TH>
                   <TH className="text-[10px] font-black uppercase tracking-widest text-slate-500 py-3 text-right min-w-[110px]">Purchase</TH>
                   <TH className="text-[10px] font-black uppercase tracking-widest text-slate-500 py-3 text-center min-w-[80px]">Stock</TH>
                   <TH className="text-[10px] font-black uppercase tracking-widest text-slate-500 py-3 min-w-[70px]">Unit</TH>
                   <TH className="text-[10px] font-black uppercase tracking-widest text-slate-500 py-3 min-w-[80px]">GST</TH>
-                  <TH className="text-[10px] font-black uppercase tracking-widest text-slate-500 py-3 min-w-[100px]">Expiry</TH>
                   <TH className="text-[10px] font-black uppercase tracking-widest text-slate-500 py-3 text-right w-24">Actions</TH>
                 </TR>
               </THead>
               <TBody className="divide-y divide-slate-100/50 dark:divide-slate-800/50">
-                {paginatedItems.map(item => (
+                {products.map(item => (
                   <TR key={item.id} className="group hover:bg-slate-50/50 dark:hover:bg-slate-800/30 transition-all">
                     <TD className="w-12"><Checkbox checked={selectedItems.includes(item.id)} onChange={() => handleSelection(item.id)} /></TD>
-                    <TD className="font-bold text-slate-900 dark:text-slate-100 text-sm min-w-[180px]">{item.name}</TD>
-                    <TD className="text-[11px] font-semibold text-slate-500 min-w-[120px]">{item.category}</TD>
-                    <TD className="text-[11px] font-semibold text-slate-500 min-w-[100px]">{item.brand}</TD>
-                    <TD className="text-[11px] font-semibold text-slate-500 min-w-[100px]">{item.model}</TD>
+                    <TD className="py-4">
+                      <div className="flex flex-col gap-0.5">
+                        <span className="font-bold text-slate-900 dark:text-slate-100 text-sm whitespace-nowrap">{item.name}</span>
+                        {item.sku && <span className="text-[10px] font-mono font-black text-slate-400 uppercase tracking-tighter">SKU: {item.sku}</span>}
+                      </div>
+                    </TD>
+                    <TD className="text-[11px] font-semibold text-slate-500 min-w-[120px]">{item.category_name || '—'}</TD>
+                    <TD className="min-w-[120px]">
+                      <div className="flex flex-col">
+                        <span className="text-[11px] font-bold text-slate-600 dark:text-slate-400">
+                          {item.model || item.brand_name || '—'}
+                        </span>
+                      </div>
+                    </TD>
                     <TD className="min-w-[100px]">
                       <span className="text-[10px] font-mono font-bold bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded inline-block">{item.hsn}</span>
                     </TD>
-                    <TD className="text-right text-xs font-black text-slate-900 dark:text-white min-w-[110px]">₹{item.salePrice.toLocaleString()}</TD>
-                    <TD className="text-right text-[11px] font-bold text-slate-400 italic min-w-[110px]">₹{item.purchasePrice.toLocaleString()}</TD>
+                    <TD className="text-right text-xs font-black text-slate-900 dark:text-white min-w-[110px]">₹{item.sale_price?.toLocaleString()}</TD>
+                    <TD className="text-right text-[11px] font-bold text-slate-400 italic min-w-[110px]">₹{item.purchase_price?.toLocaleString() || '0'}</TD>
                     <TD className="text-center min-w-[80px]">
-                      <span className={`px-2 py-0.5 rounded-lg text-[10px] font-black ${item.stock < 10 ? 'bg-rose-100 text-rose-600' : 'bg-emerald-100 text-emerald-600'}`}>
+                      <span className={`px-2 py-0.5 rounded-lg text-[10px] font-black ${(parseFloat(item.stock) < (parseFloat(item.min_stock) || 10)) ? 'bg-rose-100 text-rose-600' : 'bg-emerald-100 text-emerald-600'}`}>
                         {item.stock}
                       </span>
                     </TD>
-                    <TD className="text-[10px] font-bold text-slate-500 min-w-[70px]">{item.unit}</TD>
-                    <TD className="text-xs font-bold text-slate-900 dark:text-white min-w-[80px]">{item.gst}</TD>
-                    <TD className="text-[11px] font-medium text-slate-500 min-w-[100px]">{item.expiry || '—'}</TD>
-                    <TD className="py-4 text-right pr-6">
+                    <TD className="text-[10px] font-bold text-slate-500 min-w-[70px] uppercase">{item.unit_short_name || '—'}</TD>
+                    <TD className="text-xs font-bold text-slate-900 dark:text-white min-w-[80px]">{item.gst}%</TD>
+                    <TD className="py-4 text-right pr-6 mx-auto">
                       <Dropdown
                         trigger={
                           <button className="size-8 flex items-center justify-center rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-400 transition-all border border-transparent hover:border-slate-200 dark:hover:border-slate-700">
@@ -294,11 +295,11 @@ const InventoryItems = () => {
                 ))}
               </TBody>
             </Table>
-            <Pagination 
-              currentPage={currentPage}
-              totalItems={filteredItems.length}
+            <Pagination
+              currentPage={currentProductsPage}
+              totalItems={totalProducts}
               itemsPerPage={itemsPerPage}
-              onPageChange={setCurrentPage}
+              onPageChange={handlePageChange}
             />
           </div>
         )}
@@ -315,7 +316,7 @@ const InventoryItems = () => {
         onClose={() => setIsAddItemModalOpen(false)}
       />
 
-      <BulkActionBar 
+      <BulkActionBar
         selectedCount={selectedItems.length}
         onClear={() => setSelectedItems([])}
         actions={bulkActions}

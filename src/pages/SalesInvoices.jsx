@@ -1,4 +1,7 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
+import { useDispatch, useSelector } from 'react-redux';
+import { fetchInvoices, addInvoice, setCurrentPage as setInvoicePage } from '../store/slices/invoiceSlice';
+import { selectActiveCompany } from '../store/slices/companySlice';
 import CreateInvoice from './CreateInvoice';
 import Button from '../components/ui/Button';
 import SalesFilters from '../components/sales/SalesFilters';
@@ -7,40 +10,34 @@ import BulkActionBar from '../components/ui/BulkActionBar';
 import Pagination from '../components/ui/Pagination';
 import ExportOptions from '../components/ui/ExportOptions';
 const SalesInvoices = () => {
+  const dispatch = useDispatch();
+  const { invoices = [], totalInvoices = 0, currentPage: reduxPage = 1, loading } = useSelector(state => state.invoices);
+  const activeCompany = useSelector(selectActiveCompany);
+
   const [isCreating, setIsCreating] = useState(false);
   const [selectedInvoices, setSelectedInvoices] = useState([]);
   const [currentPage, setCurrentPage] = useState(1);
-  const itemsPerPage = 5;
+  const itemsPerPage = 10;
 
   // Filtering state
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('All');
   const [dateRange, setDateRange] = useState({ start: '', end: '' });
 
-  const initialInvoices = [
-    { id: 'INV-2023-001', customer: 'Acme Corp', date: 'Oct 12, 2023', dueDate: 'Nov 12, 2023', amount: 1200.00, tdsAmt: 24.00, balanceDue: 1176.00, status: 'paid' },
-    { id: 'INV-2023-002', customer: 'Global Industries', date: 'Sep 15, 2023', dueDate: 'Oct 15, 2023', amount: 4550.00, tdsAmt: 91.00, balanceDue: 4459.00, status: 'overdue' },
-    { id: 'INV-2023-003', customer: 'Stark Ventures', date: 'Oct 18, 2023', dueDate: 'Nov 18, 2023', amount: 890.00, tdsAmt: 17.80, balanceDue: 872.20, status: 'confirmed' },
-    { id: 'INV-2023-004', customer: 'Wayne Ent.', date: 'Oct 20, 2023', dueDate: 'Nov 20, 2023', amount: 2100.00, tdsAmt: 42.00, balanceDue: 2058.00, status: 'draft' },
-    { id: 'INV-2023-005', customer: 'Cyberdyne Systems', date: 'Oct 05, 2023', dueDate: 'Nov 05, 2023', amount: 500.00, tdsAmt: 10.00, balanceDue: 490.00, status: 'cancelled' },
-    { id: 'INV-2023-006', customer: 'Umbrella Corp', date: 'Aug 30, 2023', dueDate: 'Sep 30, 2023', amount: 12400.00, tdsAmt: 248.00, balanceDue: 12152.00, status: 'overdue' },
-    { id: 'INV-2023-007', customer: 'Tyrell Corp', date: 'Nov 02, 2023', dueDate: 'Dec 02, 2023', amount: 3800.00, tdsAmt: 76.00, balanceDue: 3724.00, status: 'pending' },
-    { id: 'INV-2023-008', customer: 'Oscorp', date: 'Nov 05, 2023', dueDate: 'Dec 05, 2023', amount: 1150.00, tdsAmt: 23.00, balanceDue: 1127.00, status: 'paid' },
-  ];
+  useEffect(() => {
+    if (activeCompany?.id || activeCompany?._id) {
+      const companyId = activeCompany.id || activeCompany._id;
+      dispatch(fetchInvoices({ page: currentPage, limit: itemsPerPage, companyId, search }));
+    }
+  }, [dispatch, activeCompany, currentPage, search]);
 
-  const [invoices, setInvoices] = useState(initialInvoices);
-
-  // Active Filtering Logic
+  // Active Filtering Logic (Client-side for status/date for now, or you can expand backend)
   const filteredInvoices = useMemo(() => {
     return invoices.filter(inv => {
-      // Search filter
-      const matchesSearch = inv.id.toLowerCase().includes(search.toLowerCase()) ||
-        inv.customer.toLowerCase().includes(search.toLowerCase());
-
       // Status filter
       const matchesStatus = statusFilter === 'All' || inv.status.toLowerCase() === statusFilter.toLowerCase();
 
-      // Date range filter (simplistic string check for demo, real apps would parse dates)
+      // Date range filter
       let matchesDate = true;
       if (dateRange.start || dateRange.end) {
         const invDate = new Date(inv.date).getTime();
@@ -49,25 +46,18 @@ const SalesInvoices = () => {
         matchesDate = invDate >= start && invDate <= end;
       }
 
-      return matchesSearch && matchesStatus && matchesDate;
+      return matchesStatus && matchesDate;
     });
-  }, [invoices, search, statusFilter, dateRange]);
+  }, [invoices, statusFilter, dateRange]);
 
-  // Calculate totals for filtered invoices
+  // Calculate totals
   const totals = useMemo(() => {
     return filteredInvoices.reduce((acc, inv) => ({
-      amount: acc.amount + inv.amount,
-      tdsAmt: acc.tdsAmt + inv.tdsAmt,
-      balanceDue: acc.balanceDue + inv.balanceDue
+      amount: acc.amount + (parseFloat(inv.grand_total) || 0),
+      tdsAmt: acc.tdsAmt + (parseFloat(inv.tds_amount) || 0),
+      balanceDue: acc.balanceDue + (parseFloat(inv.balance_due) || 0)
     }), { amount: 0, tdsAmt: 0, balanceDue: 0 });
   }, [filteredInvoices]);
-
-  const paginatedInvoices = useMemo(() => {
-    const startIndex = (currentPage - 1) * itemsPerPage;
-    return filteredInvoices.slice(startIndex, startIndex + itemsPerPage);
-  }, [filteredInvoices, currentPage]);
-
-  const totalPages = Math.ceil(filteredInvoices.length / itemsPerPage);
 
   const handleSelectionChange = (id) => {
     setSelectedInvoices(prev =>
@@ -76,16 +66,20 @@ const SalesInvoices = () => {
   };
 
   const handleToggleAll = () => {
-    if (selectedInvoices.length === paginatedInvoices.length) {
+    if (selectedInvoices.length === filteredInvoices.length) {
       setSelectedInvoices([]);
     } else {
-      setSelectedInvoices(paginatedInvoices.map(inv => inv.id));
+      setSelectedInvoices(filteredInvoices.map(inv => inv.id));
     }
   };
 
-  const handleCreateInvoice = (newInvoice) => {
-    setInvoices(prev => [newInvoice, ...prev]);
-    setIsCreating(false);
+  const handleCreateInvoice = async (newInvoiceData) => {
+    try {
+      await dispatch(addInvoice(newInvoiceData)).unwrap();
+      setIsCreating(false);
+    } catch (err) {
+      alert(err || 'Failed to save invoice');
+    }
   };
 
   const handleImport = () => {
@@ -184,7 +178,7 @@ const SalesInvoices = () => {
       {/* Table Container with Pagination inside it for cleaner alignment */}
       <div className="flex flex-col bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 shadow-sm overflow-hidden transition-colors duration-300">
         <InvoiceTable
-          invoices={paginatedInvoices}
+          invoices={filteredInvoices}
           selectedInvoices={selectedInvoices}
           onSelectionChange={handleSelectionChange}
           onToggleAll={handleToggleAll}

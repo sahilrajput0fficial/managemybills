@@ -3,11 +3,16 @@ import Modal from '../ui/Modal';
 import Button from '../ui/Button';
 import Input from '../ui/Input';
 import Select from '../ui/Select';
+import { useDispatch, useSelector } from 'react-redux';
+import { addBrand } from '../../store/slices/itemsSlice';
 
 const AddBrandModal = ({ isOpen, onClose }) => {
+  const dispatch = useDispatch();
+  const { loading } = useSelector(state => state.items);
   const [formData, setFormData] = useState({
     name: '',
-    status: 'Active'
+    status: 'Active',
+    type: 'Product'
   });
 
   const handleChange = (e) => {
@@ -15,9 +20,15 @@ const AddBrandModal = ({ isOpen, onClose }) => {
     setFormData(prev => ({ ...prev, [name]: value }));
   };
 
-  const handleSave = () => {
-    console.log('Saving Brand:', formData);
-    onClose();
+  const handleSave = async () => {
+    if (!formData.name) return;
+    try {
+      await dispatch(addBrand(formData)).unwrap();
+      setFormData({ name: '', status: 'Active', type: 'Product' });
+      onClose();
+    } catch (error) {
+      console.error('Failed to add brand:', error);
+    }
   };
 
   return (

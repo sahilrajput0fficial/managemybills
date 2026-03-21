@@ -1,6 +1,5 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState } from 'react';
 import Button from '../components/ui/Button';
-import Input from '../components/ui/Input';
 import { Table, THead, TBody, TR, TH, TD } from '../components/ui/Table';
 import InventorySubNav from '../components/inventory/InventorySubNav';
 import AddBrandModal from '../components/inventory/AddBrandModal';
@@ -8,6 +7,10 @@ import Dropdown from '../components/ui/Dropdown';
 import Checkbox from '../components/ui/Checkbox';
 import BulkActionBar from '../components/ui/BulkActionBar';
 import Pagination from '../components/ui/Pagination';
+import { useDispatch, useSelector } from 'react-redux';
+import { useEffect } from 'react';
+import { fetchBrands } from '../store/slices/itemsSlice';
+import { selectActiveCompany } from '../store/slices/companySlice';
 
 const InventoryBrands = () => {
   const [search, setSearch] = useState('');
@@ -16,32 +19,35 @@ const InventoryBrands = () => {
   const [selectedItems, setSelectedItems] = useState([]);
   const itemsPerPage = 8;
 
-  const brands = useMemo(() => [
-    { id: 1, name: 'Sony', items: 124, status: 'Active' },
-    { id: 2, name: 'Samsung', items: 45, status: 'Active' },
-    { id: 3, name: 'Apple', items: 230, status: 'Active' },
-    { id: 4, name: 'Logitech', items: 12, status: 'Active' },
-    { id: 5, name: 'Keychron', items: 8, status: 'Active' },
-  ], []);
+  const dispatch = useDispatch();
+  const { brands, totalBrands, loading, error } = useSelector(state => state.items);
+  const activeCompany = useSelector(selectActiveCompany);
 
-  const filteredBrands = brands.filter(brand =>
-    brand.name.toLowerCase().includes(search.toLowerCase())
-  );
+  useEffect(() => {
+    const delayDebounceFn = setTimeout(() => {
+      if (activeCompany?.id || activeCompany?._id) {
+        const companyId = activeCompany.id || activeCompany._id;
+        dispatch(fetchBrands({ 
+          page: currentPage, 
+          limit: itemsPerPage, 
+          companyId, 
+          search 
+        }));
+      }
+    }, 500);
 
-  const paginatedBrands = useMemo(() => {
-    const startIndex = (currentPage - 1) * itemsPerPage;
-    return filteredBrands.slice(startIndex, startIndex + itemsPerPage);
-  }, [filteredBrands, currentPage]);
+    return () => clearTimeout(delayDebounceFn);
+  }, [dispatch, activeCompany, currentPage, search, itemsPerPage]);
 
   const handleSelection = (id) => {
     setSelectedItems(prev => prev.includes(id) ? prev.filter(p => p !== id) : [...prev, id]);
   };
 
   const handleSelectAll = () => {
-    if (selectedItems.length === filteredBrands.length) {
+    if (selectedItems.length === brands.length) {
       setSelectedItems([]);
     } else {
-      setSelectedItems(filteredBrands.map(p => p.id));
+      setSelectedItems(brands.map(p => p.id));
     }
   };
 
@@ -61,7 +67,7 @@ const InventoryBrands = () => {
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-8">
         <div>
           <h1 className="text-2xl font-extrabold tracking-tight text-slate-900 dark:text-white">Product Brands</h1>
-          <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">{filteredBrands.length} Brands registered</p>
+          <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">{totalBrands} Brands registered</p>
         </div>
         <div className="flex items-center gap-2">
           <Button variant="secondary" className="h-9 px-3 shadow-sm">
@@ -99,7 +105,7 @@ const InventoryBrands = () => {
         <Table>
           <THead className="bg-slate-50/50 dark:bg-slate-800/20">
             <TR className="border-b border-slate-100 dark:border-slate-800">
-              <TH className="w-12"><Checkbox checked={selectedItems.length === filteredBrands.length && filteredBrands.length > 0} onChange={handleSelectAll} /></TH>
+              <TH className="w-12"><Checkbox checked={selectedItems.length === brands.length && brands.length > 0} onChange={handleSelectAll} /></TH>
               <TH className="text-[10px] font-black uppercase tracking-widest text-slate-500 py-3">Brand Name</TH>
               <TH className="text-[10px] font-black uppercase tracking-widest text-slate-500 py-3 text-center">Items Stock</TH>
               <TH className="text-[10px] font-black uppercase tracking-widest text-slate-500 py-3 text-center">Status</TH>
@@ -107,13 +113,19 @@ const InventoryBrands = () => {
             </TR>
           </THead>
           <TBody>
-            {paginatedBrands.map(brand => (
+            {brands.map(brand => (
               <TR key={brand.id}>
                 <TD className="w-12"><Checkbox checked={selectedItems.includes(brand.id)} onChange={() => handleSelection(brand.id)} /></TD>
                 <TD className="font-bold text-slate-900 dark:text-slate-100 text-sm">{brand.name}</TD>
-                <TD className="text-center font-bold text-xs">{brand.items}</TD>
+                <TD className="text-center font-bold text-xs">{brand.total_items || 0}</TD>
                 <TD className="text-center">
-                  <span className="px-2 py-0.5 rounded-lg bg-emerald-100 text-emerald-600 dark:bg-emerald-900/30 dark:text-emerald-400 text-[10px] font-black uppercase tracking-wider">{brand.status}</span>
+                  <span className={`px-2 py-0.5 rounded-lg text-[10px] font-black uppercase tracking-wider ${
+                    brand.status === 'Active' 
+                      ? 'bg-emerald-100 text-emerald-600 dark:bg-emerald-900/30 dark:text-emerald-400' 
+                      : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400'
+                  }`}>
+                    {brand.status}
+                  </span>
                 </TD>
                 <TD className="text-right">
                   <Dropdown
@@ -131,7 +143,7 @@ const InventoryBrands = () => {
         </Table>
         <Pagination 
           currentPage={currentPage}
-          totalItems={filteredBrands.length}
+          totalItems={totalBrands}
           itemsPerPage={itemsPerPage}
           onPageChange={setCurrentPage}
         />

@@ -1,6 +1,7 @@
 import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { fetchCustomers } from '../store/slices/customerSlice';
+import { fetchItems } from '../store/slices/itemsSlice';
 import { selectActiveCompany } from '../store/slices/companySlice';
 import Button from '../components/ui/Button';
 import Input from '../components/ui/Input';
@@ -25,15 +26,19 @@ const CreateInvoice = ({ onSave, onCancel, initialInvoiceNumber = 'INV-0001' }) 
 
   const dispatch = useDispatch();
   const { items: customers = [] } = useSelector(state => state.customer);
+  const { products: inventoryItems = [] } = useSelector(state => state.items);
   const activeCompany = useSelector(selectActiveCompany);
 
   const [showCustomerDropdown, setShowCustomerDropdown] = useState(false);
+  const [activeSearchItemId, setActiveSearchItemId] = useState(null);
   const dropdownRef = useRef(null);
+  const itemDropdownRef = useRef(null);
 
   useEffect(() => {
     if (activeCompany?.id || activeCompany?._id) {
       const companyId = activeCompany.id || activeCompany._id;
       dispatch(fetchCustomers({ page: 1, limit: 100, companyId }));
+      dispatch(fetchItems({ page: 1, limit: 100, companyId }));
     }
   }, [dispatch, activeCompany]);
 
@@ -41,6 +46,9 @@ const CreateInvoice = ({ onSave, onCancel, initialInvoiceNumber = 'INV-0001' }) 
     const handleClickOutside = (event) => {
       if (dropdownRef.current && !dropdownRef.current.contains(event.target)) {
         setShowCustomerDropdown(false);
+      }
+      if (itemDropdownRef.current && !itemDropdownRef.current.contains(event.target)) {
+        setActiveSearchItemId(null);
       }
     };
     document.addEventListener('mousedown', handleClickOutside);
@@ -64,11 +72,39 @@ const CreateInvoice = ({ onSave, onCancel, initialInvoiceNumber = 'INV-0001' }) 
     setShowCustomerDropdown(false);
   };
 
+  const selectItem = (itemId, product) => {
+    setInvoiceData(prev => ({
+      ...prev,
+      items: prev.items.map(item => 
+        item.id === itemId 
+          ? { 
+              ...item, 
+              name: product.name, 
+              price: product.sale_price, 
+              unit: product.unit_short_name || 'Unit',
+              gst: (product.gst !== undefined && product.gst !== null) ? parseFloat(product.gst) : 18,
+              hsn: product.hsn || ''
+            } 
+          : item
+      )
+    }));
+    setActiveSearchItemId(null);
+  };
+
   const handleInputChange = (field, value) => {
     setInvoiceData(prev => ({ ...prev, [field]: value }));
   };
 
   const handleItemChange = (id, field, value) => {
+    // Prevent negative values for numeric fields
+    const numericFields = ['qty', 'price', 'discount', 'gst'];
+    if (numericFields.includes(field)) {
+      const numValue = parseFloat(value);
+      if (!isNaN(numValue) && numValue < 0) {
+        return; // Do not update if value is negative
+      }
+    }
+
     setInvoiceData(prev => ({
       ...prev,
       items: prev.items.map(item => item.id === id ? { ...item, [field]: value } : item)
@@ -333,15 +369,48 @@ const CreateInvoice = ({ onSave, onCancel, initialInvoiceNumber = 'INV-0001' }) 
                     <tr key={item.id} className="group hover:bg-slate-50/50 dark:hover:bg-slate-800/30 transition-all duration-300">
                       <td className="px-5 py-5 text-center text-slate-400 font-bold text-xs">{index + 1}</td>
                       <td className="px-5 py-5">
-                        <div className="space-y-1">
+                        <div className="space-y-1 relative">
                           <input
                             className="w-full bg-transparent border-none p-0 focus:ring-0 text-sm font-bold text-slate-800 dark:text-white placeholder:text-slate-300"
                             placeholder="What was sold? Name item..."
                             type="text"
                             value={item.name}
-                            onChange={(e) => handleItemChange(item.id, 'name', e.target.value)}
+                            onChange={(e) => {
+                              handleItemChange(item.id, 'name', e.target.value);
+                              setActiveSearchItemId(item.id);
+                            }}
+                            onFocus={() => setActiveSearchItemId(item.id)}
                             required
                           />
+                          {activeSearchItemId === item.id && item.name && (
+                            <div
+                              ref={itemDropdownRef}
+                              className="absolute z-50 w-full mt-1 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl shadow-xl overflow-hidden max-h-60 overflow-y-auto animate-in fade-in slide-in-from-top-2 duration-200 left-0"
+                            >
+                              {inventoryItems
+                                .filter(p => p.name.toLowerCase().includes(item.name.toLowerCase()) || (p.sku && p.sku.toLowerCase().includes(item.name.toLowerCase())))
+                                .slice(0, 10)
+                                .map(product => (
+                                  <button
+                                    key={product.id}
+                                    type="button"
+                                    onClick={() => selectItem(item.id, product)}
+                                    className="w-full px-4 py-3 text-left hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors border-b border-slate-50 dark:border-slate-800 last:border-0 flex items-center justify-between group"
+                                  >
+                                    <div className="flex flex-col">
+                                      <span className="text-sm font-bold text-slate-800 dark:text-slate-100 group-hover:text-primary transition-colors">{product.name}</span>
+                                      <span className="text-[10px] text-slate-400 font-medium uppercase tracking-wider">
+                                        SKU: {product.sku || 'N/A'} | Price: ₹{product.sale_price}
+                                      </span>
+                                    </div>
+                                    <span className="text-[10px] font-bold text-primary bg-primary/5 px-2 py-0.5 rounded border border-primary/10 uppercase">
+                                      Stock: {product.stock}
+                                    </span>
+                                  </button>
+                                ))
+                              }
+                            </div>
+                          )}
                           <input
                             className="w-full bg-transparent border-none p-0 focus:ring-0 text-[11px] text-slate-400 dark:text-slate-500 font-medium placeholder:text-slate-300 italic"
                             placeholder="Add a short description (optional)"
@@ -356,6 +425,7 @@ const CreateInvoice = ({ onSave, onCancel, initialInvoiceNumber = 'INV-0001' }) 
                           <input
                             className="w-full bg-slate-100/50 dark:bg-slate-950/50 border border-transparent focus:border-primary/30 focus:bg-white dark:focus:bg-slate-900 rounded-md py-1 px-2 text-sm text-center font-bold text-slate-700 dark:text-slate-200 outline-none transition-all"
                             type="number"
+                            min="0"
                             value={item.qty}
                             onChange={(e) => handleItemChange(item.id, 'qty', e.target.value)}
                           />
@@ -379,6 +449,7 @@ const CreateInvoice = ({ onSave, onCancel, initialInvoiceNumber = 'INV-0001' }) 
                             <input
                               className="w-full bg-slate-100/50 dark:bg-slate-950/50 border border-transparent focus:border-primary/30 focus:bg-white dark:focus:bg-slate-900 rounded-md py-1.5 pl-5 pr-2 text-sm text-right font-bold text-slate-800 dark:text-white outline-none transition-all"
                               type="number"
+                              min="0"
                               value={item.price}
                               onChange={(e) => handleItemChange(item.id, 'price', e.target.value)}
                             />
@@ -389,6 +460,8 @@ const CreateInvoice = ({ onSave, onCancel, initialInvoiceNumber = 'INV-0001' }) 
                         <input
                           className="w-14 bg-slate-100/50 dark:bg-slate-950/50 border border-transparent focus:border-primary/30 focus:bg-white dark:focus:bg-slate-900 rounded-md py-1.5 px-1 text-sm text-center font-bold text-slate-600 dark:text-slate-400 outline-none transition-all"
                           type="number"
+                          min="0"
+                          max="100"
                           value={item.discount}
                           onChange={(e) => handleItemChange(item.id, 'discount', e.target.value)}
                         />

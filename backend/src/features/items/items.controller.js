@@ -1,4 +1,35 @@
-import { addCategory, getCategories } from "./items.services.js";
+import { addCategory, getCategories, addBrand, getBrands, addUnit, getUnits, addModel, getModels, addItem, getItems } from "./items.services.js";
+
+export const addItemController = async (req, res, next) => {
+    try {
+        const itemData = {
+            ...req.body,
+            created_by: req.user.id
+        };
+        const result = await addItem(itemData);
+        res.status(200).json({
+            success: true,
+            message: "Item added successfully",
+            data: result
+        });
+    } catch (error) {
+        next(error);
+    }
+}
+
+export const getItemsController = async (req, res, next) => {
+    try {
+        const { company_id } = req.params;
+        const page = parseInt(req.query.page) || 1;
+        const limit = parseInt(req.query.limit) || 10;
+        const search = req.query.search || '';
+
+        const result = await getItems(company_id, page, limit, search);
+        res.status(200).json(result);
+    } catch (error) {
+        next(error);
+    }
+}
 
 export const addCategoryController = async (req, res, next) => {
     try {
@@ -22,6 +53,94 @@ export const getCategoriesController = async (req, res, next) => {
         const search = req.query.search || '';
 
         const result = await getCategories(company_id, page, limit, search);
+        res.status(200).json(result);
+    }
+    catch (error) {
+        next(error);
+    }
+}
+
+
+export const addBrandController = async (req, res, next) => {
+    try {
+        const result = await addBrand(req.body);
+        res.status(200).json({
+            success: true,
+            message: "Brand added successfully",
+            data: result
+        });
+    }
+    catch (error) {
+        next(error);
+    }
+}
+
+export const getBrandsController = async (req, res, next) => {
+    try {
+        const { company_id } = req.params;
+        const page = parseInt(req.query.page) || 1;
+        const limit = parseInt(req.query.limit) || 10;
+        const search = req.query.search || '';
+
+        const result = await getBrands(company_id, page, limit, search);
+        res.status(200).json(result);
+    }
+    catch (error) {
+        next(error);
+    }
+}
+
+export const addUnitController = async (req, res, next) => {
+    try {
+        const result = await addUnit(req.body);
+        res.status(200).json({
+            success: true,
+            message: "Unit added successfully",
+            data: result
+        });
+    }
+    catch (error) {
+        next(error);
+    }
+}
+
+export const getUnitsController = async (req, res, next) => {
+    try {
+        const { company_id } = req.params;
+        const page = parseInt(req.query.page) || 1;
+        const limit = parseInt(req.query.limit) || 10;
+        const search = req.query.search || '';
+
+        const result = await getUnits(company_id, page, limit, search);
+        res.status(200).json(result);
+    }
+    catch (error) {
+        next(error);
+    }
+}
+
+export const addModelController = async (req, res, next) => {
+    try {
+        const result = await addModel(req.body);
+        res.status(200).json({
+            success: true,
+            message: "Model added successfully",
+            data: result
+        });
+    }
+    catch (error) {
+        next(error);
+    }
+}
+
+export const getModelsController = async (req, res, next) => {
+    try {
+        const { company_id } = req.params;
+        const page = parseInt(req.query.page) || 1;
+        const limit = parseInt(req.query.limit) || 10;
+        const search = req.query.search || '';
+
+        const result = await getModels(company_id, page, limit, search);
         res.status(200).json(result);
     }
     catch (error) {

@@ -4,21 +4,41 @@ import Button from '../ui/Button';
 import Input from '../ui/Input';
 import Select from '../ui/Select';
 
+import { useDispatch, useSelector } from 'react-redux';
+import { addModel, fetchBrands } from '../../store/slices/itemsSlice';
+import { selectActiveCompany } from '../../store/slices/companySlice';
+
 const AddModelModal = ({ isOpen, onClose }) => {
+  const dispatch = useDispatch();
+  const { brands, loading } = useSelector(state => state.items);
+  const activeCompany = useSelector(selectActiveCompany);
   const [formData, setFormData] = useState({
     name: '',
     brand: '',
     status: 'Active'
   });
 
+  React.useEffect(() => {
+    if (isOpen && brands.length === 0 && activeCompany) {
+      const companyId = activeCompany.id || activeCompany._id;
+      dispatch(fetchBrands({ companyId, page: 1, limit: 100 }));
+    }
+  }, [isOpen, brands.length, dispatch, activeCompany]);
+
   const handleChange = (e) => {
     const { name, value } = e.target;
     setFormData(prev => ({ ...prev, [name]: value }));
   };
 
-  const handleSave = () => {
-    console.log('Saving Model:', formData);
-    onClose();
+  const handleSave = async () => {
+    if (!formData.name) return;
+    try {
+      await dispatch(addModel(formData)).unwrap();
+      setFormData({ name: '', brand: '', status: 'Active' });
+      onClose();
+    } catch (error) {
+      console.error('Failed to add model:', error);
+    }
   };
 
   return (
@@ -29,8 +49,10 @@ const AddModelModal = ({ isOpen, onClose }) => {
       maxWidth="max-w-lg"
       footer={
         <div className="flex justify-end gap-3 w-full">
-          <Button variant="outline" onClick={onClose} className="px-6 h-10">Cancel</Button>
-          <Button onClick={handleSave} className="px-8 h-10 shadow-md shadow-primary/20">Save Model</Button>
+          <Button variant="outline" onClick={onClose} className="px-6 h-10" disabled={loading}>Cancel</Button>
+          <Button onClick={handleSave} className="px-8 h-10 shadow-md shadow-primary/20" loading={loading} disabled={loading}>
+            {loading ? 'Saving...' : 'Save Model'}
+          </Button>
         </div>
       }
     >
@@ -51,8 +73,7 @@ const AddModelModal = ({ isOpen, onClose }) => {
           onChange={handleChange}
           options={[
             { label: 'Select Brand', value: '' },
-            { label: 'Sony', value: 'Sony' },
-            { label: 'Samsung', value: 'Samsung' }
+            ...brands.map(b => ({ label: b.name, value: b.name }))
           ]} 
           className="h-11"
         />

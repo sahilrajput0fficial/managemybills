@@ -4,7 +4,12 @@ import Button from '../ui/Button';
 import Input from '../ui/Input';
 import Select from '../ui/Select';
 
+import { useDispatch, useSelector } from 'react-redux';
+import { addUnit } from '../../store/slices/itemsSlice';
+
 const AddUnitModal = ({ isOpen, onClose }) => {
+  const dispatch = useDispatch();
+  const { loading } = useSelector(state => state.items);
   const [formData, setFormData] = useState({
     code: '',
     name: '',
@@ -17,9 +22,18 @@ const AddUnitModal = ({ isOpen, onClose }) => {
     setFormData(prev => ({ ...prev, [name]: value }));
   };
 
-  const handleSave = () => {
-    console.log('Saving Unit:', formData);
-    onClose();
+  const handleSave = async () => {
+    if (!formData.name || !formData.code) return;
+    try {
+      await dispatch(addUnit({
+        name: formData.name,
+        short_name: formData.code.toUpperCase()
+      })).unwrap();
+      setFormData({ code: '', name: '', description: '', status: 'Active' });
+      onClose();
+    } catch (error) {
+      console.error('Failed to add unit:', error);
+    }
   };
 
   return (
@@ -30,8 +44,10 @@ const AddUnitModal = ({ isOpen, onClose }) => {
       maxWidth="max-w-lg"
       footer={
         <div className="flex justify-end gap-3 w-full">
-          <Button variant="outline" onClick={onClose} className="px-6 h-10">Cancel</Button>
-          <Button onClick={handleSave} className="px-8 h-10 shadow-md shadow-primary/20">Save Unit</Button>
+          <Button variant="outline" onClick={onClose} className="px-6 h-10" disabled={loading}>Cancel</Button>
+          <Button onClick={handleSave} className="px-8 h-10 shadow-md shadow-primary/20" loading={loading} disabled={loading}>
+            {loading ? 'Saving...' : 'Save Unit'}
+          </Button>
         </div>
       }
     >

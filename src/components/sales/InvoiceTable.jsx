@@ -77,17 +77,17 @@ const InvoiceTable = ({ invoices, selectedInvoices, onSelectionChange, onToggleA
                       onChange={() => onSelectionChange(invoice.id)}
                     />
                   </TD>
-                  <TD className="px-6 py-4 text-slate-500 whitespace-nowrap">{invoice.date}</TD>
+                  <TD className="px-6 py-4 text-slate-500 whitespace-nowrap">{new Date(invoice.date).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })}</TD>
                   <TD className="px-6 py-4">
                     <a href="#" className={`font-bold transition-all hover:underline ${invoice.status === 'cancelled' ? 'text-slate-400 line-through' : 'text-primary px-2 py-1 bg-primary/5 rounded'
                       }`}>
-                      {invoice.id}
+                      {invoice.invoice_number}
                     </a>
                   </TD>
                   <TD className="px-6 py-4">
                     <div className={`font-semibold ${invoice.status === 'cancelled' ? 'text-slate-400' : 'text-slate-900 dark:text-white'
                       }`}>
-                      {invoice.customer}
+                      {invoice.customer_name}
                     </div>
                   </TD>
                   <TD className="px-6 py-4">
@@ -97,17 +97,17 @@ const InvoiceTable = ({ invoices, selectedInvoices, onSelectionChange, onToggleA
                     </div>
                   </TD>
                   <TD className={`px-6 py-4 text-right font-bold ${invoice.status === 'cancelled' ? 'text-slate-400' : 'text-slate-900 dark:text-white'
-                    }`}>
-                    {formatCurrency(invoice.amount)}
+                     }`}>
+                    {formatCurrency(invoice.grand_total)}
                   </TD>
-                  <TD className="px-6 py-4 text-right text-slate-500">{formatCurrency(invoice.tdsAmt)}</TD>
+                  <TD className="px-6 py-4 text-right text-slate-500">{formatCurrency(invoice.tds_amount || 0)}</TD>
                   <TD className={`px-6 py-4 text-right font-bold ${invoice.status === 'overdue' ? 'text-rose-600' : 'text-slate-900 dark:text-white'
                     }`}>
-                    {formatCurrency(invoice.balanceDue)}
+                    {formatCurrency(invoice.balance_due)}
                   </TD>
                   <TD className="px-6 py-4">
                     <Badge variant={invoice.status}>
-                      {invoice.status.charAt(0).toUpperCase() + invoice.status.slice(1)}
+                      {invoice.status ? (invoice.status.charAt(0).toUpperCase() + invoice.status.slice(1)) : 'Confirmed'}
                     </Badge>
                   </TD>
                   <TD className="px-6 py-4 text-right">
