@@ -15,7 +15,7 @@ const setAuthCookies = (res, session) => {
     res.cookie("access_token", session.access_token, {
         httpOnly: true,
         secure: isProduction,
-        sameSite: "strict",
+        sameSite: "None",
         maxAge: session.expires_in * 1000,
     });
     // Optional: Refresh token
@@ -23,7 +23,7 @@ const setAuthCookies = (res, session) => {
         res.cookie("refresh_token", session.refresh_token, {
             httpOnly: true,
             secure: isProduction,
-            sameSite: "strict",
+            sameSite: "None",
             maxAge: 30 * 24 * 60 * 60 * 1000, // 30 days
         });
     }
@@ -120,8 +120,8 @@ export const login = async (req, res, next) => {
 };
 
 export const logout = (req, res) => {
-    res.clearCookie("access_token", { httpOnly: true, secure: isProduction, sameSite: "strict" });
-    res.clearCookie("refresh_token", { httpOnly: true, secure: isProduction, sameSite: "strict" });
+    res.clearCookie("access_token", { httpOnly: true, secure: isProduction, sameSite: "None" });
+    res.clearCookie("refresh_token", { httpOnly: true, secure: isProduction, sameSite: "None" });
     res.status(200).json({ success: true, message: "Logged out efficiently" });
 };
 
@@ -131,7 +131,7 @@ export const resendVerification = async (req, res, next) => {
         if (!email) {
             return res.status(400).json({ message: "Email is required" });
         }
-        
+
         const { error } = await supabase.auth.resend({
             type: 'signup',
             email: email,
