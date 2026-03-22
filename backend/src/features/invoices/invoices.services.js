@@ -1,4 +1,6 @@
 import pool from "../../config/db.js";
+import { addLedgerEntry } from "../ledger/ledger.services.js";
+import { updateAccountBalance } from "../accounts/accounts.services.js";
 
 export const addInvoice = async (invoiceData) => {
     console.log(invoiceData);
@@ -8,14 +10,15 @@ export const addInvoice = async (invoiceData) => {
 
         const {
             company_id,
-            invoice_number,
+            invoiceNumber,
+            customer_id,
             date,
-            due_date,
-            customer_name,
+            dueDate,
+            customerName,
             mobile,
-            gst_type,
-            payment_mode,
-            amount_paid,
+            gstType,
+            paymentMode,
+            amountPaid,
             subtotal,
             totalTaxable,
             totalGST,
@@ -24,48 +27,118 @@ export const addInvoice = async (invoiceData) => {
             remark,
             terms,
             items,
-            created_by
+            created_by,
+            account_id
         } = invoiceData;
+
+
+
+
+        // MAP variables to ensure they are defined for the SQL query
+        const mappedInvoiceNumber = invoiceData.invoice_number || invoiceNumber;
+        const mappedCustomerName = customerName || invoiceData.customer_name || invoiceData.customer;
+        const mappedCustomerId = customer_id || invoiceData.customer_id || null;
+        const mappedGstType = gstType || invoiceData.gst_type || 'EXC';
+        const mappedPaymentMode = paymentMode || invoiceData.payment_mode || 'Cash';
+        const mappedAmountPaid = amountPaid || invoiceData.amount_paid || 0;
+        const mappedTaxAmount = totalGST || invoiceData.tax_amount || 0;
+        const mappedGrandTotal = grandTotal || invoiceData.grand_total || invoiceData.amount || 0;
+        const mappedBalanceDue = invoiceData.balanceDue !== undefined ? invoiceData.balanceDue : (mappedGrandTotal - mappedAmountPaid);
+        const mappedAccountId = account_id || invoiceData.account_id || null;
 
         // Insert Invoice Header
         const invoiceResult = await client.query(
             `INSERT INTO invoices (
-                company_id, invoice_number, date, due_date, customer_name, mobile, 
+                company_id, invoice_number, customer_id, date, due_date, customer_name, mobile, 
                 gst_type, payment_mode, amount_paid, subtotal, tax_amount, 
-                grand_total, tds_amount, balance_due, status, remark, terms, created_by
-            ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18) 
+                grand_total, tds_amount, balance_due, status, remark, terms, created_by, account_id
+            ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20) 
             RETURNING *`,
             [
-                company_id, invoice_number, date, due_date, customer_name, mobile,
-                gst_type, payment_mode, amount_paid, subtotal, totalGST,
-                grandTotal, invoiceData.tdsAmt || 0, invoiceData.balanceDue || grandTotal,
-                status, remark, terms, created_by
+                company_id,
+                mappedInvoiceNumber,
+                mappedCustomerId,
+                date || new Date().toISOString().split('T')[0],
+                dueDate || invoiceData.due_date,
+                mappedCustomerName,
+                mobile,
+                mappedGstType,
+                mappedPaymentMode,
+                mappedAmountPaid,
+                subtotal || invoiceData.subtotal || 0,
+                mappedTaxAmount,
+                mappedGrandTotal,
+                invoiceData.tdsAmt || 0,
+                mappedBalanceDue,
+                status || 'confirmed',
+                remark || invoiceData.remark,
+                terms || invoiceData.terms,
+                created_by,
+                mappedAccountId
             ]
         );
 
         const newInvoice = invoiceResult.rows[0];
 
         // Insert Invoice Items
-        for (const item of items) {
-            await client.query(
-                `INSERT INTO invoice_items (
-                    invoice_id, item_id, name, description, qty, unit, 
-                    price, discount, gst, taxable_amount, total_amount
-                ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
-                [
-                    newInvoice.id,
-                    item.item_id || null, // from selected product if exists
-                    item.name,
-                    item.description || '',
-                    item.qty,
-                    item.unit,
-                    item.price,
-                    item.discount,
-                    item.gst,
-                    item.taxable || 0,
-                    item.total || 0
-                ]
-            );
+        if (items && Array.isArray(items)) {
+            for (const item of items) {
+                const itemTaxable = item.taxable || item.taxable_amount || 0;
+                const itemTotal = item.total || item.total_amount || 0;
+
+                await client.query(
+                    `INSERT INTO invoice_items (
+                        invoice_id, item_id, name, description, qty, unit, 
+                        price, discount, gst, taxable_amount, total_amount
+                    ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
+                    [
+                        newInvoice.id,
+                        item.item_id || item.itemId || null,
+                        item.name,
+                        item.description || '',
+                        item.qty,
+                        item.unit,
+                        item.price,
+                        item.discount,
+                        item.gst,
+                        itemTaxable,
+                        itemTotal
+                    ]
+                );
+            }
+        }
+
+        // Insert Ledger Entry
+        await addLedgerEntry(client, {
+            company_id,
+            party_id: mappedCustomerId,
+            date: date || new Date(),
+            voucher_type: 'Invoice',
+            voucher_number: mappedInvoiceNumber,
+            debit: mappedGrandTotal,
+            credit: 0,
+            remarks: `Invoice created: ${mappedInvoiceNumber}`,
+            created_by
+        });
+
+        if (amountPaid) {
+            //payment entry in ledger transactions
+            await addLedgerEntry(client, {
+                company_id,
+                party_id: mappedCustomerId,
+                date: date || new Date(),
+                voucher_type: 'Payment',
+                voucher_number: mappedInvoiceNumber,
+                debit: 0,
+                credit: mappedAmountPaid,
+                remarks: `Payment received against invoice: ${mappedInvoiceNumber}`,
+                created_by
+            });
+
+            // Update Account Balance if account_id is provided
+            if (mappedAccountId) {
+                await updateAccountBalance(client, mappedAccountId, mappedAmountPaid);
+            }
         }
 
         await client.query('COMMIT');

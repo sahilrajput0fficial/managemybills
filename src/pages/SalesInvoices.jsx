@@ -33,9 +33,20 @@ const SalesInvoices = () => {
 
   // Active Filtering Logic (Client-side for status/date for now, or you can expand backend)
   const filteredInvoices = useMemo(() => {
-    return invoices.filter(inv => {
+    return invoices.map(inv => {
+      let status = (inv.status || 'draft').toLowerCase();
+      if (status !== 'draft' && status !== 'cancelled') {
+        const balance = parseFloat(inv.balance_due) || 0;
+        if (balance <= 0) {
+          status = 'paid';
+        } else {
+          status = 'partial';
+        }
+      }
+      return { ...inv, status };
+    }).filter(inv => {
       // Status filter
-      const matchesStatus = statusFilter === 'All' || inv.status.toLowerCase() === statusFilter.toLowerCase();
+      const matchesStatus = statusFilter === 'All' || inv.status === statusFilter.toLowerCase();
 
       // Date range filter
       let matchesDate = true;
@@ -107,10 +118,11 @@ const SalesInvoices = () => {
 
   if (isCreating) {
     const lastInvoiceNum = invoices.reduce((max, inv) => {
-      const num = parseInt(inv.id.split('-').pop()) || 0;
+      const parts = (inv.invoice_number || '').split('-');
+      const num = parseInt(parts[parts.length - 1]) || 0;
       return Math.max(max, num);
     }, 0);
-    const nextInvoiceId = `INV-${(lastInvoiceNum + 1).toString().padStart(4, '0')}`;
+    const nextInvoiceId = `INV-${new Date().getFullYear()}-${(lastInvoiceNum + 1).toString().padStart(4, '0')}`;
 
     return (
       <CreateInvoice
@@ -165,7 +177,7 @@ const SalesInvoices = () => {
         placeholder="Search invoices by number or customer..."
       />
 
-      <BulkActionBar 
+      <BulkActionBar
         selectedCount={selectedInvoices.length}
         onClear={() => setSelectedInvoices([])}
         actions={[
@@ -186,7 +198,7 @@ const SalesInvoices = () => {
         />
 
         {/* Pagination Footer */}
-        <Pagination 
+        <Pagination
           currentPage={currentPage}
           totalItems={filteredInvoices.length}
           itemsPerPage={itemsPerPage}

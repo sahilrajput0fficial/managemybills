@@ -9,7 +9,7 @@ const SalesFilters = ({
   dateRange, 
   onDateRangeChange,
   onReset,
-  statuses = ['All', 'Draft', 'Confirmed', 'Paid', 'Cancelled'],
+  statuses = ['All', 'Draft', 'Partial', 'Paid', 'Cancelled'],
   placeholder = "Search by number or customer...",
   children
 }) => {

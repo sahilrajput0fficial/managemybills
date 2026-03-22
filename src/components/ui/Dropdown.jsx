@@ -37,8 +37,15 @@ const Dropdown = ({ trigger, items, align = 'right' }) => {
   useEffect(() => {
     if (isOpen && dropdownRef.current) {
       const rect = dropdownRef.current.getBoundingClientRect();
-      const menuWidth = 192; // 48 * 4 for w-48 (Tailwind standard)
-      const top = rect.bottom + window.scrollY; // Removed mt-2 since we can position it directly
+      const menuWidth = 224; // 224px for w-56
+      const menuHeight = items.length * 40 + 16; // approx height
+      
+      let top = rect.bottom + window.scrollY + 8; // 8px gap
+      
+      // If menu would overflow the bottom of the viewport, render it above the trigger
+      if (rect.bottom + menuHeight + 16 > window.innerHeight && rect.top > menuHeight + 16) {
+        top = rect.top - menuHeight + window.scrollY - 8; // 8px gap above
+      }
       
       let left = rect.left + window.scrollX;
       
@@ -48,15 +55,23 @@ const Dropdown = ({ trigger, items, align = 'right' }) => {
         left = rect.left + (rect.width / 2) - (menuWidth / 2) + window.scrollX;
       }
       
+      // Ensure the menu doesn't overflow horizontally
+      if (left + menuWidth > window.innerWidth) {
+        left = window.innerWidth - menuWidth - 16;
+      }
+      if (left < 0) {
+        left = 16;
+      }
+      
       setCoords({ top, left });
     }
-  }, [isOpen, align]);
+  }, [isOpen, align, items.length]);
 
   const dropDownContent = (
     <div 
       ref={menuRef}
       style={{ top: coords.top, left: coords.left }}
-      className={`absolute z-[99999] mt-2 w-48 rounded-xl bg-white dark:bg-slate-800 shadow-xl border border-slate-200 dark:border-slate-700 py-1 animate-in fade-in zoom-in-95 duration-100`}
+      className={`absolute z-[99999] w-56 rounded-xl bg-white dark:bg-slate-800 shadow-xl border border-slate-200 dark:border-slate-700 py-1 animate-in fade-in zoom-in-95 duration-100`}
     >
       {items.map((item, index) => (
         <button
@@ -69,7 +84,9 @@ const Dropdown = ({ trigger, items, align = 'right' }) => {
           className={`w-full text-left px-4 py-2 text-sm flex items-center gap-3 transition-colors ${
             item.variant === 'danger' 
               ? 'text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-900/20' 
-              : 'text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700/50'
+              : item.variant === 'warning'
+                ? 'text-orange-500 hover:bg-orange-50 dark:hover:bg-orange-900/20'
+                : 'text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700/50'
           }`}
         >
           {item.icon && (

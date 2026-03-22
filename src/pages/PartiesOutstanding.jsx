@@ -1,4 +1,7 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
+import { useDispatch, useSelector } from 'react-redux';
+import { fetchLedger } from '../store/slices/ledgerSlice';
+import { selectActiveCompany } from '../store/slices/companySlice';
 import Button from '../components/ui/Button';
 import SalesFilters from '../components/sales/SalesFilters';
 import PartiesTable from '../components/parties/PartiesTable';
@@ -9,28 +12,90 @@ import Badge from '../components/ui/Badge';
 import ExportOptions from '../components/ui/ExportOptions';
 
 const PartiesOutstanding = () => {
+  const dispatch = useDispatch();
+  const activeCompany = useSelector(selectActiveCompany);
+  const { entries: ledgerEntries = [], loading } = useSelector(state => state.ledger);
+
   const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 5;
 
   const [search, setSearch] = useState('');
 
-  const outstandingData = [
-    { id: '1', party: 'Acme Corp', totalOrders: 12, totalPaid: 45000.00, pendingAmt: 15000.00, dueDays: 45 },
-    { id: '2', party: 'Global Industries', totalOrders: 8, totalPaid: 20000.00, pendingAmt: 10000.00, dueDays: 30 },
-    { id: '3', party: 'Wayne Ent.', totalOrders: 5, totalPaid: 15000.00, pendingAmt: 8500.50, dueDays: 15 },
-    { id: '4', party: 'Cyberdyne Systems', totalOrders: 3, totalPaid: 5000.00, pendingAmt: 0.00, dueDays: 0 },
-  ];
+  const activeCompanyId = activeCompany?._id || activeCompany?.id;
+
+  useEffect(() => {
+    if (activeCompanyId && activeCompanyId !== 'default') {
+      dispatch(fetchLedger({ companyId: activeCompanyId, search: '' }));
+    }
+  }, [dispatch, activeCompanyId]);
+
+  const outstandingData = useMemo(() => {
+    const partyStats = {};
+    
+    // Sort transactions chronologically
+    const sortedEntries = [...ledgerEntries].sort((a,b) => {
+      if (a.date === b.date) return a.id - b.id;
+      return new Date(a.date) - new Date(b.date);
+    });
+
+    sortedEntries.forEach(entry => {
+       const pid = entry.party_id;
+       if (!partyStats[pid]) {
+         partyStats[pid] = {
+           id: pid,
+           party: entry.party_name || 'Unknown Party',
+           totalOrders: 0,
+           totalPaid: 0,
+           pendingAmt: 0,
+           dueDays: 0,
+           oldestUnpaidDate: null
+         };
+       }
+       
+       if (entry.voucher_type === 'Invoice' || entry.voucher_type === 'Purchase') {
+         partyStats[pid].totalOrders += 1;
+       }
+       if (entry.voucher_type === 'Payment') {
+         partyStats[pid].totalPaid += (parseFloat(entry.credit) || 0) + (parseFloat(entry.debit) || 0);
+       }
+       
+       const debit = parseFloat(entry.debit) || 0;
+       const credit = parseFloat(entry.credit) || 0;
+       partyStats[pid].pendingAmt += (debit - credit);
+       
+       if (partyStats[pid].pendingAmt > 0.01 && !partyStats[pid].oldestUnpaidDate) {
+         partyStats[pid].oldestUnpaidDate = entry.date;
+       } else if (partyStats[pid].pendingAmt <= 0.01) {
+         partyStats[pid].oldestUnpaidDate = null;
+       }
+    });
+
+    return Object.values(partyStats)
+       .filter(stat => stat.pendingAmt > 0.01) // Only Dr balances for outstanding
+       .map(stat => {
+          let dueDays = 0;
+          if (stat.oldestUnpaidDate) {
+             const diffTime = new Date().getTime() - new Date(stat.oldestUnpaidDate).getTime();
+             dueDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+          }
+          return {
+            ...stat,
+            dueDays
+          };
+       })
+       .sort((a, b) => b.pendingAmt - a.pendingAmt); 
+  }, [ledgerEntries]);
 
   const totalOutstanding = useMemo(() => {
     return outstandingData.reduce((acc, item) => acc + item.pendingAmt, 0);
-  }, []);
+  }, [outstandingData]);
 
   const filteredItems = useMemo(() => {
     return outstandingData.filter(item => {
       const matchesSearch = item.party.toLowerCase().includes(search.toLowerCase());
       return matchesSearch;
     });
-  }, [search]);
+  }, [outstandingData, search]);
 
   const paginatedItems = useMemo(() => {
     const startIndex = (currentPage - 1) * itemsPerPage;
@@ -41,7 +106,7 @@ const PartiesOutstanding = () => {
     { header: 'Party Name', key: 'party', bold: true },
     { header: 'Total Orders', key: 'totalOrders', align: 'center' },
     { header: 'Total Paid', key: 'totalPaid', align: 'right', price: true },
-    { header: 'Pending Amt', key: 'pendingAmt', align: 'right', price: true, render: (item) => <span className="font-black text-rose-600">₹{item.pendingAmt.toLocaleString()}</span> },
+    { header: 'Pending Amt', key: 'pendingAmt', align: 'right', price: true, render: (item) => <span className="font-black text-rose-600">₹{item.pendingAmt.toLocaleString(undefined, {minimumFractionDigits: 2})}</span> },
     { header: 'Due Days', render: (item) => <Badge variant={item.dueDays > 30 ? 'overdue' : item.dueDays > 0 ? 'pending' : 'paid'}>{item.dueDays} Days</Badge> },
     { 
       header: 'Action', 

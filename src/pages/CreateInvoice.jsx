@@ -3,9 +3,14 @@ import { useDispatch, useSelector } from 'react-redux';
 import { fetchCustomers } from '../store/slices/customerSlice';
 import { fetchItems } from '../store/slices/itemsSlice';
 import { selectActiveCompany } from '../store/slices/companySlice';
+import { fetchAccounts, selectAllAccounts } from '../store/slices/accountSlice';
+import { formatCurrency } from '../utils/pdfGenerator';
 import Button from '../components/ui/Button';
 import Input from '../components/ui/Input';
 import Select from '../components/ui/Select';
+import { toast } from 'react-hot-toast';
+import { generateInvoicePDF } from '../utils/pdfGenerator';
+import InvoiceDocument from '../components/sales/InvoiceDocument';
 
 const CreateInvoice = ({ onSave, onCancel, initialInvoiceNumber = 'INV-0001' }) => {
   const [invoiceData, setInvoiceData] = useState({
@@ -16,29 +21,60 @@ const CreateInvoice = ({ onSave, onCancel, initialInvoiceNumber = 'INV-0001' }) 
     mobile: '',
     gstType: 'EXC', // EXC or INC
     paymentMode: 'Cash',
+    accountId: '',
     amountPaid: 0,
     remark: '',
     terms: '',
+    customerId: null,
     items: [
       { id: Date.now(), name: '', description: '', qty: 1, unit: 'Unit', price: 0, discount: 0, gst: 18 }
     ]
   });
 
   const dispatch = useDispatch();
+  const accounts = useSelector(selectAllAccounts);
   const { items: customers = [] } = useSelector(state => state.customer);
   const { products: inventoryItems = [] } = useSelector(state => state.items);
   const activeCompany = useSelector(selectActiveCompany);
 
   const [showCustomerDropdown, setShowCustomerDropdown] = useState(false);
   const [activeSearchItemId, setActiveSearchItemId] = useState(null);
+  const [isGeneratingPDF, setIsGeneratingPDF] = useState(false);
   const dropdownRef = useRef(null);
   const itemDropdownRef = useRef(null);
+
+  const handleDownloadPDF = async () => {
+    try {
+      setIsGeneratingPDF(true);
+      // Small timeout to allow React to render the hidden component
+      setTimeout(async () => {
+        try {
+          // Use the template from localStorage if available, else from company settings, else 'modern'
+          const companyId = activeCompany?.id || activeCompany?._id;
+          const templateId = localStorage.getItem(`invoice_template_${companyId}`) || activeCompany?.settings?.invoiceTemplate || 'modern';
+          const visibilityStr = localStorage.getItem(`invoice_visibility_${companyId}`);
+          const visibility = visibilityStr ? JSON.parse(visibilityStr) : {};
+          
+          await generateInvoicePDF(invoiceData, activeCompany, templateId, visibility);
+          toast.success('Draft PDF generated!');
+        } catch (error) {
+          console.error(error);
+          toast.error('Failed to generate PDF');
+        } finally {
+          setIsGeneratingPDF(false);
+        }
+      }, 500);
+    } catch (error) {
+      toast.error('Error preparing PDF');
+    }
+  };
 
   useEffect(() => {
     if (activeCompany?.id || activeCompany?._id) {
       const companyId = activeCompany.id || activeCompany._id;
       dispatch(fetchCustomers({ page: 1, limit: 100, companyId }));
       dispatch(fetchItems({ page: 1, limit: 100, companyId }));
+      dispatch(fetchAccounts(companyId));
     }
   }, [dispatch, activeCompany]);
 
@@ -67,7 +103,8 @@ const CreateInvoice = ({ onSave, onCancel, initialInvoiceNumber = 'INV-0001' }) 
     setInvoiceData(prev => ({
       ...prev,
       customerName: customer.name,
-      mobile: customer.mobile || ''
+      mobile: customer.mobile || '',
+      customerId: customer.id || customer._id
     }));
     setShowCustomerDropdown(false);
   };
@@ -83,7 +120,8 @@ const CreateInvoice = ({ onSave, onCancel, initialInvoiceNumber = 'INV-0001' }) 
               price: product.sale_price, 
               unit: product.unit_short_name || 'Unit',
               gst: (product.gst !== undefined && product.gst !== null) ? parseFloat(product.gst) : 18,
-              hsn: product.hsn || ''
+              hsn: product.hsn || '',
+              itemId: product.id // Store the actual inventory item ID
             } 
           : item
       )
@@ -167,16 +205,49 @@ const CreateInvoice = ({ onSave, onCancel, initialInvoiceNumber = 'INV-0001' }) 
     };
   }, [invoiceData.items, invoiceData.gstType, invoiceData.amountPaid]);
 
+  const accountOptions = useMemo(() => {
+    const isCashMode = invoiceData.paymentMode === 'Cash';
+    const filtered = accounts.filter(acc => 
+        isCashMode ? (acc.type === 'Cash' || acc.type === 'Digital Wallet') : acc.type === 'Bank'
+    );
+
+    const options = filtered.map(acc => ({
+        label: `${acc.name} (${formatCurrency(acc.current_balance)})`,
+        value: acc.id
+    }));
+
+    return [
+      { label: isCashMode ? 'Select Cash Account' : 'Select Bank Account', value: '' },
+      ...options
+    ];
+  }, [invoiceData.paymentMode, accounts]);
+
+  const selectedAccount = useMemo(() => {
+    return accounts.find(acc => acc.id === invoiceData.accountId);
+  }, [invoiceData.accountId, accounts]);
+
   const handleSubmit = (e) => {
     e.preventDefault();
+    // Ensure we send all calculated totals to the backend
+    const { id: _id, ...cleanInvoiceData } = invoiceData;
     onSave({
-      ...invoiceData,
-      amount: totals.grandTotal,
-      tdsAmt: 0, // Simplified for now
+      ...cleanInvoiceData,
+      invoice_number: invoiceData.invoiceNumber, // Explicit mapping for backend
+      subtotal: totals.subtotal,
+      totalTaxable: totals.totalTaxable,
+      totalGST: totals.totalGST,
+      grandTotal: totals.grandTotal,
+      amount: totals.grandTotal, 
+      tdsAmt: 0, 
       balanceDue: totals.balanceDue,
       customer: invoiceData.customerName,
-      id: invoiceData.invoiceNumber,
-      status: 'confirmed'
+      customer_id: cleanInvoiceData.customerId,
+      account_id: invoiceData.accountId,
+      status: 'confirmed',
+      items: totals.items.map(item => ({
+        ...item,
+        itemId: item.itemId || null 
+      }))
     });
   };
 
@@ -533,14 +604,29 @@ const CreateInvoice = ({ onSave, onCancel, initialInvoiceNumber = 'INV-0001' }) 
                       { label: 'Cheque', value: 'Cheque' }
                     ]}
                   />
-                  <Input
-                    label="Amount Collected"
-                    type="number"
-                    className="text-right font-black text-emerald-600 dark:text-emerald-400 bg-emerald-50/30 dark:bg-emerald-900/10 border-emerald-100 dark:border-emerald-800/50"
-                    icon="account_balance_wallet"
-                    value={invoiceData.amountPaid}
-                    onChange={(e) => handleInputChange('amountPaid', e.target.value)}
-                  />
+                  <div className="space-y-4">
+                    <Select
+                      label="Select Account"
+                      value={invoiceData.accountId}
+                      onChange={(e) => handleInputChange('accountId', e.target.value)}
+                      options={accountOptions}
+                      className="h-11 border-emerald-500/30 font-bold"
+                    />
+                    <div className="flex justify-between items-center px-1">
+                      <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Selected Balance:</span>
+                      <span className="text-xs font-black text-emerald-500">
+                        {selectedAccount ? formatCurrency(selectedAccount.current_balance) : '₹ 0.00'}
+                      </span>
+                    </div>
+                    <Input
+                      label="Amount Collected"
+                      type="number"
+                      className="text-right font-black text-emerald-600 dark:text-emerald-400 bg-emerald-50/30 dark:bg-emerald-900/10 border-emerald-100 dark:border-emerald-800/50"
+                      icon="account_balance_wallet"
+                      value={invoiceData.amountPaid}
+                      onChange={(e) => handleInputChange('amountPaid', e.target.value)}
+                    />
+                  </div>
                 </div>
               </div>
 
@@ -653,9 +739,12 @@ const CreateInvoice = ({ onSave, onCancel, initialInvoiceNumber = 'INV-0001' }) 
                 <Button
                   type="button"
                   variant="secondary"
+                  onClick={handleDownloadPDF}
+                  disabled={isGeneratingPDF}
                   className="flex-1 lg:flex-none uppercase tracking-widest text-[10px] h-11 px-6 rounded-xl border-slate-200 dark:border-slate-700 shadow-sm"
                 >
-                  <span className="material-symbols-outlined text-lg">picture_as_pdf</span> PDF
+                  <span className="material-symbols-outlined text-lg">{isGeneratingPDF ? 'hourglass_empty' : 'picture_as_pdf'}</span> 
+                  {isGeneratingPDF ? 'Generating...' : 'PDF'}
                 </Button>
               </div>
               <Button
@@ -669,6 +758,33 @@ const CreateInvoice = ({ onSave, onCancel, initialInvoiceNumber = 'INV-0001' }) 
           </footer>
         </form>
       </div>
+
+      {/* Hidden PDF Renderer */}
+      {isGeneratingPDF && (
+        <div style={{ position: 'fixed', left: '-10000px', top: 0, zIndex: -9999 }}>
+          <div style={{ width: '800px' }}>
+            <InvoiceDocument 
+                invoiceData={{
+                    ...invoiceData,
+                    invoice_number: invoiceData.invoiceNumber,
+                    grand_total: totals.grandTotal,
+                    subtotal: totals.subtotal,
+                    tax_amount: totals.totalGST,
+                    items: totals.items.map(item => ({
+                        ...item,
+                        total: item.total
+                    }))
+                }}
+                companyData={activeCompany}
+                templateId={localStorage.getItem(`invoice_template_${activeCompany?.id || activeCompany?._id}`) || activeCompany?.settings?.invoiceTemplate || 'modern'}
+                visibility={(() => {
+                    const v = localStorage.getItem(`invoice_visibility_${activeCompany?.id || activeCompany?._id}`);
+                    return v ? JSON.parse(v) : {};
+                })()}
+            />
+          </div>
+        </div>
+      )}
     </div>
   );
 };

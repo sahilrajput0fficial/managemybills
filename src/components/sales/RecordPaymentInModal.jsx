@@ -1,14 +1,28 @@
-import React, { useState, useMemo, useEffect } from 'react';
-import Modal from '../ui/Modal';
-import Button from '../ui/Button';
 import Input from '../ui/Input';
 import Select from '../ui/Select';
+import { useSelector, useDispatch } from 'react-redux';
+import { fetchAccounts, selectAllAccounts } from '../../store/slices/accountSlice';
+import { selectActiveCompany } from '../../store/slices/companySlice';
+import { formatCurrency } from '../../utils/pdfGenerator';
+import { useMemo, useState, useEffect } from 'react';
+import Modal from '../ui/Modal';
+import Button from '../ui/Button';
 
 const RecordPaymentInModal = ({ isOpen, onClose, onSave }) => {
+  const dispatch = useDispatch();
+  const accounts = useSelector(selectAllAccounts);
+  const activeCompany = useSelector(selectActiveCompany);
+
+  useEffect(() => {
+    if (isOpen && activeCompany) {
+      dispatch(fetchAccounts(activeCompany.id || activeCompany._id));
+    }
+  }, [isOpen, activeCompany, dispatch]);
+
   const [formData, setFormData] = useState({
     party: '',
     refNo: '',
-    date: '2026-03-14',
+    date: new Date().toISOString().split('T')[0],
     amount: '0.00',
     notes: '',
     paymentMode: 'Cash',
@@ -54,19 +68,25 @@ const RecordPaymentInModal = ({ isOpen, onClose, onSave }) => {
   }, [formData.amount, formData.enableTDS, formData.tdsAmount]);
 
   const accountOptions = useMemo(() => {
-    if (formData.paymentMode === 'Cash') {
-      return [
-        { label: 'Select Cash Account', value: '' },
-        { label: 'Main Cash Ledger (₹45,200.00)', value: 'cash_main' },
-        { label: 'Petty Cash (₹1,500.00)', value: 'cash_petty' },
-      ];
-    }
+    const isCashMode = formData.paymentMode === 'Cash';
+    const filtered = accounts.filter(acc =>
+      isCashMode ? (acc.type === 'Cash' || acc.type === 'Digital Wallet') : acc.type === 'Bank'
+    );
+
+    const options = filtered.map(acc => ({
+      label: `${acc.name} (${formatCurrency(acc.current_balance)})`,
+      value: acc.id
+    }));
+
     return [
-      { label: 'Select Bank Account', value: '' },
-      { label: 'HDFC Bank - 501...234 (₹12,40,000.00)', value: 'hdfc' },
-      { label: 'ICICI Current - 622...890 (₹5,20,000.00)', value: 'icici' },
+      { label: isCashMode ? 'Select Cash Account' : 'Select Bank Account', value: '' },
+      ...options
     ];
-  }, [formData.paymentMode]);
+  }, [formData.paymentMode, accounts]);
+
+  const selectedAccount = useMemo(() => {
+    return accounts.find(acc => acc.id === formData.account);
+  }, [formData.account, accounts]);
 
   return (
     <Modal
@@ -114,13 +134,13 @@ const RecordPaymentInModal = ({ isOpen, onClose, onSave }) => {
             <span className="material-symbols-outlined text-slate-400 text-[18px]">receipt_long</span>
             <h3 className="text-xs font-black uppercase tracking-widest text-slate-500">Transaction Details</h3>
           </div>
-          
+
           <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
             <div className="space-y-2">
               <label className="text-[10px] font-black uppercase tracking-widest text-slate-400 ml-1">Party / Customer</label>
               <div className="relative">
                 <span className="material-symbols-outlined absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 text-[18px]">person_search</span>
-                <select 
+                <select
                   name="party"
                   value={formData.party}
                   onChange={handleChange}
@@ -135,8 +155,8 @@ const RecordPaymentInModal = ({ isOpen, onClose, onSave }) => {
               </div>
             </div>
 
-            <Input 
-              label="Ref No / Transaction ID" 
+            <Input
+              label="Ref No / Transaction ID"
               name="refNo"
               placeholder="Ref # (e.g. TXN123456)"
               value={formData.refNo}
@@ -144,8 +164,8 @@ const RecordPaymentInModal = ({ isOpen, onClose, onSave }) => {
               className="h-11"
             />
 
-            <Input 
-              label="Date" 
+            <Input
+              label="Date"
               name="date"
               type="date"
               value={formData.date}
@@ -157,7 +177,7 @@ const RecordPaymentInModal = ({ isOpen, onClose, onSave }) => {
               <label className="text-[10px] font-black uppercase tracking-widest text-slate-400 ml-1">Amount</label>
               <div className="relative">
                 <span className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 font-bold">₹</span>
-                <input 
+                <input
                   type="number"
                   name="amount"
                   placeholder="0.00"
@@ -171,7 +191,7 @@ const RecordPaymentInModal = ({ isOpen, onClose, onSave }) => {
 
           <div className="space-y-2">
             <label className="text-[10px] font-black uppercase tracking-widest text-slate-400 ml-1">Notes / Remarks</label>
-            <textarea 
+            <textarea
               name="notes"
               placeholder="Enter any additional payment notes..."
               value={formData.notes}
@@ -189,7 +209,7 @@ const RecordPaymentInModal = ({ isOpen, onClose, onSave }) => {
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-            <Select 
+            <Select
               label="Payment Mode"
               name="paymentMode"
               value={formData.paymentMode}
@@ -206,17 +226,19 @@ const RecordPaymentInModal = ({ isOpen, onClose, onSave }) => {
             />
 
             <div className="space-y-2">
-              <Select 
+              <Select
                 label="Select Account"
                 name="account"
                 value={formData.account}
                 onChange={handleChange}
                 options={accountOptions}
-                className="h-11 border-emerald-500/30"
+                className="h-11 border-emerald-500/30 font-bold"
               />
               <div className="flex justify-between items-center px-1">
                 <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Selected Account Balance:</span>
-                <span className="text-xs font-black text-emerald-500">₹0.00</span>
+                <span className="text-xs font-black text-emerald-500">
+                  {selectedAccount ? formatCurrency(selectedAccount.current_balance) : '₹ 0.00'}
+                </span>
               </div>
             </div>
           </div>
@@ -226,7 +248,7 @@ const RecordPaymentInModal = ({ isOpen, onClose, onSave }) => {
         <div className="space-y-4 px-5 py-4 bg-emerald-50/30 dark:bg-emerald-900/10 rounded-2xl border border-emerald-100 dark:border-emerald-900/20">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-3">
-              <input 
+              <input
                 type="checkbox"
                 id="enableTDS"
                 name="enableTDS"
@@ -244,7 +266,7 @@ const RecordPaymentInModal = ({ isOpen, onClose, onSave }) => {
                 <div className="space-y-1">
                   <label className="text-[9px] font-black uppercase tracking-widest text-slate-400 block ml-1">TDS Rate (%)</label>
                   <div className="relative">
-                    <input 
+                    <input
                       type="number"
                       name="tdsRate"
                       placeholder="0.00"
@@ -258,7 +280,7 @@ const RecordPaymentInModal = ({ isOpen, onClose, onSave }) => {
                 <div className="space-y-1">
                   <label className="text-[9px] font-black uppercase tracking-widest text-slate-400 block ml-1">TDS Amount</label>
                   <div className="relative">
-                    <input 
+                    <input
                       type="number"
                       name="tdsAmount"
                       placeholder="0.00"

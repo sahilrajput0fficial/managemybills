@@ -1,13 +1,50 @@
-import React from 'react';
+import React, { useState } from 'react';
+import { useSelector } from 'react-redux';
+import { toast } from 'react-hot-toast';
 import { Table, THead, TBody, TR, TH, TD } from '../ui/Table';
 import Badge from '../ui/Badge';
 import Checkbox from '../ui/Checkbox';
 import EmptyState from '../ui/EmptyState';
 import Button from '../ui/Button';
 import Dropdown from '../ui/Dropdown';
+import { selectActiveCompany } from '../../store/slices/companySlice';
+import { generateInvoicePDF } from '../../utils/pdfGenerator';
+import InvoiceDocument from '../sales/InvoiceDocument';
 
 const InvoiceTable = ({ invoices, selectedInvoices, onSelectionChange, onToggleAll, setIsNewInvoiceModalOpen, totals }) => {
   const isAllSelected = invoices.length > 0 && selectedInvoices.length === invoices.length;
+  const activeCompany = useSelector(selectActiveCompany);
+  const [isGeneratingPDF, setIsGeneratingPDF] = useState(false);
+  const [invoiceForPDF, setInvoiceForPDF] = useState(null);
+
+  const handleDownloadPDF = async (invoice) => {
+    try {
+      setInvoiceForPDF(invoice);
+      setIsGeneratingPDF(true);
+      
+      // Small timeout to allow React to render the hidden component
+      setTimeout(async () => {
+        try {
+          // Use the template from localStorage if available, else from company settings, else 'modern'
+          const companyId = activeCompany?.id || activeCompany?._id;
+          const templateId = localStorage.getItem(`invoice_template_${companyId}`) || activeCompany?.settings?.invoiceTemplate || 'modern';
+          const visibilityStr = localStorage.getItem(`invoice_visibility_${companyId}`);
+          const visibility = visibilityStr ? JSON.parse(visibilityStr) : {};
+          
+          await generateInvoicePDF(invoice, activeCompany, templateId, visibility);
+          toast.success('Invoice PDF generated!');
+        } catch (error) {
+          console.error(error);
+          toast.error('Failed to generate PDF');
+        } finally {
+          setIsGeneratingPDF(false);
+          setInvoiceForPDF(null);
+        }
+      }, 500);
+    } catch (error) {
+      toast.error('Error preparing PDF');
+    }
+  };
 
   const handleAction = (action, invoiceId) => {
     alert(`${action} for invoice ${invoiceId}`);
@@ -118,11 +155,14 @@ const InvoiceTable = ({ invoices, selectedInvoices, onSelectionChange, onToggleA
                         </button>
                       }
                       items={[
-                        { label: 'View Details', icon: 'visibility', onClick: () => handleAction('View', invoice.id) },
-                        { label: 'Edit Invoice', icon: 'edit', onClick: () => handleAction('Edit', invoice.id) },
-                        { label: 'Download PDF', icon: 'picture_as_pdf', onClick: () => handleAction('Download', invoice.id) },
-                        { label: 'Send Email', icon: 'mail', onClick: () => handleAction('Send', invoice.id) },
-                        { label: 'Delete', icon: 'delete', variant: 'danger', onClick: () => handleAction('Delete', invoice.id) },
+                        { label: 'Generate e-Invoice', icon: 'qr_code_scanner', onClick: () => handleAction('Generate e-Invoice', invoice.id) },
+                        { label: 'Payment In', icon: 'currency_rupee', onClick: () => handleAction('Payment In', invoice.id) },
+                        { label: 'Payment History', icon: 'history', onClick: () => handleAction('Payment History', invoice.id) },
+                        { label: 'Cancel Invoice', icon: 'block', variant: 'warning', onClick: () => handleAction('Cancel Invoice', invoice.id) },
+                        { label: 'Duplicate', icon: 'content_copy', onClick: () => handleAction('Duplicate', invoice.id) },
+                        { label: 'Print', icon: 'print', onClick: () => handleAction('Print', invoice.id) },
+                        { label: 'Download PDF', icon: 'download', onClick: () => handleDownloadPDF(invoice) },
+                        { label: 'Share', icon: 'share', onClick: () => handleAction('Share', invoice.id) },
                       ]}
                     />
                   </TD>
@@ -141,6 +181,23 @@ const InvoiceTable = ({ invoices, selectedInvoices, onSelectionChange, onToggleA
             )}
           </TBody>
         </Table>
+      )}
+
+      {/* Hidden PDF Renderer */}
+      {isGeneratingPDF && invoiceForPDF && (
+        <div style={{ position: 'fixed', left: '-10000px', top: 0, zIndex: -9999 }}>
+          <div style={{ width: '800px' }}>
+            <InvoiceDocument 
+                invoiceData={invoiceForPDF}
+                companyData={activeCompany}
+                templateId={localStorage.getItem(`invoice_template_${activeCompany?.id || activeCompany?._id}`) || activeCompany?.settings?.invoiceTemplate || 'modern'}
+                visibility={(() => {
+                    const v = localStorage.getItem(`invoice_visibility_${activeCompany?.id || activeCompany?._id}`);
+                    return v ? JSON.parse(v) : {};
+                })()}
+            />
+          </div>
+        </div>
       )}
     </div>
   );

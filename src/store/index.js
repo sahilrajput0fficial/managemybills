@@ -5,6 +5,8 @@ import customerReducer from './slices/customerSlice';
 import supplierReducer from './slices/supplierSlice';
 import itemsReducer from './slices/itemsSlice';
 import invoiceReducer from './slices/invoiceSlice';
+import ledgerReducer from './slices/ledgerSlice';
+import accountReducer from './slices/accountSlice';
 
 export const store = configureStore({
   reducer: {
@@ -14,6 +16,8 @@ export const store = configureStore({
     supplier: supplierReducer,
     items: itemsReducer,
     invoices: invoiceReducer,
+    ledger: ledgerReducer,
+    accounts: accountReducer,
   },
 });
 
