@@ -44,7 +44,7 @@ const authMiddleware = async (req, res, next) => {
                     res.cookie("access_token", refreshData.session.access_token, {
                         httpOnly: true,
                         secure: isProduction,
-                        sameSite: "strict",
+                        sameSite: isProduction ? "None" : "Lax",
                         maxAge: 24 * 60 * 60 * 1000,
                     });
 
@@ -52,7 +52,7 @@ const authMiddleware = async (req, res, next) => {
                         res.cookie("refresh_token", refreshData.session.refresh_token, {
                             httpOnly: true,
                             secure: isProduction,
-                            sameSite: "strict",
+                            sameSite: isProduction ? "None" : "Lax",
                             maxAge: 30 * 24 * 60 * 60 * 1000, // 30 days
                         });
                     }

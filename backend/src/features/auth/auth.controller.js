@@ -15,7 +15,7 @@ const setAuthCookies = (res, session) => {
     res.cookie("access_token", session.access_token, {
         httpOnly: true,
         secure: isProduction,
-        sameSite: "None",
+        sameSite: isProduction ? "None" : "Lax",
         maxAge: session.expires_in * 1000,
     });
     // Optional: Refresh token
@@ -23,7 +23,7 @@ const setAuthCookies = (res, session) => {
         res.cookie("refresh_token", session.refresh_token, {
             httpOnly: true,
             secure: isProduction,
-            sameSite: "None",
+            sameSite: isProduction ? "None" : "Lax",
             maxAge: 30 * 24 * 60 * 60 * 1000, // 30 days
         });
     }
@@ -120,8 +120,8 @@ export const login = async (req, res, next) => {
 };
 
 export const logout = (req, res) => {
-    res.clearCookie("access_token", { httpOnly: true, secure: isProduction, sameSite: "None" });
-    res.clearCookie("refresh_token", { httpOnly: true, secure: isProduction, sameSite: "None" });
+    res.clearCookie("access_token", { httpOnly: true, secure: isProduction, sameSite: isProduction ? "None" : "Lax" });
+    res.clearCookie("refresh_token", { httpOnly: true, secure: isProduction, sameSite: isProduction ? "None" : "Lax" });
     res.status(200).json({ success: true, message: "Logged out efficiently" });
 };
 
