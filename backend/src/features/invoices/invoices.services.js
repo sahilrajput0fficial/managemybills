@@ -1,9 +1,9 @@
 import pool from "../../config/db.js";
 import { addLedgerEntry } from "../ledger/ledger.services.js";
 import { updateAccountBalance } from "../accounts/accounts.services.js";
+import { EntryPayment } from "../payments/payment.services.js";
 
 export const addInvoice = async (invoiceData) => {
-    console.log(invoiceData);
     const client = await pool.connect();
     try {
         await client.query('BEGIN');
@@ -123,7 +123,7 @@ export const addInvoice = async (invoiceData) => {
 
         if (amountPaid) {
             //payment entry in ledger transactions
-            await addLedgerEntry(client, {
+            const paymentLedgerEntry = await addLedgerEntry(client, {
                 company_id,
                 party_id: mappedCustomerId,
                 date: date || new Date(),
@@ -133,6 +133,21 @@ export const addInvoice = async (invoiceData) => {
                 credit: mappedAmountPaid,
                 remarks: `Payment received against invoice: ${mappedInvoiceNumber}`,
                 created_by
+            });
+
+            // Record in payments table
+            await EntryPayment(client, {
+                companyId: company_id,
+                accountId: mappedAccountId,
+                partyId: mappedCustomerId,
+                ledgerTxnId: paymentLedgerEntry.id,
+                invoiceId: newInvoice.id,
+                date: date || new Date(),
+                amount: mappedAmountPaid,
+                paymentMethod: mappedPaymentMode,
+                referenceNumber: `PAY-${mappedInvoiceNumber}`,
+                notes: `Payment for invoice ${mappedInvoiceNumber}`,
+                createdBy: created_by
             });
 
             // Update Account Balance if account_id is provided
@@ -151,25 +166,45 @@ export const addInvoice = async (invoiceData) => {
     }
 };
 
-export const getInvoices = async (company_id, page = 1, limit = 10, search = '') => {
+export const updateInvoiceBalance = async (client, invoiceId, amount) => {
+    const db = client || pool;
+    await db.query(`
+        UPDATE invoices 
+        SET 
+            amount_paid = amount_paid + $1,
+            balance_due = balance_due - $1
+        WHERE id = $2
+    `, [amount, invoiceId]);
+};
+
+export const getInvoices = async (company_id, page = 1, limit = 10, search = '', partyId = '') => {
     try {
         const offset = (page - 1) * limit;
         const searchQuery = `%${search}%`;
 
-        const countResult = await pool.query(
-            `SELECT COUNT(*) FROM invoices 
-             WHERE company_id = $1 AND (invoice_number ILIKE $2 OR customer_name ILIKE $2)`,
-            [company_id, searchQuery]
-        );
+        let query = `SELECT COUNT(*) FROM invoices WHERE company_id = $1 AND (invoice_number ILIKE $2 OR customer_name ILIKE $2)`;
+        let values = [company_id, searchQuery];
+
+        if (partyId) {
+            query += ` AND customer_id = $3`;
+            values.push(partyId);
+        }
+
+        const countResult = await pool.query(query, values);
         const totalCount = parseInt(countResult.rows[0].count);
 
-        const result = await pool.query(
-            `SELECT * FROM invoices 
-             WHERE company_id = $1 AND (invoice_number ILIKE $2 OR customer_name ILIKE $2) 
-             ORDER BY created_at DESC 
-             OFFSET $3 LIMIT $4`,
-            [company_id, searchQuery, offset, limit]
-        );
+        let dataQuery = `SELECT * FROM invoices WHERE company_id = $1 AND (invoice_number ILIKE $2 OR customer_name ILIKE $2)`;
+        let dataValues = [company_id, searchQuery];
+
+        if (partyId) {
+            dataQuery += ` AND customer_id = $3`;
+            dataValues.push(partyId);
+        }
+
+        dataQuery += ` ORDER BY created_at DESC OFFSET $${dataValues.length + 1} LIMIT $${dataValues.length + 2}`;
+        dataValues.push(offset, limit);
+
+        const result = await pool.query(dataQuery, dataValues);
 
         return { items: result.rows, totalCount };
     } catch (err) {

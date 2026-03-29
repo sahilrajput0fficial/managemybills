@@ -1,0 +1,72 @@
+import * as paymentService from "./payment.services.js";
+
+export const getPayments = async (req, res) => {
+    try {
+        console.log("getPayments called. User:", req.user?.id, "Query:", req.query);
+        const companyId = req.user?.companyId || req.query.companyId;
+        
+        if (!companyId) {
+            console.warn("getPayments: Company ID missing");
+            return res.status(400).json({
+                success: false,
+                message: "Company ID is required"
+            });
+        }
+
+        const { page, limit, search } = req.query;
+
+        const data = await paymentService.getPayments({
+            companyId,
+            page: parseInt(page) || 1,
+            limit: parseInt(limit) || 10,
+            search: search || ''
+        });
+
+        console.log("getPayments: Success. Items found:", data.items.length);
+        res.status(200).json({
+            success: true,
+            data
+        });
+    } catch (error) {
+        console.error("getPayments Error:", error);
+        res.status(500).json({
+            success: false,
+            message: error.message
+        });
+    }
+};
+
+export const createPayment = async (req, res) => {
+    try {
+        console.log("createPayment called. User:", req.user?.id, "Body:", req.body);
+        const companyId = req.user?.companyId || req.body.companyId;
+
+        if (!companyId) {
+            console.warn("createPayment: Company ID missing");
+            return res.status(400).json({
+                success: false,
+                message: "Company ID is required"
+            });
+        }
+
+        const paymentData = {
+            ...req.body,
+            companyId,
+            createdBy: req.user?.id
+        };
+
+        const result = await paymentService.EntryPayment(null, paymentData);
+
+        console.log("createPayment: Success. ID:", result.id);
+        res.status(201).json({
+            success: true,
+            data: result
+        });
+    } catch (error) {
+        console.error("createPayment Error:", error);
+        res.status(500).json({
+            success: false,
+            message: error.message
+        });
+    }
+};

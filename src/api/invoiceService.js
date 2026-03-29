@@ -1,10 +1,10 @@
 import apiClient from './apiClient';
 
 export const invoiceService = {
-    getInvoices: async (page = 1, limit = 10, companyId, search = '') => {
+    getInvoices: async (page = 1, limit = 10, companyId, search = '', partyId = '') => {
         try {
             const response = await apiClient.get('/invoices/get', {
-                params: { page, limit, companyId, search }
+                params: { page, limit, companyId, search, partyId }
             });
             return response.data;
         } catch (error) {

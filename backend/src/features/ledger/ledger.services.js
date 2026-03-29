@@ -41,7 +41,7 @@ export const getLedgerEntries = async ({ companyId, partyId, startDate, endDate,
             params.push(`%${search}%`);
         }
 
-        query += ` ORDER BY l.date ASC, l.id ASC`;
+        query += ` ORDER BY l.date ASC, l.created_at ASC`;
 
         const result = await pool.query(query, params);
         return result.rows;

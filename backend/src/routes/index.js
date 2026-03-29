@@ -10,6 +10,7 @@ import itemsRouter from "../features/items/items.routes.js";
 import invoiceRoutes from '../features/invoices/invoices.routes.js';
 import ledgerRouter from "../features/ledger/ledger.routes.js";
 import accountsRouter from "../features/accounts/accounts.routes.js";
+import paymentsRouter from "../features/payments/payment.router.js";
 
 const router = express.Router();
 
@@ -22,5 +23,6 @@ router.use("/items", authMiddleware, itemsRouter);
 router.use("/invoices", authMiddleware, invoiceRoutes);
 router.use("/ledger", authMiddleware, ledgerRouter);
 router.use("/accounts", authMiddleware, accountsRouter);
+router.use("/payments", authMiddleware, paymentsRouter);
 
 export default router;

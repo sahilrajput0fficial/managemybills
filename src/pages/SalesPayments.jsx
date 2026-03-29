@@ -1,50 +1,47 @@
-import React, { useState, useMemo } from 'react';
-import Button from '../components/ui/Button';
-import SalesFilters from '../components/sales/SalesFilters';
-import { Table, THead, TBody, TR, TH, TD } from '../components/ui/Table';
+import React, { useState, useMemo, useEffect } from 'react';
+import { useDispatch, useSelector } from 'react-redux';
 import Badge from '../components/ui/Badge';
+import Button from '../components/ui/Button';
 import Dropdown from '../components/ui/Dropdown';
 import Checkbox from '../components/ui/Checkbox';
+import { Table, THead, TBody, TR, TH, TD } from '../components/ui/Table';
+import SalesFilters from '../components/sales/SalesFilters';
 import BulkActionBar from '../components/ui/BulkActionBar';
 import Pagination from '../components/ui/Pagination';
 import RecordPaymentInModal from '../components/sales/RecordPaymentInModal';
+import ExportOptions from '../components/ui/ExportOptions';
+import EmptyState from '../components/ui/EmptyState';
+import { fetchPayments } from '../store/slices/paymentSlice';
+import { selectActiveCompany } from '../store/slices/companySlice';
 
 const SalesPayments = () => {
+  const dispatch = useDispatch();
+  const { items, totalCount, loading } = useSelector(state => state.payments);
+  const activeCompany = useSelector(selectActiveCompany);
+
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('All');
   const [dateRange, setDateRange] = useState({ start: '', end: '' });
   const [isPaymentModalOpen, setIsPaymentModalOpen] = useState(false);
   const [currentPage, setCurrentPage] = useState(1);
   const [selectedItems, setSelectedItems] = useState([]);
-  const itemsPerPage = 5;
-  
-  const payments = useMemo(() => [
-    { id: 'PAY-2023-001', customer: 'Acme Corp', date: 'Oct 12, 2023', invoiceNo: 'INV-2023-001', amount: 1200.00, tdsAmt: 24.00, balanceDue: 0.00, status: 'received', features: [] },
-    { id: 'PAY-2023-002', customer: 'Global Industries', date: 'Sep 15, 2023', invoiceNo: 'INV-2023-002', amount: 4550.00, tdsAmt: 0.00, balanceDue: 0.00, status: 'received', features: ['priority'] },
-    { id: 'PAY-2023-003', customer: 'Stark Ventures', date: 'Oct 18, 2023', invoiceNo: 'INV-2023-003', amount: 890.00, tdsAmt: 17.80, balanceDue: 0.00, status: 'pending', features: [] },
-    { id: 'PAY-2023-004', customer: 'Wayne Ent.', date: 'Oct 20, 2023', invoiceNo: 'INV-2023-004', amount: 2100.00, tdsAmt: 42.00, balanceDue: 0.00, status: 'received', features: [] },
-    { id: 'PAY-2023-005', customer: 'Cyberdyne Systems', date: 'Oct 05, 2023', invoiceNo: 'INV-2023-005', amount: 500.00, tdsAmt: 0.00, balanceDue: 500.00, status: 'cancelled', features: [] },
-  ], []);
+  const itemsPerPage = 10;
 
-  const filteredPayments = useMemo(() => {
-    return payments.filter(payment => {
-      const matchesSearch = payment.id.toLowerCase().includes(search.toLowerCase()) ||
-        payment.customer.toLowerCase().includes(search.toLowerCase()) ||
-        payment.invoiceNo.toLowerCase().includes(search.toLowerCase());
-      
-      const matchesStatus = statusFilter === 'All' || payment.status.toLowerCase() === statusFilter.toLowerCase();
-      
-      let matchesDate = true;
-      if (dateRange.start || dateRange.end) {
-        const paymentDate = new Date(payment.date).getTime();
-        const start = dateRange.start ? new Date(dateRange.start).getTime() : 0;
-        const end = dateRange.end ? new Date(dateRange.end).getTime() : Infinity;
-        matchesDate = paymentDate >= start && paymentDate <= end;
+  useEffect(() => {
+    if (activeCompany) {
+      const companyId = activeCompany.id || activeCompany._id;
+      if (companyId !== 'default') {
+        dispatch(fetchPayments({ companyId, page: currentPage, limit: itemsPerPage, search }));
       }
+    }
+  }, [dispatch, activeCompany, currentPage, search]);
 
-      return matchesSearch && matchesStatus && matchesDate;
-    });
-  }, [payments, search, statusFilter, dateRange]);
+  const totals = useMemo(() => {
+    return items.reduce((acc, curr) => ({
+      amount: acc.amount + parseFloat(curr.amount || 0),
+      count: acc.count + 1
+    }), { amount: 0, count: 0 });
+  }, [items]);
 
   const handleResetFilters = () => {
     setSearch('');
@@ -53,42 +50,19 @@ const SalesPayments = () => {
     setCurrentPage(1);
   };
 
-  const paginatedPayments = useMemo(() => {
-    const startIndex = (currentPage - 1) * itemsPerPage;
-    return filteredPayments.slice(startIndex, startIndex + itemsPerPage);
-  }, [filteredPayments, currentPage]);
-
-  const totals = useMemo(() => {
-    return filteredPayments.reduce((acc, pay) => ({
-      amount: acc.amount + pay.amount,
-      tdsAmt: acc.tdsAmt + (pay.tdsAmt || 0),
-      balanceDue: acc.balanceDue + (pay.balanceDue || 0)
-    }), { amount: 0, tdsAmt: 0, balanceDue: 0 });
-  }, [filteredPayments]);
-
-  const handleSelection = (id) => {
-    setSelectedItems(prev => prev.includes(id) ? prev.filter(p => p !== id) : [...prev, id]);
-  };
-
   const handleSelectAll = () => {
-    if (selectedItems.length === filteredPayments.length) {
+    if (selectedItems.length === items.length) {
       setSelectedItems([]);
     } else {
-      setSelectedItems(filteredPayments.map(p => p.id));
+      setSelectedItems(items.map(i => i.id));
     }
   };
 
-  const getActionItems = (payment) => [
-    { label: 'View Receipt', icon: 'visibility', onClick: () => console.log('View', payment) },
-    { label: 'Print Receipt', icon: 'print', onClick: () => console.log('Print', payment) },
-    { label: 'Cancel Payment', icon: 'cancel', variant: 'danger', onClick: () => console.log('Cancel', payment) },
-    { label: 'Delete Record', icon: 'delete', variant: 'danger', onClick: () => console.log('Delete', payment) },
-  ];
-
-  const bulkActions = [
-    { label: 'Bulk Print', icon: 'print', onClick: () => console.log('Bulk Print', selectedItems) },
-    { label: 'Bulk Delete', icon: 'delete', variant: 'danger', onClick: () => console.log('Bulk Delete', selectedItems) },
-  ];
+  const handleSelection = (id) => {
+    setSelectedItems(prev =>
+      prev.includes(id) ? prev.filter(i => i !== id) : [...prev, id]
+    );
+  };
 
   const formatCurrency = (value) => {
     return new Intl.NumberFormat('en-IN', {
@@ -98,36 +72,70 @@ const SalesPayments = () => {
     }).format(value);
   };
 
-  const handleSavePayment = (data) => {
-    console.log('Recorded Payment:', data);
-    // In a real app, this would update the payments list or call an API
+  const formatDate = (dateString) => {
+    return new Date(dateString).toLocaleDateString('en-IN', {
+      day: '2-digit',
+      month: 'short',
+      year: 'numeric'
+    });
   };
 
   return (
-    <div className="animate-in fade-in slide-in-from-bottom-2 duration-500 pb-10">
-      <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-8">
+    <div className="space-y-6 animate-in fade-in slide-in-from-bottom-2 duration-500 pb-10">
+      {/* Breadcrumb */}
+      <nav className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-widest text-slate-400">
+        <span>Sales</span>
+        <span className="material-symbols-outlined text-xs">chevron_right</span>
+        <span className="text-slate-900 dark:text-white">Payments In</span>
+      </nav>
+
+      {/* Header */}
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
-          <nav className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-widest text-slate-400 mb-2">
-            <span>Sales</span>
-            <span className="material-symbols-outlined text-xs">chevron_right</span>
-            <span className="text-slate-900 dark:text-white">Payments</span>
-          </nav>
-          <h1 className="text-2xl font-extrabold tracking-tight text-slate-900 dark:text-white">Payments Received</h1>
-          <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">{filteredPayments.length} Payments found</p>
+          <h1 className="text-3xl font-extrabold tracking-tight text-slate-900 dark:text-white">Payments In</h1>
+          <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">Manage and track your customer payments and receipts.</p>
         </div>
-        <div className="flex items-center gap-2">
-          <Button variant="secondary" className="h-9 px-3 shadow-sm">
-            <span className="material-symbols-outlined text-[18px] mr-1.5 font-bold text-red-500">picture_as_pdf</span>
-            Export PDF
-          </Button>
-          <Button variant="primary" className="h-9 px-4 shadow-md shadow-primary/10" onClick={() => setIsPaymentModalOpen(true)}>
-            <span className="material-symbols-outlined text-[18px] mr-1.5 font-bold">add_circle</span>
+        <div className="flex items-center gap-4">
+          <ExportOptions onExport={(type) => console.log(`Exporting Payments as ${type}`)} />
+          <Button variant='primary' className='shrink-0'
+            onClick={() => setIsPaymentModalOpen(true)}
+          >
+            <span className="material-symbols-outlined text-lg mr-2 font-bold">add_circle</span>
             Record Payment
           </Button>
         </div>
       </div>
 
-      <SalesFilters 
+      {/* KPI Cards */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+        {[
+          { label: 'Total Received', value: totals.amount, icon: 'payments', color: 'emerald', trend: '+12.5%' },
+          { label: 'Avg Payment', value: items.length > 0 ? (totals.amount / items.length) : 0, icon: 'analytics', color: 'indigo', trend: '+5%' },
+          { label: 'Total Records', value: totalCount, icon: 'receipt_long', color: 'primary', trend: '+18', isValue: false },
+          { label: 'Growth', value: '8.4%', icon: 'trending_up', color: 'emerald', trend: '+2.1%', isValue: false }
+        ].map((kpi, idx) => (
+          <div
+            key={idx}
+            className="bg-white dark:bg-slate-800 p-6 rounded-xl border border-slate-200 dark:border-slate-700 shadow-sm transition-all hover:shadow-md"
+          >
+            <div className="flex items-center justify-between mb-4">
+              <div className={`size-10 rounded-lg bg-${kpi.color}-500/10 flex items-center justify-center`}>
+                <span className={`material-symbols-outlined text-${kpi.color}-600 dark:text-${kpi.color}-400 text-xl`}>{kpi.icon}</span>
+              </div>
+              <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-600`}>
+                {kpi.trend}
+              </span>
+            </div>
+            <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wilder">{kpi.label}</p>
+            <h3 className="text-xl font-extrabold text-slate-900 dark:text-white mt-1">
+              {kpi.isValue !== false ? formatCurrency(kpi.value) : kpi.value}
+            </h3>
+          </div>
+        ))}
+      </div>
+
+      {/* Filters Area */}
+      <SalesFilters
         search={search}
         onSearchChange={setSearch}
         status={statusFilter}
@@ -135,96 +143,135 @@ const SalesPayments = () => {
         dateRange={dateRange}
         onDateRangeChange={setDateRange}
         onReset={handleResetFilters}
-        statuses={['All', 'Pending', 'Received', 'Cancelled']}
-        placeholder="Search payments by number, customer or invoice..."
+        statuses={['All', 'Received', 'Cancelled']}
+        placeholder="Search payments by reference #, party name..."
       />
 
-      <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
-        <Table>
-          <THead className="bg-slate-50/50 dark:bg-slate-800/20">
-            <TR className="border-b border-slate-100 dark:border-slate-800">
-              <TH className="w-12"><Checkbox checked={selectedItems.length === filteredPayments.length && filteredPayments.length > 0} onChange={handleSelectAll} /></TH>
-              <TH className="text-[10px] font-black uppercase tracking-widest text-slate-500 py-3 text-left">Date</TH>
-              <TH className="text-[10px] font-black uppercase tracking-widest text-slate-500 py-3 text-left">RECEIPT #</TH>
-              <TH className="text-[10px] font-black uppercase tracking-widest text-slate-500 py-3 text-left">Party Name</TH>
-              <TH className="text-[10px] font-black uppercase tracking-widest text-slate-500 py-3 text-center">Features</TH>
-              <TH className="text-[10px] font-black uppercase tracking-widest text-slate-500 py-3 text-right">Amount</TH>
-              <TH className="text-[10px] font-black uppercase tracking-widest text-slate-500 py-3 text-right">TDS AMT</TH>
-              <TH className="text-[10px] font-black uppercase tracking-widest text-slate-500 py-3 text-right">Balance Due</TH>
-              <TH className="text-[10px] font-black uppercase tracking-widest text-slate-500 py-3 text-center">Status</TH>
-              <TH className="text-[10px] font-black uppercase tracking-widest text-slate-500 py-3 text-right">Actions</TH>
-            </TR>
-          </THead>
-          <TBody>
-            {paginatedPayments.map(payment => (
-              <TR 
-                key={payment.id} 
-                className={`hover:bg-slate-50/50 dark:hover:bg-slate-800/20 transition-all ${
-                  payment.status === 'cancelled' ? 'opacity-60' : ''
-                }`}
-              >
-                <TD className="w-12"><Checkbox checked={selectedItems.includes(payment.id)} onChange={() => handleSelection(payment.id)} /></TD>
-                <TD className="text-xs font-semibold text-slate-500">{payment.date}</TD>
-                <TD className={`py-4 font-bold text-sm ${payment.status === 'cancelled' ? 'text-slate-400 line-through' : 'text-primary'}`}>{payment.id}</TD>
-                <TD className="py-4 font-bold text-slate-900 dark:text-slate-100 text-sm">{payment.customer}</TD>
-                <TD className="text-center">
-                  <div className="flex justify-center gap-1">
-                    {payment.features && payment.features.map((feature, idx) => (
-                      <span key={idx} className="size-2 rounded-full bg-primary" title={feature}></span>
-                    ))}
-                    {(!payment.features || payment.features.length === 0) && <span className="text-slate-300">—</span>}
-                  </div>
-                </TD>
-                <TD className="text-right font-black text-emerald-600 dark:text-emerald-400 text-sm">{formatCurrency(payment.amount)}</TD>
-                <TD className="text-right text-xs font-bold text-slate-400 italic">{formatCurrency(payment.tdsAmt)}</TD>
-                <TD className="text-right font-black text-primary text-sm">{formatCurrency(payment.balanceDue)}</TD>
-                <TD className="text-center">
-                  <Badge variant={payment.status === 'received' ? 'paid' : payment.status}>
-                    {payment.status.charAt(0).toUpperCase() + payment.status.slice(1)}
-                  </Badge>
-                </TD>
-                <TD className="text-right">
-                  <Dropdown 
-                    trigger={
-                      <button className="size-8 flex items-center justify-center rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-400 transition-all">
-                        <span className="material-symbols-outlined text-[18px]">more_vert</span>
-                      </button>
-                    }
-                    items={getActionItems(payment)}
-                  />
-                </TD>
-              </TR>
-            ))}
-            {/* Total Row */}
-            {filteredPayments.length > 0 && (
-              <TR className="bg-slate-50/80 dark:bg-slate-900/80 font-black border-t-2 border-slate-200 dark:border-slate-700 text-sm text-right">
-                <TD className="px-6 py-4 text-left" colSpan={5}>Total</TD>
-                <TD className="px-6 py-2 py-4 text-emerald-600 dark:text-emerald-400">{formatCurrency(totals.amount)}</TD>
-                <TD className="px-6 py-2 py-4 text-slate-400 italic">{formatCurrency(totals.tdsAmt)}</TD>
-                <TD className="px-6 py-2 py-4 text-primary">{formatCurrency(totals.balanceDue)}</TD>
-                <TD className="px-6 py-4 text-left" colSpan={2}></TD>
-              </TR>
-            )}
-          </TBody>
-        </Table>
-        <Pagination 
-          currentPage={currentPage}
-          totalItems={filteredPayments.length}
-          itemsPerPage={itemsPerPage}
-          onPageChange={setCurrentPage}
-        />
-      </div>
-
-      <BulkActionBar 
+      <BulkActionBar
         selectedCount={selectedItems.length}
         onClear={() => setSelectedItems([])}
-        actions={bulkActions}
+        actions={[{ label: 'Delete Selected', icon: 'delete', variant: 'danger' }]}
       />
 
-      <RecordPaymentInModal 
+      {/* Table Section */}
+      <div className="bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 shadow-sm overflow-hidden min-h-[400px]">
+        <div className="overflow-x-auto relative">
+          {loading ? (
+             <div className="flex flex-col justify-center items-center w-full py-24 bg-white/50 dark:bg-slate-800/50 backdrop-blur-[2px] transition-all">
+                <div className="size-10 border-4 border-primary/20 border-t-primary rounded-full animate-spin mb-4"></div>
+                <p className="text-[10px] font-black uppercase tracking-widest text-slate-400 animate-pulse">Syncing Payments...</p>
+             </div>
+          ) : items.length === 0 ? (
+            <div className="flex justify-center items-center w-full py-20">
+              <EmptyState
+                icon="payments"
+                title="No Payments Found"
+                description="Record your first customer payment to see it here."
+                action={
+                  <Button
+                    variant="outline"
+                    onClick={() => setIsPaymentModalOpen(true)}
+                  >
+                    Record Payment
+                  </Button>
+                }
+              />
+            </div>
+          ) : (
+            <Table className="border-none rounded-none w-full">
+              <THead shadow={false}>
+                <TR className="bg-slate-50 dark:bg-slate-900/50 border-b border-slate-200 dark:border-slate-700">
+                  <TH className="w-12 px-6">
+                    <Checkbox checked={selectedItems.length === items.length && items.length > 0} onChange={handleSelectAll} />
+                  </TH>
+                  <TH className="px-6 text-left whitespace-nowrap uppercase tracking-widest text-[10px] font-black text-slate-500 py-3">Status</TH>
+                  <TH className="px-6 text-left whitespace-nowrap uppercase tracking-widest text-[10px] font-black text-slate-500 py-3">Receipt Info</TH>
+                  <TH className="px-6 text-left whitespace-nowrap uppercase tracking-widest text-[10px] font-black text-slate-500 py-3">Party & Account</TH>
+                  <TH className="px-6 text-right whitespace-nowrap uppercase tracking-widest text-[10px] font-black text-slate-500 py-3">Amount</TH>
+                  <TH className="px-6 text-left whitespace-nowrap uppercase tracking-widest text-[10px] font-black text-slate-500 py-3">Method</TH>
+                  <TH className="px-6 text-right whitespace-nowrap uppercase tracking-widest text-[10px] font-black text-slate-500 py-3 pr-8">Action</TH>
+                </TR>
+              </THead>
+              <TBody>
+                {items.map((payment) => {
+                  const isSelected = selectedItems.includes(payment.id);
+                  return (
+                    <TR
+                      key={payment.id}
+                      className={`transition-colors border-b border-slate-100 dark:border-slate-800 last:border-0 ${isSelected ? 'bg-primary/5 dark:bg-primary/10' : ''}`}
+                    >
+                      <TD className="px-6 py-4">
+                        <Checkbox checked={isSelected} onChange={() => handleSelection(payment.id)} />
+                      </TD>
+                      <TD className="px-6 py-4"><Badge variant="success">Received</Badge></TD>
+                      <TD className="px-6 py-4">
+                        <div className="flex flex-col">
+                          <span className="font-bold text-slate-900 dark:text-white text-sm tracking-tight">{payment.reference_number}</span>
+                          <span className="text-[10px] font-bold text-slate-400 mt-0.5">{formatDate(payment.date)}</span>
+                        </div>
+                      </TD>
+                      <TD className="px-6 py-4">
+                        <div className="flex flex-col">
+                          <span className="font-bold text-slate-900 dark:text-white text-sm">{payment.party_name}</span>
+                          <span className="text-[10px] font-bold text-slate-400 italic uppercase tracking-tighter">{payment.account_name || 'General Account'}</span>
+                        </div>
+                      </TD>
+                      <TD className="px-6 py-4 text-right">
+                        <div className="flex flex-col">
+                          <span className="font-black text-emerald-600 dark:text-emerald-400">{formatCurrency(payment.amount)}</span>
+                          {payment.invoice_number && (
+                            <span className="text-[9px] font-black text-slate-400 mt-0.5 bg-slate-50 dark:bg-slate-900 px-1.5 py-0.5 rounded border border-slate-100 dark:border-slate-800 inline-block self-end">Ref: {payment.invoice_number}</span>
+                          )}
+                        </div>
+                      </TD>
+                      <TD className="px-6 py-4">
+                        <span className="text-[10px] font-black px-2 py-1 rounded bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 uppercase tracking-widest">
+                          {payment.payment_method}
+                        </span>
+                      </TD>
+                      <TD className="px-6 py-4 text-right pr-8">
+                        <Dropdown
+                          trigger={<button className="material-symbols-outlined text-slate-400 hover:text-slate-600 transition-colors">more_vert</button>}
+                          items={[
+                            { label: 'View Receipt', icon: 'visibility' },
+                            { label: 'Edit Entry', icon: 'edit' },
+                            { label: 'Print PDF', icon: 'print' },
+                            { label: 'Delete', icon: 'delete', variant: 'danger' },
+                          ]}
+                        />
+                      </TD>
+                    </TR>
+                  );
+                })}
+                {/* Standardized Total Row */}
+                <TR className="bg-slate-50/80 dark:bg-slate-900/80 font-black border-t-2 border-slate-200 dark:border-slate-700">
+                  <TD className="px-6 py-4" colSpan={4}>TOTAL RECEIVED</TD>
+                  <TD className="px-6 py-4 text-right text-emerald-600 dark:text-emerald-400 font-black text-lg">
+                    {formatCurrency(totals.amount)}
+                  </TD>
+                  <TD className="px-6 py-4" colSpan={2}></TD>
+                </TR>
+              </TBody>
+            </Table>
+          )}
+        </div>
+
+        {!loading && items.length > 0 && (
+          <div className="p-6 bg-slate-50/10 dark:bg-slate-900/10 border-t border-slate-100 dark:border-slate-800">
+            <Pagination
+              currentPage={currentPage}
+              totalItems={totalCount}
+              itemsPerPage={itemsPerPage}
+              onPageChange={setCurrentPage}
+            />
+          </div>
+        )}
+      </div>
+
+      <RecordPaymentInModal
         isOpen={isPaymentModalOpen}
         onClose={() => setIsPaymentModalOpen(false)}
-        onSave={handleSavePayment}
+        onSave={() => dispatch(fetchPayments({ companyId: activeCompany.id || activeCompany._id, page: currentPage, limit: itemsPerPage, search }))}
       />
     </div>
   );
