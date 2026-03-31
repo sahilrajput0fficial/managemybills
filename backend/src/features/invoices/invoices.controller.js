@@ -4,7 +4,7 @@ export const addInvoiceController = async (req, res) => {
     try {
         const invoiceData = {
             ...req.body,
-            company_id: req.user.companyId || req.body.company_id,
+            company_id: req.currentCompanyId,
             created_by: req.user.id
         };
         const result = await invoiceService.addInvoice(invoiceData);
@@ -16,7 +16,7 @@ export const addInvoiceController = async (req, res) => {
 
 export const getInvoicesController = async (req, res) => {
     try {
-        const companyId = req.user.companyId || req.query.companyId;
+        const companyId = req.currentCompanyId;
         const { page = 1, limit = 10, search = '', partyId = '' } = req.query;
         if (!companyId) {
             return res.status(400).json({ message: 'Company ID is required' });

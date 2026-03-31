@@ -2,7 +2,11 @@ import * as accountService from "./accounts.services.js";
 
 export const createAccount = async (req, res) => {
     try {
-        const account = await accountService.createAccount(req.body);
+        const accountData = {
+            ...req.body,
+            company_id: req.currentCompanyId
+        };
+        const account = await accountService.createAccount(accountData);
         res.status(201).json({
             status: "success",
             data: account
@@ -17,7 +21,7 @@ export const createAccount = async (req, res) => {
 
 export const getAccounts = async (req, res) => {
     try {
-        const { companyId } = req.query;
+        const companyId = req.currentCompanyId;
         if (!companyId) {
             return res.status(400).json({
                 status: "fail",
@@ -82,6 +86,36 @@ export const deleteAccount = async (req, res) => {
         res.status(204).json({
             status: "success",
             data: null
+        });
+    } catch (error) {
+        res.status(500).json({
+            status: "error",
+            message: error.message
+        });
+    }
+};
+
+
+
+
+
+//<--------------ledger entries in account---->
+
+
+
+export const getAccountLedger = async (req, res) => {
+    try {
+        const companyId = req.currentCompanyId;
+        if (!companyId) {
+            return res.status(400).json({
+                status: "fail",
+                message: "Company ID is required"
+            });
+        }
+        const accounts = await accountService.getAccountsLedger(companyId);
+        res.status(200).json({
+            status: "success",
+            data: accounts
         });
     } catch (error) {
         res.status(500).json({

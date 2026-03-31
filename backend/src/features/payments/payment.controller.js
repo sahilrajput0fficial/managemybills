@@ -3,10 +3,10 @@ import * as paymentService from "./payment.services.js";
 export const getPayments = async (req, res) => {
     try {
         console.log("getPayments called. User:", req.user?.id, "Query:", req.query);
-        const companyId = req.user?.companyId || req.query.companyId;
+        const companyId = req.currentCompanyId;
         
         if (!companyId) {
-            console.warn("getPayments: Company ID missing");
+            console.warn("getPayments: Company ID missing after middleware");
             return res.status(400).json({
                 success: false,
                 message: "Company ID is required"
@@ -39,10 +39,10 @@ export const getPayments = async (req, res) => {
 export const createPayment = async (req, res) => {
     try {
         console.log("createPayment called. User:", req.user?.id, "Body:", req.body);
-        const companyId = req.user?.companyId || req.body.companyId;
+        const companyId = req.currentCompanyId;
 
         if (!companyId) {
-            console.warn("createPayment: Company ID missing");
+            console.warn("createPayment: Company ID missing after middleware");
             return res.status(400).json({
                 success: false,
                 message: "Company ID is required"

@@ -4,6 +4,7 @@ export const addItemController = async (req, res, next) => {
     try {
         const itemData = {
             ...req.body,
+            company_id: req.currentCompanyId,
             created_by: req.user.id
         };
         const result = await addItem(itemData);
@@ -19,7 +20,7 @@ export const addItemController = async (req, res, next) => {
 
 export const getItemsController = async (req, res, next) => {
     try {
-        const { company_id } = req.params;
+        const company_id = req.currentCompanyId;
         const page = parseInt(req.query.page) || 1;
         const limit = parseInt(req.query.limit) || 10;
         const search = req.query.search || '';
@@ -47,7 +48,7 @@ export const addCategoryController = async (req, res, next) => {
 
 export const getCategoriesController = async (req, res, next) => {
     try {
-        const { company_id } = req.params;
+        const company_id = req.currentCompanyId;
         const page = parseInt(req.query.page) || 1;
         const limit = parseInt(req.query.limit) || 10;
         const search = req.query.search || '';
@@ -77,7 +78,7 @@ export const addBrandController = async (req, res, next) => {
 
 export const getBrandsController = async (req, res, next) => {
     try {
-        const { company_id } = req.params;
+        const company_id = req.currentCompanyId;
         const page = parseInt(req.query.page) || 1;
         const limit = parseInt(req.query.limit) || 10;
         const search = req.query.search || '';
@@ -106,7 +107,7 @@ export const addUnitController = async (req, res, next) => {
 
 export const getUnitsController = async (req, res, next) => {
     try {
-        const { company_id } = req.params;
+        const company_id = req.currentCompanyId;
         const page = parseInt(req.query.page) || 1;
         const limit = parseInt(req.query.limit) || 10;
         const search = req.query.search || '';
@@ -135,7 +136,7 @@ export const addModelController = async (req, res, next) => {
 
 export const getModelsController = async (req, res, next) => {
     try {
-        const { company_id } = req.params;
+        const company_id = req.currentCompanyId;
         const page = parseInt(req.query.page) || 1;
         const limit = parseInt(req.query.limit) || 10;
         const search = req.query.search || '';

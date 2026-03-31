@@ -144,3 +144,7 @@ vite.config.ts.timestamp-*
 .vite/
 backend/.env
 
+
+error.md
+backend/check_schema.js
+

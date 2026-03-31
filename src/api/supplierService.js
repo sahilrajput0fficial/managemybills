@@ -25,7 +25,7 @@ export const supplierService = {
     getSuppliers: async (page = 1, limit = 5, companyIdOverride = null) => {
         try {
             const company_id = companyIdOverride || localStorage.getItem("activeCompanyId");
-            const response = await apiClient.get(`/supplier/get/${company_id}?page=${page}&limit=${limit}`);
+            const response = await apiClient.get(`/supplier/get?companyId=${company_id}&page=${page}&limit=${limit}`);
             console.log(response.data);
             return response.data;
         } catch (error) {

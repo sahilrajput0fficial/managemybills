@@ -1,7 +1,9 @@
 import pool from "../../config/db.js";
 import { addLedgerEntry } from "../ledger/ledger.services.js";
-import { updateAccountBalance } from "../accounts/accounts.services.js";
+import { updateAccountBalance, updateAccountBalance as updateAccBal } from "../accounts/accounts.services.js";
 import { EntryPayment } from "../payments/payment.services.js";
+import { addLedgerAccountEntry } from "../ledger/ledger_account.services.js";
+
 
 export const addInvoice = async (invoiceData) => {
     const client = await pool.connect();
@@ -153,7 +155,22 @@ export const addInvoice = async (invoiceData) => {
             // Update Account Balance if account_id is provided
             if (mappedAccountId) {
                 await updateAccountBalance(client, mappedAccountId, mappedAmountPaid);
+
+                // Register in ledger_transactions_account (Account Ledger)
+                await addLedgerAccountEntry(client, {
+                    company_id: company_id,
+                    cash_bank_account_id: mappedAccountId,
+                    date: date || new Date(),
+                    type: mappedAmountPaid >= 0 ? 'Deposit' : 'Withdrawal',
+                    amount: Math.abs(mappedAmountPaid),
+                    reference: `PAY-${mappedInvoiceNumber}`,
+                    party_id: mappedCustomerId,
+                    remarks: `Payment received against invoice: ${mappedInvoiceNumber}`,
+                    created_by: created_by
+                });
+
             }
+
         }
 
         await client.query('COMMIT');

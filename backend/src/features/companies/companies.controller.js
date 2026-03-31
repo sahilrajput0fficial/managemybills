@@ -52,8 +52,17 @@ export const getCompaniesController = async (req, res, next) => {
 
 export const getCompanyByIdController = async (req, res, next) => {
     try {
-        const id = req.params.id;
+        const id = req.currentCompanyId || req.params.id;
         let result = await getCompanyById(id);
+        
+        // Secondary authorization check
+        if (!result || result.user_fk !== req.user.id) {
+            return res.status(403).json({
+                success: false,
+                message: "Access denied. You do not have permission to view this company."
+            });
+        }
+
         res.status(200).json({
             success: true,
             message: "Company fetched successfully",
@@ -67,8 +76,18 @@ export const getCompanyByIdController = async (req, res, next) => {
 
 export const updateCompanyController = async (req, res, next) => {
     try {
-        const id = req.params.id;
+        const id = req.currentCompanyId || req.params.id;
         const data = req.body;
+
+        // Verify ownership before update
+        const company = await getCompanyById(id);
+        if (!company || company.user_fk !== req.user.id) {
+            return res.status(403).json({
+                success: false,
+                message: "Access denied. You do not have permission to update this company."
+            });
+        }
+
         let result = await updateCompany(id, data);
         res.status(200).json({
             success: true,

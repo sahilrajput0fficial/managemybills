@@ -5,7 +5,7 @@ export const router = express.Router();
 
 
 router.post("/create", createSupplierController)
-router.get("/get/:company_id", getSupplierController)
+router.get("/get", getSupplierController)
 // router.get("/", getCompanies);
 // router.get("/:id", getCompanyById);
 // router.put("/:id", updateCompany);

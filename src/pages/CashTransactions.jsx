@@ -1,4 +1,5 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
+import { useSelector } from 'react-redux';
 import Button from '../components/ui/Button';
 import SalesFilters from '../components/sales/SalesFilters';
 import CashTransactionsTable from '../components/cash-bank/CashTransactionsTable';
@@ -6,8 +7,13 @@ import BulkActionBar from '../components/ui/BulkActionBar';
 import Pagination from '../components/ui/Pagination';
 import ExportOptions from '../components/ui/ExportOptions';
 import CreateCashTransactionModal from '../components/cash-bank/modals/CreateCashTransactionModal';
+import { ledgerService } from '../api/ledgerService';
+import { selectActiveCompany } from '../store/slices/companySlice';
 
 const CashTransactions = () => {
+  const activeCompany = useSelector(selectActiveCompany);
+  const companyId = activeCompany?.id || activeCompany?._id;
+
   const [selectedTransactions, setSelectedTransactions] = useState([]);
   const [isNewEntryModalOpen, setIsNewEntryModalOpen] = useState(false);
   const [currentPage, setCurrentPage] = useState(1);
@@ -18,18 +24,58 @@ const CashTransactions = () => {
   const [statusFilter, setStatusFilter] = useState('All');
   const [dateRange, setDateRange] = useState({ start: '', end: '' });
 
-  const initialTransactions = [
-    { id: 'CSH-1001', date: 'Oct 25, 2023', voucherType: 'Expense', voucherId: 'CV-2023-1001', type: 'CASH OUT', category: 'Conveyance', desc: 'Travel to Client Site - Uber', amount: 450.00, balance: 82000.00 },
-    { id: 'CSH-1002', date: 'Oct 24, 2023', voucherType: 'Receipt', voucherId: 'CV-2023-1002', type: 'CASH IN', category: 'Sales', desc: 'Retail POS Collection', amount: 12500.00, balance: 82450.00 },
-    { id: 'CSH-1003', date: 'Oct 23, 2023', voucherType: 'Expense', voucherId: 'CV-2023-1003', type: 'CASH OUT', category: 'Refreshments', desc: 'Office Tea & Snacks', amount: 200.00, balance: 69950.00 },
-    { id: 'CSH-1004', date: 'Oct 22, 2023', voucherType: 'Expense', voucherId: 'CV-2023-1004', type: 'CASH OUT', category: 'Stationery', desc: 'Printer Paper - 5 Rims', amount: 1250.00, balance: 70150.00 },
-    { id: 'CSH-1005', date: 'Oct 21, 2023', voucherType: 'Receipt', voucherId: 'CV-2023-1005', type: 'CASH IN', category: 'Refund', desc: 'Vendor Security Deposit Return', amount: 5000.00, balance: 71400.00 },
-    { id: 'CSH-1006', date: 'Oct 20, 2023', voucherType: 'Expense', voucherId: 'CV-2023-1006', type: 'CASH OUT', category: 'Utilities', desc: 'Monthly Electricity Bill', amount: 3200.00, balance: 66400.00 },
-    { id: 'CSH-1007', date: 'Oct 19, 2023', voucherType: 'Receipt', voucherId: 'CV-2023-1007', type: 'CASH IN', category: 'Sales', desc: 'Walk-in Customer Service', amount: 2400.00, balance: 68800.00 },
-    { id: 'CSH-1008', date: 'Oct 18, 2023', voucherType: 'Expense', voucherId: 'CV-2023-1008', type: 'CASH OUT', category: 'Office Maint', desc: 'Water Refill Bottles (5)', amount: 1500.00, balance: 67300.00 },
-  ];
+  const [transactions, setTransactions] = useState([]);
+  const [loading, setLoading] = useState(true);
 
-  const [transactions, setTransactions] = useState(initialTransactions);
+  useEffect(() => {
+    if (companyId) {
+      fetchTransactions();
+    }
+  }, [companyId, search, statusFilter, dateRange]);
+
+  const fetchTransactions = async () => {
+    try {
+      setLoading(true);
+      const params = {
+        companyId,
+        search,
+        startDate: dateRange.start,
+        endDate: dateRange.end,
+      };
+      
+      // If status filter is 'Deposit' or 'Withdrawal', pass it?
+      // Mock uses 'CASH IN' / 'CASH OUT'
+      const response = await ledgerService.getLedgerAccountEntries(params);
+      const data = response.data; // The array of entries
+      
+      // Transform backend data to table format
+      const transformed = data.map((t, index) => ({
+        id: t.id,
+        date: new Date(t.date).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }),
+        voucherType: t.type === 'Deposit' ? 'Receipt' : 'Payment',
+        voucherId: t.reference || `V-${t.id}`,
+        type: t.type === 'Deposit' ? 'CASH IN' : 'CASH OUT',
+        category: t.party_name || 'General',
+        desc: t.remarks,
+        amount: parseFloat(t.amount),
+        balance: 0 // We'll calculate this or leave at 0 if backend doesn't provide
+      }));
+
+      // Calculate running balance (simple way for the current list)
+      let currentBalance = 0;
+      const withBalance = transformed.reverse().map(t => {
+        if (t.type === 'CASH IN') currentBalance += t.amount;
+        else currentBalance -= t.amount;
+        return { ...t, balance: currentBalance };
+      }).reverse();
+
+      setTransactions(withBalance);
+    } catch (error) {
+      console.error('Error fetching cash transactions:', error);
+    } finally {
+      setLoading(false);
+    }
+  };
 
   const handleAddEntry = (data) => {
     const newEntry = {
@@ -43,26 +89,13 @@ const CashTransactions = () => {
     alert('Cash entry recorded successfully!');
   };
 
-  // Active Filtering Logic
+  // Active Filtering Logic (Filtered locally for now, but API also filters)
   const filteredTransactions = useMemo(() => {
     return transactions.filter(t => {
-      const matchesSearch = t.desc.toLowerCase().includes(search.toLowerCase()) ||
-        t.category.toLowerCase().includes(search.toLowerCase()) ||
-        t.voucherId.toLowerCase().includes(search.toLowerCase());
-
       const matchesStatus = statusFilter === 'All' || t.type.toLowerCase() === statusFilter.toLowerCase();
-
-      let matchesDate = true;
-      if (dateRange.start || dateRange.end) {
-        const tDate = new Date(t.date).getTime();
-        const start = dateRange.start ? new Date(dateRange.start).getTime() : 0;
-        const end = dateRange.end ? new Date(dateRange.end).getTime() : Infinity;
-        matchesDate = tDate >= start && tDate <= end;
-      }
-
-      return matchesSearch && matchesStatus && matchesDate;
+      return matchesStatus;
     });
-  }, [transactions, search, statusFilter, dateRange]);
+  }, [transactions, statusFilter]);
 
   const totals = useMemo(() => {
     const movement = filteredTransactions.reduce((acc, t) => acc + (t.type === 'CASH IN' ? t.amount : -t.amount), 0);
@@ -148,7 +181,13 @@ const CashTransactions = () => {
       />
 
       {/* Table Container */}
-      <div className="flex flex-col bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 shadow-sm overflow-hidden transition-colors duration-300">
+      <div className="flex flex-col bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 shadow-sm overflow-hidden transition-colors duration-300 relative min-h-[400px]">
+        {loading && (
+          <div className="flex flex-col justify-center items-center w-full py-24 bg-white/50 dark:bg-slate-800/50 backdrop-blur-[2px] transition-all absolute inset-0 z-50">
+            <div className="size-10 border-4 border-primary/20 border-t-primary rounded-full animate-spin mb-4"></div>
+            <p className="text-[10px] font-black uppercase tracking-widest text-slate-400 animate-pulse">Syncing Transactions...</p>
+          </div>
+        )}
         <CashTransactionsTable
           transactions={paginatedTransactions}
           selectedTransactions={selectedTransactions}

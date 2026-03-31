@@ -24,7 +24,7 @@ export const getSupplierController = async (req, res, next) => {
         const limit = parseInt(req.query.limit) || 10;
         const offset = (page - 1) * limit;
 
-        const company_id = req.params.company_id;
+        const company_id = req.currentCompanyId;
         const user = req.user.id;
         const { data, totalCount } = await getSuppliers(user, limit, offset, company_id);
 

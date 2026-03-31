@@ -25,7 +25,7 @@ export const customerService = {
     getCustomers: async (page = 1, limit = 5, companyIdOverride = null, search = '') => {
         try {
             const company_id = companyIdOverride || localStorage.getItem("activeCompanyId");
-            const response = await apiClient.get(`/customer/get/${company_id}?page=${page}&limit=${limit}&search=${search}`);
+            const response = await apiClient.get(`/customer/get?companyId=${company_id}&page=${page}&limit=${limit}&search=${search}`);
             console.log(response.data);
             return response.data;
         } catch (error) {

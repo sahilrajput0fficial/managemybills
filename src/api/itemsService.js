@@ -26,7 +26,7 @@ export const itemsService = {
     getCategories: async (page = 1, limit = 10, companyIdOverride = null, search = '') => {
         try {
             const company_id = companyIdOverride || localStorage.getItem("activeCompanyId");
-            const response = await apiClient.get(`/items/category/get/${company_id}?page=${page}&limit=${limit}&search=${search}`);
+            const response = await apiClient.get(`/items/category/get?companyId=${company_id}&page=${page}&limit=${limit}&search=${search}`);
             return response.data;
         } catch (error) {
             console.error('Error fetching categories:', error);
@@ -59,7 +59,7 @@ export const itemsService = {
     getBrands: async (page = 1, limit = 10, companyIdOverride = null, search = '') => {
         try {
             const company_id = companyIdOverride || localStorage.getItem("activeCompanyId");
-            const response = await apiClient.get(`/items/brand/get/${company_id}?page=${page}&limit=${limit}&search=${search}`);
+            const response = await apiClient.get(`/items/brand/get?companyId=${company_id}&page=${page}&limit=${limit}&search=${search}`);
             return response.data;
         } catch (error) {
             console.error('Error fetching brands:', error);
@@ -82,7 +82,7 @@ export const itemsService = {
     getUnits: async (page = 1, limit = 10, companyIdOverride = null, search = '') => {
         try {
             const company_id = companyIdOverride || localStorage.getItem("activeCompanyId");
-            const response = await apiClient.get(`/items/unit/get/${company_id}?page=${page}&limit=${limit}&search=${search}`);
+            const response = await apiClient.get(`/items/unit/get?companyId=${company_id}&page=${page}&limit=${limit}&search=${search}`);
             return response.data;
         } catch (error) {
             console.error('Error fetching units:', error);
@@ -105,7 +105,7 @@ export const itemsService = {
     getModels: async (page = 1, limit = 10, companyIdOverride = null, search = '') => {
         try {
             const company_id = companyIdOverride || localStorage.getItem("activeCompanyId");
-            const response = await apiClient.get(`/items/model/get/${company_id}?page=${page}&limit=${limit}&search=${search}`);
+            const response = await apiClient.get(`/items/model/get?companyId=${company_id}&page=${page}&limit=${limit}&search=${search}`);
             return response.data;
         } catch (error) {
             console.error('Error fetching models:', error);
@@ -126,7 +126,7 @@ export const itemsService = {
     getItems: async (page = 1, limit = 10, companyIdOverride = null, search = '') => {
         try {
             const company_id = companyIdOverride || localStorage.getItem("activeCompanyId");
-            const response = await apiClient.get(`/items/get/${company_id}?page=${page}&limit=${limit}&search=${search}`);
+            const response = await apiClient.get(`/items/get?companyId=${company_id}&page=${page}&limit=${limit}&search=${search}`);
             return response.data;
         } catch (error) {
             console.error('Error fetching items:', error);
