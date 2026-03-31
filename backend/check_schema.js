@@ -9,22 +9,27 @@ const pool = new Pool({
   connectionString: process.env.DATABASE_URL,
 });
 
-async function checkSchema() {
+async function run() {
   try {
     const res = await pool.query(`
       SELECT column_name, data_type 
       FROM information_schema.columns 
-      WHERE table_name = 'invoices'
+      WHERE table_name = 'categories'
     `);
-    console.log('Columns in invoices table:');
-    res.rows.forEach(row => {
-      console.log(`- ${row.column_name} (${row.data_type})`);
-    });
+    console.log("Categories columns:", res.rows);
+    
+    const res2 = await pool.query(`
+      SELECT column_name, data_type, is_nullable
+      FROM information_schema.columns 
+      WHERE table_name = 'ledger_transactions'
+    `);
+    console.log("Ledger columns:", res2.rows);
+
   } catch (err) {
-    console.error('Error checking schema:', err);
+    console.error(err);
   } finally {
     await pool.end();
   }
 }
 
-checkSchema();
+run();

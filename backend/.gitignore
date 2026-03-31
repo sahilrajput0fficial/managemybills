@@ -143,3 +143,6 @@ scripts
 vite.config.js.timestamp-*
 vite.config.ts.timestamp-*
 .vite/
+
+check_schema.js
+error.md
