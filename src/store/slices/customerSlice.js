@@ -1,5 +1,5 @@
 import { createSlice, createAsyncThunk } from '@reduxjs/toolkit';
-import { customerService } from '../../api/customerService';
+import { customerService } from '../../features/customers/services/customerService';
 
 export const fetchCustomers = createAsyncThunk(
   'customer/fetchCustomers',
@@ -110,3 +110,4 @@ const customerSlice = createSlice({
 
 export const { setCurrentPage, clearCustomerError, resetCustomerState } = customerSlice.actions;
 export default customerSlice.reducer;
+

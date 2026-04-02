@@ -2,7 +2,7 @@ import { NavLink, useLocation } from 'react-router-dom';
 import React, { useState, useEffect, useRef } from 'react';
 import { useSelector, useDispatch } from 'react-redux';
 import { setActiveCompanyId, selectActiveCompany } from '../../store/slices/companySlice';
-import CreateCompanyModal from '../modals/CreateCompanyModal';
+import CreateCompanyModal from '../../features/companies/components/CreateCompanyModal';
 
 const SidebarItem = ({ icon, label, to = "#", isCollapsed = false }) => {
   const [showTooltip, setShowTooltip] = useState(false);
@@ -201,13 +201,14 @@ const Sidebar = ({ isCollapsed, onToggle }) => {
           <SidebarItem icon="payments" label="Payment Out" to="/purchase/payments" isCollapsed={isCollapsed} />
           <SidebarItem icon="order_approve" label="Purchase Order" to="/purchase/orders" isCollapsed={isCollapsed} />
           <SidebarItem icon="assignment_return" label="Purchase Return" to="/purchase/returns" isCollapsed={isCollapsed} />
-          <SidebarItem icon="menu_book" label="Vendor Ledger" to="/purchase/vendor-ledger" isCollapsed={isCollapsed} />
+          {/* <SidebarItem icon="menu_book" label="Vendor Ledger" to="/purchase/vendor-ledger" isCollapsed={isCollapsed} /> */}
         </NavGroup>
 
         <hr className="border-slate-100 dark:border-slate-800 mx-1 opacity-50" />
 
         <NavGroup title="Inventory" isCollapsed={isCollapsed}>
           <SidebarItem icon="inventory_2" label="Items" to="/inventory/items" isCollapsed={isCollapsed} />
+          <SidebarItem icon="menu_book" label="Stock Ledger" to="/inventory/stock-ledger" isCollapsed={isCollapsed} />
           <SidebarItem icon="category" label="Categories" to="/inventory/categories" isCollapsed={isCollapsed} />
           <SidebarItem icon="branding_watermark" label="Brands" to="/inventory/brands" isCollapsed={isCollapsed} />
           <SidebarItem icon="layers" label="Models" to="/inventory/models" isCollapsed={isCollapsed} />

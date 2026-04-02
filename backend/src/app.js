@@ -2,6 +2,8 @@ import express from "express";
 import cors from "cors";
 import router from "./routes/index.js";
 import errorHandler from "./middlewares/errorHandler.js";
+import "./instrument.js"
+import * as Sentry from "@sentry/node";
 
 import cookieParser from "cookie-parser";
 
@@ -27,6 +29,9 @@ app.use("/api/v1", router);
 app.get("/", (req, res) => {
     res.json({ message: "GST Biller API is running" });
 });
+app.get("/debug-sentry", function mainHandler(req, res) {
+    throw new Error("My first Sentry error!");
+});
 
 // 404 Handler
 app.use((req, res, next) => {
@@ -34,6 +39,8 @@ app.use((req, res, next) => {
     error.statusCode = 404;
     next(error);
 });
+//logs error handling for sentry
+Sentry.setupExpressErrorHandler(app);
 
 // Error Handling
 app.use(errorHandler);

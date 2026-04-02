@@ -3,6 +3,7 @@ import { addLedgerEntry } from "../ledger/ledger.services.js";
 import { updateAccountBalance, updateAccountBalance as updateAccBal } from "../accounts/accounts.services.js";
 import { EntryPayment } from "../payments/payment.services.js";
 import { addLedgerAccountEntry } from "../ledger/ledger_account.services.js";
+import { recordStockTransaction } from "../inventory/inventory.services.js";
 
 
 export const addInvoice = async (invoiceData) => {
@@ -107,6 +108,23 @@ export const addInvoice = async (invoiceData) => {
                         itemTotal
                     ]
                 );
+
+                // Update Stock and Record Ledger (SALE reduces stock)
+                if (item.item_id || item.itemId) {
+                    await recordStockTransaction(client, {
+                        company_id,
+                        item_id: item.item_id || item.itemId,
+                        godown_id: invoiceData.godown_id || null,
+                        date: date || new Date().toISOString().split('T')[0],
+                        type: 'SALE',
+                        qty: -item.qty, // Negative for Sale
+                        unit_cost: item.purchase_price || 0, // Fallback to 0 if not provided
+                        reference: mappedInvoiceNumber,
+                        linked_doc_id: newInvoice.id,
+                        remarks: `Sold via Invoice ${mappedInvoiceNumber}`,
+                        created_by
+                    });
+                }
             }
         }
 

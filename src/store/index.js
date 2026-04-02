@@ -9,6 +9,10 @@ import ledgerReducer from './slices/ledgerSlice';
 import accountReducer from './slices/accountSlice';
 import paymentReducer from './slices/paymentSlice';
 import purchaseReducer from './slices/purchaseSlice';
+import salesReturnReducer from './slices/salesReturnSlice';
+import salesOrderReducer from './slices/salesOrderSlice';
+import salesEstimateReducer from './slices/salesEstimateSlice';
+import incomeExpensesReducer from './slices/incomeExpensesSlice';
 
 
 export const store = configureStore({
@@ -23,6 +27,10 @@ export const store = configureStore({
     accounts: accountReducer,
     payments: paymentReducer,
     purchase: purchaseReducer,
+    salesReturns: salesReturnReducer,
+    salesOrders: salesOrderReducer,
+    salesEstimates: salesEstimateReducer,
+    incomeExpenses: incomeExpensesReducer,
   },
 
 });

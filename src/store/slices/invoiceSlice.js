@@ -1,5 +1,5 @@
 import { createSlice, createAsyncThunk } from '@reduxjs/toolkit';
-import { invoiceService } from '../../api/invoiceService';
+import { invoiceService } from '../../features/invoices/services/invoiceService';
 
 export const fetchInvoices = createAsyncThunk(
     'invoices/fetchInvoices',
@@ -76,3 +76,4 @@ const invoiceSlice = createSlice({
 
 export const { clearInvoiceError, setCurrentPage } = invoiceSlice.actions;
 export default invoiceSlice.reducer;
+

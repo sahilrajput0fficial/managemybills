@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, Outlet } from 'react-router-dom';
 import Sidebar from './Sidebar';
 import Header from './Header';
 import MobileBottomNav from './MobileBottomNav';
@@ -71,7 +71,7 @@ const DashboardLayout = ({ children }) => {
           
           <main className="flex-1 overflow-y-auto bg-background-light dark:bg-background-dark p-6 transition-colors duration-300 custom-scrollbar">
             <div className="max-w-7xl mx-auto min-h-full">
-              {children}
+              {children || <Outlet />}
             </div>
           </main>
 

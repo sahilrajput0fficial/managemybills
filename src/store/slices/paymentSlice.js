@@ -1,5 +1,5 @@
 import { createSlice, createAsyncThunk } from '@reduxjs/toolkit';
-import { paymentService } from '../../api/paymentService';
+import { paymentService } from '../../features/payments/services/paymentService';
 
 export const fetchPayments = createAsyncThunk(
   'payments/fetchPayments',
@@ -63,3 +63,4 @@ const paymentSlice = createSlice({
 
 export const { clearPaymentError } = paymentSlice.actions;
 export default paymentSlice.reducer;
+

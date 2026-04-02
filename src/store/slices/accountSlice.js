@@ -1,5 +1,5 @@
 import { createSlice, createAsyncThunk } from '@reduxjs/toolkit';
-import { accountService } from '../../api/accountService';
+import { accountService } from '../../features/auth/services/accountService';
 
 export const fetchAccounts = createAsyncThunk(
     'accounts/fetchAccounts',
@@ -104,3 +104,4 @@ export const selectAccountsLoading = (state) => state.accounts.loading;
 export const selectAccountsError = (state) => state.accounts.error;
 
 export default accountSlice.reducer;
+

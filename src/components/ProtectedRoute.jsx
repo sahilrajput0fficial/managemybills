@@ -1,5 +1,5 @@
 import React from 'react';
-import { Navigate, useLocation } from 'react-router-dom';
+import { Navigate, useLocation, Outlet } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import Loader from './ui/Loader';
 
@@ -29,7 +29,7 @@ const ProtectedRoute = ({ children }) => {
         return <Navigate to="/" replace />;
     }
 
-    return children;
+    return children || <Outlet />;
 };
 
 export default ProtectedRoute;

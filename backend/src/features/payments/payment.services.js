@@ -1,5 +1,6 @@
 import pool from "../../config/db.js";
 import { updateInvoiceBalance } from "../invoices/invoices.services.js";
+import { updatePurchaseBillBalance } from "../purchase_bills/purchase_bills.services.js";
 import { addLedgerEntry } from "../ledger/ledger.services.js";
 import { updateAccountBalance } from "../accounts/accounts.services.js";
 import { addLedgerAccountEntry } from "../ledger/ledger_account.services.js";
@@ -26,6 +27,7 @@ export async function EntryPayment(client, paymentData) {
             paymentMethod,
             notes,
             invoiceId,
+            purchaseId,
             createdBy,
             ledgerTxnId, // optional, if already created (e.g. from invoices.services.js)
             isOutgoing // flag to distinguish Receipt (Payment In) vs Payment Made (Payment Out)
@@ -49,28 +51,33 @@ export async function EntryPayment(client, paymentData) {
             finalLedgerTxnId = ledgerEntry.id;
         }
 
+        let actualInvoiceId = isOutgoing ? null : invoiceId;
+        let actualPurchaseInvoice = purchaseId || (isOutgoing ? invoiceId : null);
+
         // 2. Insert into Payments Table
         const query = `
             INSERT INTO payments (
                 company_id, party_id, account_id, reference_number, date, 
-                amount, payment_method, notes, invoice_id, ledger_txn_id, created_by, type
-            ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+                amount, payment_method, notes, invoice_id, ledger_txn_id, created_by, purchase_invoice, type
+            ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
             RETURNING *
         `;
 
         const values = [
             companyId, partyId, accountId, referenceNumber, date, 
-            amount, paymentMethod, notes, invoiceId, finalLedgerTxnId, createdBy,
+            amount, paymentMethod, notes, actualInvoiceId, finalLedgerTxnId, createdBy, actualPurchaseInvoice,
             isOutgoing ? 'Out' : 'In'
         ];
         const result = await db.query(query, values);
 
         // 3. Update Invoice Balance if Linked
-        if (invoiceId) {
-            // Note: If isOutgoing is true (e.g. Purchase Bill payment), we reduce the bill balance.
-            // If isOutgoing is false (Receipt), we reduce the invoice balance.
-            // In both cases, "paying" reduces balance.
-            await updateInvoiceBalance(db, invoiceId, amount);
+        if (actualInvoiceId) {
+            // Receipt against Sales Invoice
+            await updateInvoiceBalance(db, actualInvoiceId, amount);
+        }
+        if (actualPurchaseInvoice) {
+            // Payment against Purchase Bill
+            await updatePurchaseBillBalance(db, actualPurchaseInvoice, amount);
         }
 
         // 4. Update Account Balance if Account Selected
@@ -121,7 +128,7 @@ export async function getPayments({ companyId, page = 1, limit = 10, search = ''
         LEFT JOIN parties c ON p.party_id = c.id
         LEFT JOIN accounts a ON p.account_id = a.id
         LEFT JOIN invoices inv ON p.invoice_id = inv.id
-        LEFT JOIN purchase_bills pb ON p.invoice_id = pb.id
+        LEFT JOIN purchase_bills pb ON p.purchase_invoice = pb.id
         WHERE p.company_id = $1 
         AND (p.reference_number ILIKE $2 OR p.notes ILIKE $2)
     `;

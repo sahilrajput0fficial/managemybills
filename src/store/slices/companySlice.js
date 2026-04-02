@@ -1,5 +1,5 @@
 import { createSlice, createAsyncThunk } from '@reduxjs/toolkit';
-import { companyService } from '../../api/companyService';
+import { companyService } from '../../features/companies/services/companyService';
 
 const DEMO_COMPANY = {
   id: "default",
@@ -123,3 +123,4 @@ export const selectActiveCompany = (state) => {
 };
 
 export default companySlice.reducer;
+

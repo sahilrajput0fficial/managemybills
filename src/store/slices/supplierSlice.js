@@ -1,5 +1,5 @@
 import { createSlice, createAsyncThunk } from '@reduxjs/toolkit';
-import { supplierService } from '../../api/supplierService';
+import { supplierService } from '../../features/suppliers/services/supplierService';
 export const fetchSuppliers = createAsyncThunk(
     'supplier/fetchSuppliers',
     async ({ page, limit, companyId }, { rejectWithValue }) => {
@@ -105,3 +105,4 @@ const supplierSlice = createSlice({
 
 export const { setCurrentPage, clearSupplierError, resetSupplierState } = supplierSlice.actions;
 export default supplierSlice.reducer;
+

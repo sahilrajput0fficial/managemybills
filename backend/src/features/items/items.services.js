@@ -185,33 +185,60 @@ export const addItem = async (itemData) => {
             min_stock, gst, cess, expiry, status, created_by
         } = itemData;
 
-        const result = await pool.query(
-            `INSERT INTO items (
-                company_id, name, sku, barcode, category_id, brand_id, model, 
-                hsn, unit_id, type, sale_price, purchase_price, stock, 
-                min_stock, gst, cess, expiry, status, created_by
-            ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19) 
-            RETURNING *`,
-            [
-                company_id, name, sku, barcode, category_id, brand_id, model,
-                hsn, unit_id, type, sale_price, purchase_price, stock || 0,
-                min_stock, gst, cess || 0, expiry, status || 'Active', created_by
-            ]
-        );
-        const insertedItem = result.rows[0];
+        const client = await pool.connect();
+        try {
+            await client.query('BEGIN');
+            const result = await client.query(
+                `INSERT INTO items (
+                    company_id, name, sku, barcode, category_id, brand_id, model, 
+                    hsn, unit_id, type, sale_price, purchase_price, stock, 
+                    min_stock, gst, cess, expiry, status, created_by
+                ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19) 
+                RETURNING *`,
+                [
+                    company_id, name, sku, barcode, category_id, brand_id, model,
+                    hsn, unit_id, type, sale_price, purchase_price, stock || 0,
+                    min_stock, gst, cess || 0, expiry, status || 'Active', created_by
+                ]
+            );
+            const insertedItem = result.rows[0];
 
-        // Fetch the joined data for the newly created item
-        const joinedResult = await pool.query(
-            `SELECT i.*, c.name as category_name, u.name as unit_name, u.short_name as unit_short_name, b.name as brand_name 
-             FROM items i
-             LEFT JOIN categories c ON i.category_id = c.id
-             LEFT JOIN units u ON i.unit_id = u.id
-             LEFT JOIN brands b ON i.brand_id = b.id
-             WHERE i.id = $1`,
-            [insertedItem.id]
-        );
+            // Record Initial Stock Transaction if stock > 0
+            if (parseFloat(stock) > 0) {
+                const { recordStockTransaction } = await import("../inventory/inventory.services.js");
+                await recordStockTransaction(client, {
+                    company_id,
+                    item_id: insertedItem.id,
+                    date: new Date().toISOString().split('T')[0],
+                    type: 'INITIAL',
+                    qty: parseFloat(stock),
+                    unit_cost: purchase_price || 0,
+                    reference: 'Initial Stock',
+                    remarks: 'Opening stock at item creation',
+                    created_by
+                });
+            }
 
-        return joinedResult.rows[0];
+            await client.query('COMMIT');
+
+            // Fetch the joined data for the newly created item
+            const joinedResult = await client.query(
+                `SELECT i.*, c.name as category_name, u.name as unit_name, u.short_name as unit_short_name, b.name as brand_name 
+                 FROM items i
+                 LEFT JOIN categories c ON i.category_id = c.id
+                 LEFT JOIN units u ON i.unit_id = u.id
+                 LEFT JOIN brands b ON i.brand_id = b.id
+                 WHERE i.id = $1`,
+                [insertedItem.id]
+            );
+
+            return joinedResult.rows[0];
+        } catch (error) {
+            await client.query('ROLLBACK');
+            throw error;
+        } finally {
+            client.release();
+        }
     } catch (error) {
         console.error('Error adding item:', error);
         throw error;

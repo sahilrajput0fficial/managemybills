@@ -3,6 +3,7 @@ import { createCompanyValidator } from "./companies.validators.js";
 import { updateCompanyValidator } from "./companies.validators.js";
 export const createCompany = async (data) => {
     const { name, gstin, address, logoUrl, type, currency, financialYearStart, user } = data;
+    console.log(type);
     await createCompanyValidator(data);
     const query = `INSERT INTO companies (name, gstin, address, logo_url, type, currency, financial_year_start, user_fk) VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING *`;
     const result = await pool.query(query, [name, gstin, address, logoUrl, type, currency, financialYearStart, user]);

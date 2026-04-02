@@ -1,0 +1,215 @@
+import React, { useState, useMemo, useEffect } from 'react';
+import { useDispatch, useSelector } from 'react-redux';
+import { fetchInvoices, addInvoice, setCurrentPage as setInvoicePage } from '../../../store/slices/invoiceSlice';
+import { selectActiveCompany } from '../../../store/slices/companySlice';
+import CreateInvoice from './CreateInvoice';
+import Button from '../../../components/ui/Button';
+import SalesFilters from '../../../components/sales/SalesFilters';
+import InvoiceTable from '../../../features/invoices/components/InvoiceTable';
+import BulkActionBar from '../../../components/ui/BulkActionBar';
+import Pagination from '../../../components/ui/Pagination';
+import ExportOptions from '../../../components/ui/ExportOptions';
+const SalesInvoices = () => {
+  const dispatch = useDispatch();
+  const { invoices = [], totalInvoices = 0, currentPage: reduxPage = 1, loading } = useSelector(state => state.invoices);
+  const activeCompany = useSelector(selectActiveCompany);
+
+  const [isCreating, setIsCreating] = useState(false);
+  const [selectedInvoices, setSelectedInvoices] = useState([]);
+  const [currentPage, setCurrentPage] = useState(1);
+  const itemsPerPage = 10;
+
+  // Filtering state
+  const [search, setSearch] = useState('');
+  const [statusFilter, setStatusFilter] = useState('All');
+  const [dateRange, setDateRange] = useState({ start: '', end: '' });
+
+  useEffect(() => {
+    if (activeCompany?.id || activeCompany?._id) {
+      const companyId = activeCompany.id || activeCompany._id;
+      dispatch(fetchInvoices({ page: currentPage, limit: itemsPerPage, companyId, search }));
+    }
+  }, [dispatch, activeCompany, currentPage, search]);
+
+  // Active Filtering Logic (Client-side for status/date for now, or you can expand backend)
+  const filteredInvoices = useMemo(() => {
+    return invoices.map(inv => {
+      let status = (inv.status || 'draft').toLowerCase();
+      if (status !== 'draft' && status !== 'cancelled') {
+        const balance = parseFloat(inv.balance_due) || 0;
+        if (balance <= 0) {
+          status = 'paid';
+        } else {
+          status = 'partial';
+        }
+      }
+      return { ...inv, status };
+    }).filter(inv => {
+      // Status filter
+      const matchesStatus = statusFilter === 'All' || inv.status === statusFilter.toLowerCase();
+
+      // Date range filter
+      let matchesDate = true;
+      if (dateRange.start || dateRange.end) {
+        const invDate = new Date(inv.date).getTime();
+        const start = dateRange.start ? new Date(dateRange.start).getTime() : 0;
+        const end = dateRange.end ? new Date(dateRange.end).getTime() : Infinity;
+        matchesDate = invDate >= start && invDate <= end;
+      }
+
+      return matchesStatus && matchesDate;
+    });
+  }, [invoices, statusFilter, dateRange]);
+
+  // Calculate totals
+  const totals = useMemo(() => {
+    return filteredInvoices.reduce((acc, inv) => ({
+      amount: acc.amount + (parseFloat(inv.grand_total) || 0),
+      tdsAmt: acc.tdsAmt + (parseFloat(inv.tds_amount) || 0),
+      balanceDue: acc.balanceDue + (parseFloat(inv.balance_due) || 0)
+    }), { amount: 0, tdsAmt: 0, balanceDue: 0 });
+  }, [filteredInvoices]);
+
+  const handleSelectionChange = (id) => {
+    setSelectedInvoices(prev =>
+      prev.includes(id) ? prev.filter(item => item !== id) : [...prev, id]
+    );
+  };
+
+  const handleToggleAll = () => {
+    if (selectedInvoices.length === filteredInvoices.length) {
+      setSelectedInvoices([]);
+    } else {
+      setSelectedInvoices(filteredInvoices.map(inv => inv.id));
+    }
+  };
+
+  const handleCreateInvoice = async (newInvoiceData) => {
+    try {
+      await dispatch(addInvoice(newInvoiceData)).unwrap();
+      setIsCreating(false);
+    } catch (err) {
+      alert(err || 'Failed to save invoice');
+    }
+  };
+
+  const handleImport = () => {
+    alert('Import feature coming soon! You can upload CSV or JSON data.');
+  };
+
+  const handleExport = (format = 'csv') => {
+    const targetCount = selectedInvoices.length || filteredInvoices.length;
+    alert(`Generating ${format.toUpperCase()} export for ${targetCount} invoices...`);
+  };
+
+  const handleResetFilters = () => {
+    setSearch('');
+    setStatusFilter('All');
+    setDateRange({ start: '', end: '' });
+    setCurrentPage(1);
+  };
+
+  const handleDelete = () => {
+    if (confirm(`Are you sure you want to delete ${selectedInvoices.length} invoices?`)) {
+      setInvoices(prev => prev.filter(inv => !selectedInvoices.includes(inv.id)));
+      setSelectedInvoices([]);
+    }
+  };
+
+  if (isCreating) {
+    const lastInvoiceNum = invoices.reduce((max, inv) => {
+      const parts = (inv.invoice_number || '').split('-');
+      const num = parseInt(parts[parts.length - 1]) || 0;
+      return Math.max(max, num);
+    }, 0);
+    const nextInvoiceId = `INV-${new Date().getFullYear()}-${(lastInvoiceNum + 1).toString().padStart(4, '0')}`;
+
+    return (
+      <CreateInvoice
+        onSave={handleCreateInvoice}
+        onCancel={() => setIsCreating(false)}
+        initialInvoiceNumber={nextInvoiceId}
+      />
+    );
+  }
+
+  return (
+    <div className="space-y-6 animate-in fade-in slide-in-from-bottom-2 duration-500 pb-10">
+      {/* Breadcrumb */}
+      <nav className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-widest text-slate-400">
+        <span>Sales</span>
+        <span className="material-symbols-outlined text-xs">chevron_right</span>
+        <span className="text-slate-900 dark:text-white">Invoices</span>
+      </nav>
+
+      {/* Header & Actions */}
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div>
+          <h1 className="text-3xl font-extrabold tracking-tight text-slate-900 dark:text-white">Invoices</h1>
+          <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">Manage and track your customer billing.</p>
+        </div>
+        <div className="flex items-center gap-4">
+          <ExportOptions onExport={handleExport} />
+
+          <Button variant="outline" className="shadow-sm bg-white dark:bg-slate-800" onClick={handleImport}>
+            <span className="material-symbols-outlined text-lg text-slate-400 mr-2">upload</span>
+            Import
+          </Button>
+
+          <Button variant='primary' className='shrink-0'
+            onClick={() => setIsCreating(true)}
+          >
+            <span className="material-symbols-outlined text-lg mr-2 font-bold">add_circle</span>
+            New Invoice
+          </Button>
+        </div>
+      </div>
+
+      {/* Filters Row */}
+      <SalesFilters
+        search={search}
+        onSearchChange={setSearch}
+        status={statusFilter}
+        onStatusChange={setStatusFilter}
+        dateRange={dateRange}
+        onDateRangeChange={setDateRange}
+        onReset={handleResetFilters}
+        placeholder="Search invoices by number or customer..."
+      />
+
+      <BulkActionBar
+        selectedCount={selectedInvoices.length}
+        onClear={() => setSelectedInvoices([])}
+        actions={[
+          { label: 'Export CSV', icon: 'download', onClick: () => handleExport('csv') },
+          { label: 'Cancel Invoices', icon: 'block', variant: 'secondary', onClick: () => console.log('Cancel', selectedInvoices) },
+          { label: 'Delete Selected', icon: 'delete', variant: 'danger', onClick: handleDelete },
+        ]}
+      />
+
+      {/* Table Container with Pagination inside it for cleaner alignment */}
+      <div className="flex flex-col bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 shadow-sm overflow-hidden transition-colors duration-300">
+        <InvoiceTable
+          invoices={filteredInvoices}
+          selectedInvoices={selectedInvoices}
+          onSelectionChange={handleSelectionChange}
+          onToggleAll={handleToggleAll}
+          totals={totals}
+        />
+
+        {/* Pagination Footer */}
+        <Pagination
+          currentPage={currentPage}
+          totalItems={filteredInvoices.length}
+          itemsPerPage={itemsPerPage}
+          onPageChange={setCurrentPage}
+        />
+      </div>
+    </div>
+  );
+};
+
+export default SalesInvoices;
+
+
+

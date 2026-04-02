@@ -1,5 +1,5 @@
 import { createSlice, createAsyncThunk } from '@reduxjs/toolkit';
-import { itemsService } from '../../api/itemsService';
+import { itemsService } from '../../features/inventory/services/itemsService';
 
 export const fetchCategories = createAsyncThunk(
     'items/fetchCategories',
@@ -271,3 +271,4 @@ const itemsSlice = createSlice({
 
 export const { clearItemsError, setCurrentPage, setCurrentBrandPage, setCurrentUnitPage, setCurrentModelPage, setCurrentProductsPage } = itemsSlice.actions;
 export default itemsSlice.reducer;
+

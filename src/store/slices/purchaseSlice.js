@@ -1,5 +1,5 @@
 import { createSlice, createAsyncThunk } from '@reduxjs/toolkit';
-import { purchaseService } from '../../api/purchaseService';
+import { purchaseService } from '../../features/purchase_bills/services/purchaseService';
 
 export const fetchPurchaseBills = createAsyncThunk(
     'purchase/fetchBills',
@@ -137,3 +137,4 @@ const purchaseSlice = createSlice({
 });
 
 export default purchaseSlice.reducer;
+

@@ -1,5 +1,5 @@
 import { createSlice, createAsyncThunk } from '@reduxjs/toolkit';
-import { ledgerService } from '../../api/ledgerService';
+import { ledgerService } from '../../features/parties/services/ledgerService.js';
 
 export const fetchLedger = createAsyncThunk(
   'ledger/fetchLedger',
@@ -45,3 +45,4 @@ const ledgerSlice = createSlice({
 
 export const { clearLedgerError } = ledgerSlice.actions;
 export default ledgerSlice.reducer;
+
