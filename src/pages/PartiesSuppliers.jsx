@@ -98,7 +98,19 @@ const PartiesSuppliers = () => {
     { header: 'Credit Limit', key: 'creditLimit', align: 'right', price: true },
     { header: 'Balance', key: 'balance', align: 'right', price: true },
     { header: 'Due Date', key: 'dueDate' },
-    { header: 'Status', key: 'status', render: (item) => <Badge variant={item.status ? 'success' : 'danger'}>{item.status}</Badge> },
+        {
+      header: 'Status', key: 'status', render: (item) => {
+        if (item.status === 'Active') {
+          return <span className='text-[10px] font-black px-2 py-0.5 rounded uppercase tracking-wider bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400'>{item.status}</span>
+        }
+        else if (item.status === 'Inactive') {
+          return <span className='text-[10px] font-black px-2 py-0.5 rounded uppercase tracking-wider bg-rose-100 text-rose-700 dark:bg-rose-900/30 dark:text-rose-400'>{item.status}</span>
+        }
+        else {
+          return <span className='text-[10px] font-black px-2 py-0.5 rounded uppercase tracking-wider bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400'>{item.status}</span>
+        }
+      }
+    },
     {
       header: 'Action',
       align: 'right',

@@ -57,13 +57,13 @@ export const createCustomer = async (data) => {
 };
 
 export const getCustomers = async (user_fk, limit, offset, company_id, search = '') => {
-    let query = `SELECT * FROM parties where created_by = $1::uuid AND type = 'Customer' AND company_id = $2::uuid`;
-    let countQuery = `SELECT count(*) FROM parties where created_by = $1::uuid AND type = 'Customer' AND company_id = $2::uuid`;
-    const queryParams = [user_fk, company_id];
+    let query = `SELECT * FROM parties where type = 'Customer' AND company_id = $1::uuid`;
+    let countQuery = `SELECT count(*) FROM parties where type = 'Customer' AND company_id = $1::uuid`;
+    const queryParams = [company_id];
 
     if (search) {
-        query += ` AND (name ILIKE $3 OR mobile ILIKE $3)`;
-        countQuery += ` AND (name ILIKE $3 OR mobile ILIKE $3)`;
+        query += ` AND (name ILIKE $2 OR mobile ILIKE $2)`;
+        countQuery += ` AND (name ILIKE $2 OR mobile ILIKE $2)`;
         queryParams.push(`%${search}%`);
     }
 
@@ -88,6 +88,12 @@ export const getCompanyById = async (id) => {
     return result.rows[0];
 }
 
+
+export const getPartyById = async (id) => {
+    const query = `SELECT * FROM parties WHERE id = $1::uuid`;
+    const result = await pool.query(query, [id]);
+    return result.rows[0];
+};
 
 export const updateCompany = async (id, data) => {
     const { name, gstin, address, logoUrl, type, currency, financialYearStart } = data;

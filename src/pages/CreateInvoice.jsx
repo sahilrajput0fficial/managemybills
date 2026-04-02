@@ -11,6 +11,8 @@ import Select from '../components/ui/Select';
 import { toast } from 'react-hot-toast';
 import { generateInvoicePDF } from '../utils/pdfGenerator';
 import InvoiceDocument from '../components/sales/InvoiceDocument';
+import CreateParty from './CreateParty';
+import AddItemModal from '../components/inventory/AddItemModal';
 
 const CreateInvoice = ({ onSave, onCancel, initialInvoiceNumber = 'INV-0001' }) => {
   const [invoiceData, setInvoiceData] = useState({
@@ -42,6 +44,10 @@ const CreateInvoice = ({ onSave, onCancel, initialInvoiceNumber = 'INV-0001' }) 
   const [isGeneratingPDF, setIsGeneratingPDF] = useState(false);
   const dropdownRef = useRef(null);
   const itemDropdownRef = useRef(null);
+  
+  const [isAddCustomerModalOpen, setIsAddCustomerModalOpen] = useState(false);
+  const [isAddItemModalOpen, setIsAddItemModalOpen] = useState(false);
+  const [pendingItemRowId, setPendingItemRowId] = useState(null);
 
   const handleDownloadPDF = async () => {
     try {
@@ -292,6 +298,7 @@ const CreateInvoice = ({ onSave, onCancel, initialInvoiceNumber = 'INV-0001' }) 
                 </div>
                 <button
                   type="button"
+                  onClick={() => setIsAddCustomerModalOpen(true)}
                   className="text-[10px] font-bold text-primary flex items-center gap-1.5 hover:text-primary/80 transition-colors uppercase tracking-widest border border-primary/20 px-3 py-1.5 rounded-lg bg-primary/5"
                 >
                   <span className="material-symbols-outlined text-sm">person_add</span> Add New Party
@@ -335,6 +342,16 @@ const CreateInvoice = ({ onSave, onCancel, initialInvoiceNumber = 'INV-0001' }) 
                           )}
                         </button>
                       ))}
+                      <button
+                        type="button"
+                        onClick={() => setIsAddCustomerModalOpen(true)}
+                        className="w-full px-4 py-3 text-left hover:bg-primary/5 transition-colors border-t border-slate-100 dark:border-slate-800 flex items-center gap-3 group"
+                      >
+                        <div className="size-8 rounded-full bg-primary/10 flex items-center justify-center text-primary group-hover:bg-primary group-hover:text-white transition-all">
+                          <span className="material-symbols-outlined text-sm">person_add</span>
+                        </div>
+                        <span className="text-sm font-black text-primary uppercase tracking-widest">Add New Customer</span>
+                      </button>
                     </div>
                   )}
                 </div>
@@ -480,6 +497,19 @@ const CreateInvoice = ({ onSave, onCancel, initialInvoiceNumber = 'INV-0001' }) 
                                   </button>
                                 ))
                               }
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setPendingItemRowId(item.id);
+                                  setIsAddItemModalOpen(true);
+                                }}
+                                className="w-full px-4 py-3 text-left hover:bg-primary/5 transition-colors border-t border-slate-100 dark:border-slate-800 flex items-center gap-3 group"
+                              >
+                                <div className="size-8 rounded-full bg-primary/10 flex items-center justify-center text-primary group-hover:bg-primary group-hover:text-white transition-all">
+                                  <span className="material-symbols-outlined text-sm">add_box</span>
+                                </div>
+                                <span className="text-sm font-black text-primary uppercase tracking-widest">Add New Item</span>
+                              </button>
                             </div>
                           )}
                           <input
@@ -785,6 +815,29 @@ const CreateInvoice = ({ onSave, onCancel, initialInvoiceNumber = 'INV-0001' }) 
           </div>
         </div>
       )}
+      <CreateParty 
+        isOpen={isAddCustomerModalOpen}
+        onClose={() => setIsAddCustomerModalOpen(false)}
+        type="Customer"
+        onSave={(newCustomer) => {
+          selectCustomer(newCustomer);
+          setIsAddCustomerModalOpen(false);
+          toast.success('Customer added successfully!');
+        }}
+      />
+
+      <AddItemModal 
+        isOpen={isAddItemModalOpen}
+        onClose={() => setIsAddItemModalOpen(false)}
+        onSave={(newItem) => {
+          if (pendingItemRowId) {
+            selectItem(pendingItemRowId, newItem);
+          }
+          setIsAddItemModalOpen(false);
+          setPendingItemRowId(null);
+          toast.success('Item added successfully!');
+        }}
+      />
     </div>
   );
 };

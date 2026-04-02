@@ -14,6 +14,7 @@ import Pagination from '../components/ui/Pagination';
 import { useDispatch, useSelector } from 'react-redux';
 import { fetchItems, setCurrentProductsPage } from '../store/slices/itemsSlice';
 import { selectActiveCompany } from '../store/slices/companySlice';
+import Loader from '../components/ui/Loader';
 
 const debounce = (func, wait) => {
   let timeout;
@@ -218,8 +219,7 @@ const InventoryItems = () => {
       <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden min-h-[400px]">
         {loading && products.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-24">
-            <div className="size-12 border-4 border-primary/20 border-t-primary rounded-full animate-spin mb-4"></div>
-            <p className="text-xs text-slate-500 font-bold tracking-widest uppercase">Fetching Inventory...</p>
+            <Loader text="Fetching Inventory..." />
           </div>
         ) : products.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-24 text-center">

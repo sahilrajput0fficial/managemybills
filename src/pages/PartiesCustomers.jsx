@@ -11,6 +11,7 @@ import ExportOptions from '../components/ui/ExportOptions';
 import { useDispatch, useSelector } from 'react-redux';
 import { selectActiveCompany } from '../store/slices/companySlice';
 import { fetchCustomers, setCurrentPage, resetCustomerState } from '../store/slices/customerSlice';
+import PartyProfile from '../components/parties/PartyProfile';
 
 const PartiesCustomers = () => {
   const dispatch = useDispatch();
@@ -23,6 +24,8 @@ const PartiesCustomers = () => {
 
   const [selectedItems, setSelectedItems] = useState([]);
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [isProfileOpen, setIsProfileOpen] = useState(false);
+  const [selectedCustomer, setSelectedCustomer] = useState(null);
   const itemsPerPage = 10;
 
   const [search, setSearch] = useState('');
@@ -95,7 +98,19 @@ const PartiesCustomers = () => {
     { header: 'Credit Limit', key: 'creditLimit', align: 'right', price: true },
     { header: 'Balance', key: 'balance', align: 'right', price: true },
     { header: 'Due Date', key: 'dueDate' },
-    { header: 'Status', key: 'status', render: (item) => <Badge variant={item.status ? 'success' : 'danger'}>{item.status}</Badge> },
+    {
+      header: 'Status', key: 'status', render: (item) => {
+        if (item.status === 'Active') {
+          return <span className='text-[10px] font-black px-2 py-0.5 rounded uppercase tracking-wider bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400'>{item.status}</span>
+        }
+        else if (item.status === 'Inactive') {
+          return <span className='text-[10px] font-black px-2 py-0.5 rounded uppercase tracking-wider bg-rose-100 text-rose-700 dark:bg-rose-900/30 dark:text-rose-400'>{item.status}</span>
+        }
+        else {
+          return <span className='text-[10px] font-black px-2 py-0.5 rounded uppercase tracking-wider bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400'>{item.status}</span>
+        }
+      }
+    },
     {
       header: 'Action',
       align: 'right',
@@ -103,7 +118,14 @@ const PartiesCustomers = () => {
         <Dropdown
           trigger={<button className="material-symbols-outlined z-50 text-slate-400 hover:text-slate-600 transition-colors">more_vert</button>}
           items={[
-            { label: 'View Profile', icon: 'person' },
+            {
+              label: 'View Profile',
+              icon: 'person',
+              onClick: () => {
+                setSelectedCustomer(item);
+                setIsProfileOpen(true);
+              }
+            },
             { label: 'Edit Customer', icon: 'edit' },
             { label: 'View Ledger', icon: 'menu_book' },
             { label: 'Delete', icon: 'delete', variant: 'danger' },
@@ -186,6 +208,12 @@ const PartiesCustomers = () => {
           }
         }}
         type="Customer"
+      />
+
+      <PartyProfile
+        isOpen={isProfileOpen}
+        onClose={() => setIsProfileOpen(false)}
+        party={selectedCustomer}
       />
     </div>
   );

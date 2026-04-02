@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useEffect } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
 import Button from '../components/ui/Button';
 import SalesFilters from '../components/sales/SalesFilters';
@@ -17,8 +18,11 @@ const PartiesStatements = () => {
   const { items: customers = [] } = useSelector(state => state.customer);
   const { items: suppliers = [] } = useSelector(state => state.supplier);
 
+  const [searchParams] = useSearchParams();
+  const initialPartyId = searchParams.get('partyId') || 'All';
+
   const [search, setSearch] = useState('');
-  const [partyFilter, setPartyFilter] = useState('All');
+  const [partyFilter, setPartyFilter] = useState(initialPartyId);
   const [dateRange, setDateRange] = useState({ start: '', end: '' });
 
   const activeCompanyId = activeCompany?._id || activeCompany?.id;

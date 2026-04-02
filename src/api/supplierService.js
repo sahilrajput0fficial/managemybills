@@ -2,14 +2,12 @@ import apiClient from './apiClient';
 
 export const supplierService = {
     /**
-     * Create a new customer/workspace
-     * @param {Object} customerData - The customer information
-     * @returns {Promise<Object>} The created customer data
+     * Create a new supplier
+     * @param {Object} supplierData - The supplier information
+     * @returns {Promise<Object>} The created supplier data
      */
     createSupplier: async (supplierData) => {
         try {
-            const company_id = localStorage.getItem("activeCompanyId");
-            supplierData.company_id = company_id;
             const response = await apiClient.post('/supplier/create', supplierData);
             return response.data;
         } catch (error) {
@@ -19,14 +17,12 @@ export const supplierService = {
     },
 
     /**
-     * Fetch all customers for the current user
-     * @returns {Promise<Array>} List of customers
+     * Fetch all suppliers
+     * @returns {Promise<Array>} List of suppliers
      */
-    getSuppliers: async (page = 1, limit = 5, companyIdOverride = null) => {
+    getSuppliers: async (page = 1, limit = 5) => {
         try {
-            const company_id = companyIdOverride || localStorage.getItem("activeCompanyId");
-            const response = await apiClient.get(`/supplier/get?companyId=${company_id}&page=${page}&limit=${limit}`);
-            console.log(response.data);
+            const response = await apiClient.get(`/supplier/get?page=${page}&limit=${limit}`);
             return response.data;
         } catch (error) {
             console.error('Error fetching suppliers:', error);
@@ -35,21 +31,20 @@ export const supplierService = {
     },
 
     /**
-     * Update an existing customer
-     * @param {string} id - Customer ID
+     * Update an existing supplier
+     * @param {string} id - Supplier ID
      * @param {Object} updates - Fields to update
-     * @returns {Promise<Object>} Updated customer data
+     * @returns {Promise<Object>} Updated supplier data
      */
     updateSupplier: async (id, updates) => {
         const response = await apiClient.patch(`/supplier/${id}`, updates);
         return response.data;
     },
 
-
     /**
-     * Get a    customer by ID
-     * @param {string} id - Customer ID
-     * @returns {Promise<Object>} The customer data
+     * Get a supplier by ID
+     * @param {string} id - Supplier ID
+     * @returns {Promise<Object>} The supplier data
      */
     getSupplierById: async (id) => {
         const response = await apiClient.get(`/supplier/${id}`);

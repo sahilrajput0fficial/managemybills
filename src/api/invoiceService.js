@@ -1,10 +1,10 @@
 import apiClient from './apiClient';
 
 export const invoiceService = {
-    getInvoices: async (page = 1, limit = 10, companyId, search = '', partyId = '') => {
+    getInvoices: async (page = 1, limit = 10, search = '', partyId = '') => {
         try {
             const response = await apiClient.get('/invoices/get', {
-                params: { page, limit, companyId, search, partyId }
+                params: { page, limit, search, partyId }
             });
             return response.data;
         } catch (error) {
@@ -14,7 +14,6 @@ export const invoiceService = {
     },
     addInvoice: async (invoiceData) => {
         try {
-            invoiceData.company_id = localStorage.getItem('activeCompanyId');
             const response = await apiClient.post('/invoices', invoiceData);
             return response.data;
         } catch (error) {

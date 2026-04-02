@@ -46,7 +46,7 @@ const GST_RATES = [
   { label: 'GST @ 28%', value: '28' },
 ];
 
-const AddItemModal = ({ isOpen, onClose }) => {
+const AddItemModal = ({ isOpen, onClose, onSave }) => {
   const dispatch = useDispatch();
   const activeCompany = useSelector(selectActiveCompany);
   const { categories, brands, units, models, loading } = useSelector(state => state.items);
@@ -129,7 +129,8 @@ const AddItemModal = ({ isOpen, onClose }) => {
         status: 'Active'
       };
 
-      await dispatch(addItem(itemData)).unwrap();
+      const result = await dispatch(addItem(itemData)).unwrap();
+      if (onSave) onSave(result.item || itemData);
       onClose();
     } catch (err) {
       console.error('Failed to save item:', err);

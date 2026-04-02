@@ -1,6 +1,7 @@
 import React from 'react';
 import { Navigate, useLocation } from 'react-router-dom';
 import { useSelector } from 'react-redux';
+import Loader from './ui/Loader';
 
 const ProtectedRoute = ({ children }) => {
     const { user, loading, isEmailVerified } = useSelector(state => state.auth);
@@ -9,10 +10,7 @@ const ProtectedRoute = ({ children }) => {
     if (loading) {
         return (
             <div className="flex h-screen w-full items-center justify-center bg-background-light dark:bg-background-dark">
-                <div className="flex flex-col items-center gap-3">
-                    <div className="h-8 w-8 animate-spin rounded-full border-4 border-slate-200 border-t-[#372fa2]"></div>
-                    <p className="text-sm text-slate-500 font-medium">Loading...</p>
-                </div>
+                <Loader text="Authenticating..." />
             </div>
         );
     }

@@ -13,6 +13,8 @@ import ledgerRouter from "../features/ledger/ledger.routes.js";
 import ledgerAccountRouter from "../features/ledger/ledger_account.routes.js";
 import accountsRouter from "../features/accounts/accounts.routes.js";
 import paymentsRouter from "../features/payments/payment.router.js";
+import purchasesRouter from "../features/purchases/purchases.routes.js";
+
 
 const router = express.Router();
 
@@ -22,7 +24,7 @@ router.use("/auth", authRouter);
 // Feature routes with dual-layer security: 
 // 1. Session check (authMiddleware) 
 // 2. Multi-tenant isolation (companyAuthMiddleware)
-router.use("/companies", authMiddleware, companyAuthMiddleware, companiesRouter);
+router.use("/companies", authMiddleware, companiesRouter);
 router.use("/customer", authMiddleware, companyAuthMiddleware, customerRouter);
 router.use("/supplier", authMiddleware, companyAuthMiddleware, supplierRouter);
 router.use("/items", authMiddleware, companyAuthMiddleware, itemsRouter);
@@ -31,6 +33,8 @@ router.use("/ledger", authMiddleware, companyAuthMiddleware, ledgerRouter);
 router.use("/ledger-accounts", authMiddleware, companyAuthMiddleware, ledgerAccountRouter);
 router.use("/accounts", authMiddleware, companyAuthMiddleware, accountsRouter);
 router.use("/payments", authMiddleware, companyAuthMiddleware, paymentsRouter);
+router.use("/purchases", authMiddleware, companyAuthMiddleware, purchasesRouter);
+
 
 
 export default router;

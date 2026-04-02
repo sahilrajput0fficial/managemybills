@@ -17,13 +17,12 @@ export const accountService = {
     },
 
     /**
-     * Get all accounts for a company
-     * @param {string} companyId - Company ID
+     * Get all accounts
      * @returns {Promise<Array>} List of accounts
      */
-    getAccounts: async (companyId) => {
+    getAccounts: async () => {
         try {
-            const response = await apiClient.get(`/accounts/get?companyId=${companyId}`);
+            const response = await apiClient.get('/accounts/get');
             return response.data;
         } catch (error) {
             console.error('Error fetching accounts:', error);

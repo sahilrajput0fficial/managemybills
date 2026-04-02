@@ -146,3 +146,4 @@ vite.config.ts.timestamp-*
 
 check_schema.js
 error.md
+backend\check_schema.js

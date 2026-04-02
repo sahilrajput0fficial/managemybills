@@ -3,10 +3,10 @@ import { paymentService } from '../../api/paymentService';
 
 export const fetchPayments = createAsyncThunk(
   'payments/fetchPayments',
-  async ({ companyId, page = 1, limit = 10, search = '' }, { rejectWithValue }) => {
+  async ({ companyId, page = 1, limit = 10, search = '', type = '' }, { rejectWithValue }) => {
     try {
       if (!companyId) return rejectWithValue('Company ID is required');
-      const data = await paymentService.getPayments({ companyId, page, limit, search });
+      const data = await paymentService.getPayments({ companyId, page, limit, search, type });
       return data;
     } catch (error) {
       return rejectWithValue(error.response?.data?.message || 'Failed to fetch payments');

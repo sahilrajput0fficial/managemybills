@@ -1,4 +1,4 @@
-import { getCustomers, createCustomer, getCompanyById, updateCompany } from "./customer.services.js";
+import { getCustomers, createCustomer, getCompanyById, getPartyById, updateCompany } from "./customer.services.js";
 
 export const createCustomerController = async (req, res, next) => {
     try {
@@ -49,6 +49,24 @@ export const getCompanyByIdController = async (req, res, next) => {
         res.status(200).json({
             success: true,
             message: "Customer fetched successfully",
+            data: result
+        });
+    } catch (error) {
+        next(error);
+    }
+}
+
+
+export const getPartyByIdController = async (req, res, next) => {
+    try {
+        const id = req.params.id;
+        let result = await getPartyById(id);
+        if (!result) {
+            return res.status(404).json({ success: false, message: "Party not found" });
+        }
+        res.status(200).json({
+            success: true,
+            message: "Party fetched successfully",
             data: result
         });
     } catch (error) {

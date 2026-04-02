@@ -246,3 +246,12 @@ export const getItems = async (company_id, page = 1, limit = 10, search = '') =>
         throw error;
     }
 }
+export const updateStock = async (client, itemId, qty) => {
+    // client is expected to be a pool client if part of a transaction
+    const db = client || pool;
+    const result = await db.query(
+        'UPDATE items SET stock = stock + $1 WHERE id = $2 RETURNING *',
+        [qty, itemId]
+    );
+    return result.rows[0];
+};

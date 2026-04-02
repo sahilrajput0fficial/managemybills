@@ -1,7 +1,16 @@
-import React, { useState, useMemo, useEffect, useCallback } from 'react';
+import React, { useState, useMemo, useEffect, useCallback, useRef } from 'react';
+import { useDispatch, useSelector } from 'react-redux';
+import { fetchSuppliers } from '../store/slices/supplierSlice';
+import { fetchItems } from '../store/slices/itemsSlice';
+import { fetchAccounts, selectAllAccounts } from '../store/slices/accountSlice';
+import { selectActiveCompany } from '../store/slices/companySlice';
+import { createPurchaseBill } from '../store/slices/purchaseSlice';
 import Button from '../components/ui/Button';
 import Input from '../components/ui/Input';
 import Select from '../components/ui/Select';
+import { toast } from 'react-hot-toast';
+import CreateParty from './CreateParty';
+import AddItemModal from '../components/inventory/AddItemModal';
 
 const CreatePurchaseBill = ({ onSave, onCancel, initialBillNumber = 'PB-0001' }) => {
   const [billData, setBillData] = useState({
@@ -10,8 +19,10 @@ const CreatePurchaseBill = ({ onSave, onCancel, initialBillNumber = 'PB-0001' })
     dueDate: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
     vendorName: '',
     mobile: '',
+    supplier_id: null,
     gstType: 'EXC', // EXC or INC
     paymentMode: 'Cash',
+    accountId: '',
     amountPaid: 0,
     remark: '',
     terms: '',
@@ -19,6 +30,80 @@ const CreatePurchaseBill = ({ onSave, onCancel, initialBillNumber = 'PB-0001' })
       { id: Date.now(), name: '', description: '', qty: 1, unit: 'Unit', price: 0, discount: 0, gst: 18 }
     ]
   });
+
+  const dispatch = useDispatch();
+  const accounts = useSelector(selectAllAccounts);
+  const { items: suppliers = [] } = useSelector(state => state.supplier);
+  const { products: inventoryItems = [] } = useSelector(state => state.items);
+  const activeCompany = useSelector(selectActiveCompany);
+
+  const [showSupplierDropdown, setShowSupplierDropdown] = useState(false);
+  const [activeSearchItemId, setActiveSearchItemId] = useState(null);
+  const dropdownRef = useRef(null);
+  const itemDropdownRef = useRef(null);
+  
+  const [isAddSupplierModalOpen, setIsAddSupplierModalOpen] = useState(false);
+  const [isAddItemModalOpen, setIsAddItemModalOpen] = useState(false);
+  const [pendingItemRowId, setPendingItemRowId] = useState(null);
+
+  useEffect(() => {
+    if (activeCompany?.id || activeCompany?._id) {
+      const companyId = activeCompany.id || activeCompany._id;
+      dispatch(fetchSuppliers({ page: 1, limit: 100, companyId }));
+      dispatch(fetchItems({ page: 1, limit: 100, companyId }));
+      dispatch(fetchAccounts(companyId));
+    }
+  }, [dispatch, activeCompany]);
+
+  useEffect(() => {
+    const handleClickOutside = (event) => {
+      if (dropdownRef.current && !dropdownRef.current.contains(event.target)) {
+        setShowSupplierDropdown(false);
+      }
+      if (itemDropdownRef.current && !itemDropdownRef.current.contains(event.target)) {
+        setActiveSearchItemId(null);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
+
+  const filteredSuppliers = useMemo(() => {
+    if (!billData.vendorName || !showSupplierDropdown) return [];
+    return suppliers.filter(s =>
+      s.name.toLowerCase().includes(billData.vendorName.toLowerCase()) ||
+      (s.mobile && s.mobile.includes(billData.vendorName))
+    ).slice(0, 10);
+  }, [suppliers, billData.vendorName, showSupplierDropdown]);
+
+  const selectSupplier = (supplier) => {
+    setBillData(prev => ({
+      ...prev,
+      vendorName: supplier.name,
+      mobile: supplier.mobile || '',
+      supplier_id: supplier.id || supplier._id
+    }));
+    setShowSupplierDropdown(false);
+  };
+
+  const selectItem = (itemId, product) => {
+    setBillData(prev => ({
+      ...prev,
+      items: prev.items.map(item => 
+        item.id === itemId 
+          ? { 
+              ...item, 
+              name: product.name, 
+              price: product.purchase_price || 0, 
+              unit: product.unit_short_name || 'Unit',
+              gst: product.gst || 18,
+              item_id: product.id 
+            } 
+          : item
+      )
+    }));
+    setActiveSearchItemId(null);
+  };
 
   const handleInputChange = (field, value) => {
     setBillData(prev => ({ ...prev, [field]: value }));
@@ -68,11 +153,11 @@ const CreatePurchaseBill = ({ onSave, onCancel, initialBillNumber = 'PB-0001' })
         taxAmt = total - (total / (1 + gstPercent / 100));
       }
 
-      return { ...item, taxable, taxAmt, total };
+      return { ...item, taxable_amount: taxable, taxAmt, total_amount: total };
     });
 
     const subtotal = calculatedItems.reduce((acc, item) => acc + (parseFloat(item.price) * parseFloat(item.qty) || 0), 0);
-    const totalTaxable = calculatedItems.reduce((acc, item) => acc + item.taxable, 0);
+    const totalTaxable = calculatedItems.reduce((acc, item) => acc + item.taxable_amount, 0);
     const totalGST = calculatedItems.reduce((acc, item) => acc + item.taxAmt, 0);
     const grandTotal = totalTaxable + (billData.gstType === 'EXC' ? totalGST : 0);
 
@@ -86,32 +171,54 @@ const CreatePurchaseBill = ({ onSave, onCancel, initialBillNumber = 'PB-0001' })
     };
   }, [billData.items, billData.gstType, billData.amountPaid]);
 
-  const handleSubmit = useCallback((e) => {
-    if (e) e.preventDefault();
-    onSave({
-      ...billData,
-      amount: totals.grandTotal,
-      tdsAmt: 0,
-      balanceDue: totals.balanceDue,
-      vendor: billData.vendorName,
-      id: billData.billNumber,
-      status: 'confirmed'
-    });
-  }, [billData, totals, onSave]);
+  const accountOptions = useMemo(() => {
+    return [
+      { label: 'Select Account', value: '' },
+      ...accounts.map(acc => ({ label: `${acc.name} (₹${acc.current_balance})`, value: acc.id }))
+    ];
+  }, [accounts]);
 
-  useEffect(() => {
-    const handleKeyDown = (e) => {
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
-        e.preventDefault();
-        handleSubmit();
-      }
-      if (e.key === 'Escape') {
-        onCancel();
-      }
+  const handleSubmit = (e) => {
+    if (e) e.preventDefault();
+    
+    if (!billData.supplier_id && !billData.vendorName) {
+        toast.error('Please select or enter a vendor');
+        return;
+    }
+
+    const payload = {
+      bill_number: billData.billNumber,
+      date: billData.date,
+      due_date: billData.dueDate,
+      supplier_id: billData.supplier_id,
+      supplier_name: billData.vendorName,
+      mobile: billData.mobile,
+      gst_type: billData.gstType,
+      payment_mode: billData.paymentMode,
+      account_id: billData.accountId,
+      amount_paid: billData.amountPaid,
+      subtotal: totals.subtotal,
+      tax_amount: totals.totalGST,
+      grand_total: totals.grandTotal,
+      balance_due: totals.balanceDue,
+      remark: billData.remark,
+      terms: billData.terms,
+      items: totals.items.map(item => ({
+          ...item,
+          item_id: item.item_id || null
+      }))
     };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [handleSubmit, onCancel]);
+
+    dispatch(createPurchaseBill(payload))
+      .unwrap()
+      .then((res) => {
+        toast.success('Purchase Bill saved successfully');
+        onSave(res.data);
+      })
+      .catch((err) => {
+        toast.error(err || 'Failed to save purchase bill');
+      });
+  };
 
   return (
     <div className="relative pb-24 min-h-full">
@@ -146,28 +253,62 @@ const CreatePurchaseBill = ({ onSave, onCancel, initialBillNumber = 'PB-0001' })
         {/* Top Section */}
         <div className="grid grid-cols-12 gap-6">
           <div className="col-span-12 lg:col-span-8 bg-white dark:bg-slate-900 p-6 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm transition-colors duration-300">
-            <div className="flex items-center justify-between mb-6">
-              <div className="flex items-center gap-2">
-                <span className="material-symbols-outlined text-slate-400 text-lg">groups</span>
-                <h2 className="text-xs font-bold uppercase tracking-widest text-slate-600 dark:text-slate-400">Vendor Details</h2>
+              <div className="flex items-center justify-between mb-6">
+                <div className="flex items-center gap-2">
+                  <span className="material-symbols-outlined text-slate-400 text-lg">groups</span>
+                  <h2 className="text-xs font-bold uppercase tracking-widest text-slate-600 dark:text-slate-400">Vendor Details</h2>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setIsAddSupplierModalOpen(true)}
+                  className="text-[10px] font-bold text-primary flex items-center gap-1.5 hover:text-primary/80 transition-colors uppercase tracking-widest border border-primary/20 px-3 py-1.5 rounded-lg bg-primary/5"
+                >
+                  <span className="material-symbols-outlined text-sm">person_add</span> Add New Vendor
+                </button>
               </div>
-              <button 
-                type="button"
-                className="text-[10px] font-bold text-primary flex items-center gap-1.5 hover:text-primary/80 transition-colors uppercase tracking-widest border border-primary/20 px-3 py-1.5 rounded-lg bg-primary/5"
-              >
-                <span className="material-symbols-outlined text-sm">person_add</span> Add New Vendor
-              </button>
-            </div>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              <Input
-                label="Vendor Name"
-                placeholder="Search or add vendor"
-                icon="search"
-                className="bg-white dark:bg-slate-950"
-                value={billData.vendorName}
-                onChange={(e) => handleInputChange('vendorName', e.target.value)}
-                required
-              />
+              <div className="relative">
+                <Input
+                    label="Vendor Name"
+                    placeholder="Search or add vendor"
+                    icon="search"
+                    className="bg-white dark:bg-slate-950"
+                    value={billData.vendorName}
+                    onChange={(e) => {
+                        handleInputChange('vendorName', e.target.value);
+                        setShowSupplierDropdown(true);
+                    }}
+                    onFocus={() => setShowSupplierDropdown(true)}
+                    required
+                />
+                {showSupplierDropdown && filteredSuppliers.length > 0 && (
+                    <div ref={dropdownRef} className="absolute z-50 w-full mt-1 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl shadow-xl max-h-60 overflow-y-auto">
+                        {filteredSuppliers.map(supplier => (
+                            <button
+                                key={supplier.id || supplier._id}
+                                type="button"
+                                onClick={() => selectSupplier(supplier)}
+                                className="w-full px-4 py-3 text-left hover:bg-slate-50 dark:hover:bg-slate-800 border-b border-slate-50 last:border-0 flex items-center justify-between"
+                            >
+                                <div className="flex flex-col">
+                                    <span className="text-sm font-bold text-slate-800 dark:text-slate-100">{supplier.name}</span>
+                                    <span className="text-[10px] text-slate-400 uppercase tracking-wider">{supplier.mobile || 'No Mobile'}</span>
+                                </div>
+                            </button>
+                        ))}
+                        <button
+                            type="button"
+                            onClick={() => setIsAddSupplierModalOpen(true)}
+                            className="w-full px-4 py-3 text-left hover:bg-primary/5 transition-colors border-t border-slate-100 dark:border-slate-800 flex items-center gap-3 group"
+                        >
+                            <div className="size-8 rounded-full bg-primary/10 flex items-center justify-center text-primary group-hover:bg-primary group-hover:text-white transition-all">
+                                <span className="material-symbols-outlined text-sm">person_add</span>
+                            </div>
+                            <span className="text-sm font-black text-primary uppercase tracking-widest">Add New Vendor</span>
+                        </button>
+                    </div>
+                )}
+              </div>
               <Input
                 label="Mobile Number"
                 placeholder="Enter mobile number"
@@ -235,19 +376,6 @@ const CreatePurchaseBill = ({ onSave, onCancel, initialBillNumber = 'PB-0001' })
               <span className="material-symbols-outlined text-slate-400 text-lg">list_alt</span>
               <h3 className="text-[10px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-widest">Purchased Items</h3>
             </div>
-            <div className="flex items-center gap-4 bg-white dark:bg-slate-950 p-1.5 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm">
-              <span className={`text-[10px] font-bold tracking-widest transition-colors duration-300 ${billData.gstType === 'EXC' ? 'text-primary' : 'text-slate-400'}`}>GST EXCLUSIVE</span>
-              <label className="relative inline-flex items-center cursor-pointer scale-90">
-                <input 
-                  type="checkbox" 
-                  className="sr-only peer" 
-                  checked={billData.gstType === 'INC'} 
-                  onChange={(e) => handleInputChange('gstType', e.target.checked ? 'INC' : 'EXC')}
-                />
-                <div className="w-10 h-5 bg-slate-200 peer-focus:outline-none rounded-full peer dark:bg-slate-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all dark:border-slate-600 peer-checked:bg-primary"></div>
-              </label>
-              <span className={`text-[10px] font-bold tracking-widest transition-colors duration-300 ${billData.gstType === 'INC' ? 'text-primary' : 'text-slate-400'}`}>GST INCLUSIVE</span>
-            </div>
           </div>
           <div className="overflow-x-auto custom-scrollbar">
             <table className="w-full text-left border-collapse min-w-[1100px]">
@@ -269,15 +397,49 @@ const CreatePurchaseBill = ({ onSave, onCancel, initialBillNumber = 'PB-0001' })
                   <tr key={item.id} className="group hover:bg-slate-50/50 dark:hover:bg-slate-800/30 transition-all duration-300">
                     <td className="px-5 py-5 text-center text-slate-400 font-bold text-xs">{index + 1}</td>
                     <td className="px-5 py-5">
-                      <div className="space-y-1">
+                      <div className="space-y-1 relative">
                         <input 
                           className="w-full bg-transparent border-none p-0 focus:ring-0 text-sm font-bold text-slate-800 dark:text-white placeholder:text-slate-300" 
                           placeholder="What was purchased? Name item..."
                           type="text" 
                           value={item.name}
-                          onChange={(e) => handleItemChange(item.id, 'name', e.target.value)}
+                          onChange={(e) => {
+                              handleItemChange(item.id, 'name', e.target.value);
+                              setActiveSearchItemId(item.id);
+                          }}
+                          onFocus={() => setActiveSearchItemId(item.id)}
                           required
                         />
+                        {activeSearchItemId === item.id && item.name && (
+                            <div ref={itemDropdownRef} className="absolute z-50 w-full mt-1 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl shadow-xl max-h-60 overflow-y-auto">
+                                {inventoryItems.filter(p => p.name.toLowerCase().includes(item.name.toLowerCase())).slice(0, 10).map(product => (
+                                    <button
+                                        key={product.id}
+                                        type="button"
+                                        onClick={() => selectItem(item.id, product)}
+                                        className="w-full px-4 py-3 text-left hover:bg-slate-50 dark:hover:bg-slate-800 border-b border-slate-50 last:border-0 flex items-center justify-between"
+                                    >
+                                        <div className="flex flex-col">
+                                            <span className="text-sm font-bold text-slate-800 dark:text-slate-100">{product.name}</span>
+                                            <span className="text-[10px] text-slate-400 uppercase">Stock: {product.stock} | Price: ₹{product.purchase_price}</span>
+                                        </div>
+                                    </button>
+                                ))}
+                                <button
+                                    type="button"
+                                    onClick={() => {
+                                        setPendingItemRowId(item.id);
+                                        setIsAddItemModalOpen(true);
+                                    }}
+                                    className="w-full px-4 py-3 text-left hover:bg-primary/5 transition-colors border-t border-slate-100 dark:border-slate-800 flex items-center gap-3 group"
+                                >
+                                    <div className="size-8 rounded-full bg-primary/10 flex items-center justify-center text-primary group-hover:bg-primary group-hover:text-white transition-all">
+                                        <span className="material-symbols-outlined text-sm">add_box</span>
+                                    </div>
+                                    <span className="text-sm font-black text-primary uppercase tracking-widest">Add New Item</span>
+                                </button>
+                            </div>
+                        )}
                       </div>
                     </td>
                     <td className="px-5 py-5">
@@ -323,10 +485,10 @@ const CreatePurchaseBill = ({ onSave, onCancel, initialBillNumber = 'PB-0001' })
                       </select>
                     </td>
                     <td className="px-5 py-5 text-right font-medium text-slate-500 dark:text-slate-400 text-xs tabular-nums">
-                      {item.taxable.toFixed(2)}
+                      {item.taxable_amount.toFixed(2)}
                     </td>
                     <td className="px-5 py-5 text-right font-bold text-slate-900 dark:text-white tabular-nums">
-                      {item.total.toFixed(2)}
+                      {item.total_amount.toFixed(2)}
                     </td>
                     <td className="px-5 py-5 text-center">
                       <button 
@@ -374,14 +536,22 @@ const CreatePurchaseBill = ({ onSave, onCancel, initialBillNumber = 'PB-0001' })
                     { label: 'Cheque', value: 'Cheque' }
                   ]}
                 />
-                <Input
-                  label="Amount Paid"
-                  type="number"
-                  className="text-right font-black text-emerald-600 dark:text-emerald-400 bg-emerald-50/30 dark:bg-emerald-900/10 border-emerald-100 dark:border-emerald-800/50"
-                  icon="account_balance_wallet"
-                  value={billData.amountPaid}
-                  onChange={(e) => handleInputChange('amountPaid', e.target.value)}
-                />
+                <div className="space-y-4">
+                  <Select
+                    label="Select Account"
+                    value={billData.accountId}
+                    onChange={(e) => handleInputChange('accountId', e.target.value)}
+                    options={accountOptions}
+                  />
+                  <Input
+                    label="Amount Paid"
+                    type="number"
+                    className="text-right font-black text-emerald-600 dark:text-emerald-400 bg-emerald-50/30 dark:bg-emerald-900/10 border-emerald-100 dark:border-emerald-800/50"
+                    icon="account_balance_wallet"
+                    value={billData.amountPaid}
+                    onChange={(e) => handleInputChange('amountPaid', e.target.value)}
+                  />
+                </div>
               </div>
             </div>
 
@@ -464,7 +634,30 @@ const CreatePurchaseBill = ({ onSave, onCancel, initialBillNumber = 'PB-0001' })
           </div>
         </footer>
       </form>
-      </div>
+        <CreateParty 
+        isOpen={isAddSupplierModalOpen}
+        onClose={() => setIsAddSupplierModalOpen(false)}
+        type="Supplier"
+        onSave={(newVendor) => {
+            selectSupplier(newVendor);
+            setIsAddSupplierModalOpen(false);
+            toast.success('Vendor added successfully!');
+        }}
+      />
+
+      <AddItemModal 
+        isOpen={isAddItemModalOpen}
+        onClose={() => setIsAddItemModalOpen(false)}
+        onSave={(newItem) => {
+            if (pendingItemRowId) {
+                selectItem(pendingItemRowId, newItem);
+            }
+            setIsAddItemModalOpen(false);
+            setPendingItemRowId(null);
+            toast.success('Item added successfully!');
+        }}
+      />
+    </div>
     </div>
   );
 };

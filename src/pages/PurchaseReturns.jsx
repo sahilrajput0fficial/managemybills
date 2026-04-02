@@ -1,4 +1,7 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
+import { useDispatch, useSelector } from 'react-redux';
+import { fetchPurchaseReturns } from '../store/slices/purchaseSlice';
+import { selectActiveCompany } from '../store/slices/companySlice';
 import Button from '../components/ui/Button';
 import SalesFilters from '../components/sales/SalesFilters';
 import { Table, THead, TBody, TR, TH, TD } from '../components/ui/Table';
@@ -9,57 +12,50 @@ import BulkActionBar from '../components/ui/BulkActionBar';
 import Pagination from '../components/ui/Pagination';
 import ExportOptions from '../components/ui/ExportOptions';
 import CreatePurchaseReturn from './CreatePurchaseReturn';
+import Loader from '../components/ui/Loader';
+import EmptyState from '../components/ui/EmptyState';
+import { toast } from 'react-hot-toast';
 
 const PurchaseReturns = () => {
+  const dispatch = useDispatch();
+  const activeCompany = useSelector(selectActiveCompany);
+  const { items: returns = [], totalItems, loading, error } = useSelector(state => state.purchase.returns);
+
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('All');
   const [dateRange, setDateRange] = useState({ start: '', end: '' });
   const [currentPage, setCurrentPage] = useState(1);
   const [selectedItems, setSelectedItems] = useState([]);
-  const itemsPerPage = 5;
+  const itemsPerPage = 10;
   const [isCreating, setIsCreating] = useState(false);
-  
-  const initialReturns = [
-    { id: 'DN-2023-001', customer: 'Wholesale Depot', date: 'Oct 15, 2023', billNo: 'BILL-2023-001', amount: 2000.00, tdsAmt: 0.00, balanceDue: 0.00, status: 'confirmed', features: [] },
-    { id: 'DN-2023-002', customer: 'Global Logistics', date: 'Sep 20, 2023', billNo: 'BILL-2023-002', amount: 1500.00, tdsAmt: 0.00, balanceDue: 1500.00, status: 'pending', features: ['defect'] },
-    { id: 'DN-2023-003', customer: 'Prime Manufacturing', date: 'Oct 22, 2023', billNo: 'BILL-2023-003', amount: 890.00, tdsAmt: 17.80, balanceDue: 0.00, status: 'confirmed', features: [] },
-    { id: 'DN-2023-004', customer: 'Tech Spares Ltd', date: 'Oct 25, 2023', billNo: 'BILL-2023-004', amount: 3000.00, tdsAmt: 60.00, balanceDue: 0.00, status: 'cancelled', features: [] },
-    { id: 'DN-2023-005', customer: 'Cyberdyne Systems', date: 'Oct 10, 2023', billNo: 'BILL-2023-005', amount: 500.00, tdsAmt: 0.00, balanceDue: 0.00, status: 'confirmed', features: [] },
-  ];
 
-  const [returns, setReturns] = useState(initialReturns);
+  useEffect(() => {
+    if (activeCompany) {
+      dispatch(fetchPurchaseReturns({ 
+        page: currentPage, 
+        limit: itemsPerPage, 
+        search 
+      }));
+    }
+  }, [dispatch, activeCompany, currentPage, search]);
 
-  const filteredReturns = useMemo(() => {
-    return returns.filter(ret => {
-      const matchesSearch = ret.id.toLowerCase().includes(search.toLowerCase()) ||
-        ret.customer.toLowerCase().includes(search.toLowerCase()) ||
-        ret.billNo.toLowerCase().includes(search.toLowerCase());
-      const matchesStatus = statusFilter === 'All' || ret.status.toLowerCase() === statusFilter.toLowerCase();
-      
-      let matchesDate = true;
-      if (dateRange.start || dateRange.end) {
-        const retDate = new Date(ret.date).getTime();
-        const start = dateRange.start ? new Date(dateRange.start).getTime() : 0;
-        const end = dateRange.end ? new Date(dateRange.end).getTime() : Infinity;
-        matchesDate = retDate >= start && retDate <= end;
-      }
-
-      return matchesSearch && matchesStatus && matchesDate;
-    });
-  }, [returns, search, statusFilter, dateRange]);
-
-  const paginatedReturns = useMemo(() => {
-    const startIndex = (currentPage - 1) * itemsPerPage;
-    return filteredReturns.slice(startIndex, startIndex + itemsPerPage);
-  }, [filteredReturns, currentPage]);
+  const formattedReturns = useMemo(() => {
+    return returns.map(ret => ({
+        id: ret.return_number,
+        dbId: ret.id,
+        customer: ret.supplier_name || 'Walk-in Vendor',
+        date: new Date(ret.date).toLocaleDateString(),
+        billNo: ret.bill_number || 'N/A',
+        amount: Number(ret.grand_total),
+        status: ret.status
+    }));
+  }, [returns]);
 
   const totals = useMemo(() => {
-    return filteredReturns.reduce((acc, ret) => ({
+    return formattedReturns.reduce((acc, ret) => ({
       amount: acc.amount + ret.amount,
-      tdsAmt: acc.tdsAmt + (ret.tdsAmt || 0),
-      balanceDue: acc.balanceDue + (ret.balanceDue || 0)
-    }), { amount: 0, tdsAmt: 0, balanceDue: 0 });
-  }, [filteredReturns]);
+    }), { amount: 0 });
+  }, [formattedReturns]);
 
   const formatCurrency = (value) => {
     return new Intl.NumberFormat('en-IN', {
@@ -72,16 +68,20 @@ const PurchaseReturns = () => {
   };
 
   const handleSelectAll = () => {
-    if (selectedItems.length === filteredReturns.length) {
+    if (selectedItems.length === formattedReturns.length) {
       setSelectedItems([]);
     } else {
-      setSelectedItems(filteredReturns.map(p => p.id));
+      setSelectedItems(formattedReturns.map(p => p.id));
     }
   };
 
-  const handleSaveReturn = (newReturn) => {
-    setReturns(prev => [newReturn, ...prev]);
+  const handleSaveReturn = () => {
     setIsCreating(false);
+    dispatch(fetchPurchaseReturns({ 
+      page: 1, 
+      limit: itemsPerPage, 
+      search 
+    }));
   };
 
   if (isCreating) {
@@ -89,7 +89,7 @@ const PurchaseReturns = () => {
       <CreatePurchaseReturn 
         onSave={handleSaveReturn}
         onCancel={() => setIsCreating(false)}
-        initialReturnNumber={`DBN-2023-00${returns.length + 1}`}
+        initialReturnNumber={`DN-${Date.now().toString().slice(-4)}`}
       />
     );
   }
@@ -104,10 +104,10 @@ const PurchaseReturns = () => {
             <span className="text-slate-900 dark:text-white">Returns</span>
           </nav>
           <h1 className="text-2xl font-extrabold tracking-tight text-slate-900 dark:text-white">Purchase Returns</h1>
-          <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">{filteredReturns.length} Returns found</p>
+          <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">{totalItems} Returns found</p>
         </div>
         <div className="flex items-center gap-2">
-          <ExportOptions onExport={(type) => alert(`Exporting Returns as ${type}...`)} />
+          <ExportOptions onExport={(type) => toast.success(`Exporting as ${type}...`)} />
           <Button variant="primary" className="h-9 px-4 shadow-md shadow-primary/10" onClick={() => setIsCreating(true)}>
             <span className="material-symbols-outlined text-[18px] mr-1.5 font-bold">add_circle</span>
             Add Purchase Return
@@ -127,69 +127,69 @@ const PurchaseReturns = () => {
         placeholder="Search returns by number, vendor or bill..."
       />
 
-      <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
-        <Table>
-          <THead className="bg-slate-50/50 dark:bg-slate-800/20">
-            <TR className="border-b border-slate-100 dark:border-slate-800">
-              <TH className="w-12"><Checkbox checked={selectedItems.length === filteredReturns.length && filteredReturns.length > 0} onChange={handleSelectAll} /></TH>
-              <TH className="text-[10px] font-black uppercase tracking-widest text-slate-500 py-3 text-left">Date</TH>
-              <TH className="text-[10px] font-black uppercase tracking-widest text-slate-500 py-3 text-left">DEBIT NOTE #</TH>
-              <TH className="text-[10px] font-black uppercase tracking-widest text-slate-500 py-3 text-left">Vendor Name</TH>
-              <TH className="text-[10px] font-black uppercase tracking-widest text-slate-500 py-3 text-center">Features</TH>
-              <TH className="text-[10px] font-black uppercase tracking-widest text-slate-500 py-3 text-right">Amount</TH>
-              <TH className="text-[10px] font-black uppercase tracking-widest text-slate-500 py-3 text-right">TDS AMT</TH>
-              <TH className="text-[10px] font-black uppercase tracking-widest text-slate-500 py-3 text-right">Balance Due</TH>
-              <TH className="text-[10px] font-black uppercase tracking-widest text-slate-500 py-3 text-center">Status</TH>
-              <TH className="text-[10px] font-black uppercase tracking-widest text-slate-500 py-3 text-right">Actions</TH>
-            </TR>
-          </THead>
-          <TBody>
-            {paginatedReturns.map(ret => (
-              <TR key={ret.id} className={`hover:bg-slate-50/50 dark:hover:bg-slate-800/20 transition-all ${ret.status === 'cancelled' ? 'opacity-60' : ''}`}>
-                <TD className="w-12"><Checkbox checked={selectedItems.includes(ret.id)} onChange={() => handleSelection(ret.id)} /></TD>
-                <TD className="text-xs font-semibold text-slate-500">{ret.date}</TD>
-                <TD className={`py-4 font-bold text-sm ${ret.status === 'cancelled' ? 'text-slate-400 line-through' : 'text-primary'}`}>{ret.id}</TD>
-                <TD className="py-4 font-bold text-slate-900 dark:text-slate-100 text-sm">{ret.customer}</TD>
-                <TD className="text-center">
-                  <div className="flex justify-center gap-1">
-                    {ret.features && ret.features.map((feature, idx) => (
-                      <span key={idx} className="size-2 rounded-full bg-primary" title={feature}></span>
-                    ))}
-                    {(!ret.features || ret.features.length === 0) && <span className="text-slate-300">—</span>}
-                  </div>
-                </TD>
-                <TD className="text-right font-black text-rose-600 dark:text-rose-400 text-sm">{formatCurrency(ret.amount)}</TD>
-                <TD className="text-right text-xs font-bold text-slate-400 italic">{formatCurrency(ret.tdsAmt)}</TD>
-                <TD className="text-right font-black text-primary text-sm">{formatCurrency(ret.balanceDue)}</TD>
-                <TD className="text-center">
-                  <Badge variant={ret.status === 'confirmed' ? 'paid' : ret.status}>
-                    {ret.status.charAt(0).toUpperCase() + ret.status.slice(1)}
-                  </Badge>
-                </TD>
-                <TD className="text-right">
-                  <Dropdown 
-                    trigger={<button className="size-8 flex items-center justify-center rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-400 transition-all"><span className="material-symbols-outlined text-[18px]">more_vert</span></button>}
-                    items={[
-                      { label: 'View Details', icon: 'visibility' },
-                      { label: 'Print Debit Note', icon: 'print' },
-                      { label: 'Delete', icon: 'delete', variant: 'danger' },
-                    ]}
-                  />
-                </TD>
-              </TR>
-            ))}
-            {filteredReturns.length > 0 && (
-              <TR className="bg-slate-50/80 dark:bg-slate-900/80 font-black border-t-2 border-slate-200 dark:border-slate-700 text-sm text-right">
-                <TD className="px-6 py-4 text-left" colSpan={5}>Total</TD>
-                <TD className="px-6 py-2 py-4 text-rose-600 dark:text-rose-400">{formatCurrency(totals.amount)}</TD>
-                <TD className="px-6 py-2 py-4 text-slate-400 italic">{formatCurrency(totals.tdsAmt)}</TD>
-                <TD className="px-6 py-2 py-4 text-primary">{formatCurrency(totals.balanceDue)}</TD>
-                <TD className="px-6 py-4 text-left" colSpan={2}></TD>
-              </TR>
-            )}
-          </TBody>
-        </Table>
-        <Pagination currentPage={currentPage} totalItems={filteredReturns.length} itemsPerPage={itemsPerPage} onPageChange={setCurrentPage} />
+      <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden min-h-[300px]">
+        {loading ? (
+            <div className="p-20">
+              <Loader text="Fetching Purchase Returns..." />
+            </div>
+        ) : formattedReturns.length === 0 ? (
+          <div className="flex justify-center items-center w-full p-10">
+            <EmptyState 
+              icon="assignment_return"
+              title="No Purchase Returns"
+              description="Record debit notes here for returned goods or damaged stock."
+              action={<Button onClick={() => setIsCreating(true)}>Add Return</Button>}
+            />
+          </div>
+        ) : (
+            <Table>
+              <THead className="bg-slate-50/50 dark:bg-slate-800/20">
+                <TR className="border-b border-slate-100 dark:border-slate-800">
+                  <TH className="w-12"><Checkbox checked={selectedItems.length === formattedReturns.length && formattedReturns.length > 0} onChange={handleSelectAll} /></TH>
+                  <TH className="text-[10px] font-black uppercase tracking-widest text-slate-500 py-3 text-left">Date</TH>
+                  <TH className="text-[10px] font-black uppercase tracking-widest text-slate-500 py-3 text-left">DEBIT NOTE #</TH>
+                  <TH className="text-[10px] font-black uppercase tracking-widest text-slate-500 py-3 text-left">Vendor Name</TH>
+                  <TH className="text-[10px] font-black uppercase tracking-widest text-slate-500 py-3 text-right">Amount</TH>
+                  <TH className="text-[10px] font-black uppercase tracking-widest text-slate-500 py-3 text-center">Status</TH>
+                  <TH className="text-[10px] font-black uppercase tracking-widest text-slate-500 py-3 text-right">Actions</TH>
+                </TR>
+              </THead>
+              <TBody>
+                {formattedReturns.map(ret => (
+                  <TR key={ret.dbId} className={`hover:bg-slate-50/50 dark:hover:bg-slate-800/20 transition-all ${ret.status === 'cancelled' ? 'opacity-60' : ''}`}>
+                    <TD className="w-12"><Checkbox checked={selectedItems.includes(ret.id)} onChange={() => handleSelection(ret.id)} /></TD>
+                    <TD className="text-xs font-semibold text-slate-500">{ret.date}</TD>
+                    <TD className={`py-4 font-bold text-sm ${ret.status === 'cancelled' ? 'text-slate-400 line-through' : 'text-primary'}`}>{ret.id}</TD>
+                    <TD className="py-4 font-bold text-slate-900 dark:text-slate-100 text-sm">{ret.customer}</TD>
+                    <TD className="text-right font-black text-rose-600 dark:text-rose-400 text-sm">{formatCurrency(ret.amount)}</TD>
+                    <TD className="text-center">
+                      <Badge variant={ret.status === 'confirmed' ? 'paid' : ret.status}>
+                        {ret.status.charAt(0).toUpperCase() + ret.status.slice(1)}
+                      </Badge>
+                    </TD>
+                    <TD className="text-right">
+                      <Dropdown 
+                        trigger={<button className="size-8 flex items-center justify-center rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-400 transition-all"><span className="material-symbols-outlined text-[18px]">more_vert</span></button>}
+                        items={[
+                          { label: 'View Details', icon: 'visibility' },
+                          { label: 'Print Debit Note', icon: 'print' },
+                          { label: 'Delete', icon: 'delete', variant: 'danger' },
+                        ]}
+                      />
+                    </TD>
+                  </TR>
+                ))}
+                {formattedReturns.length > 0 && (
+                  <TR className="bg-slate-50/80 dark:bg-slate-900/80 font-black border-t-2 border-slate-200 dark:border-slate-700 text-sm text-right">
+                    <TD className="px-6 py-4 text-left" colSpan={4}>Total</TD>
+                    <TD className="px-6 py-2 py-4 text-rose-600 dark:text-rose-400">{formatCurrency(totals.amount)}</TD>
+                    <TD className="px-6 py-4 text-left" colSpan={2}></TD>
+                  </TR>
+                )}
+              </TBody>
+            </Table>
+        )}
+        <Pagination currentPage={currentPage} totalItems={totalItems} itemsPerPage={itemsPerPage} onPageChange={setCurrentPage} />
       </div>
       <BulkActionBar selectedCount={selectedItems.length} onClear={() => setSelectedItems([])} actions={[{ label: 'Bulk Print', icon: 'print' }]} />
     </div>

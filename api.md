@@ -1,99 +1,163 @@
-# NowBilling24 — API Documentation
+# GST Biller API Documentation
 
-This document lists all the prerequisite APIs for the **NowBilling24** platform. These APIs are essential for the core functionality of the SaaS billing application.
+This document provides a comprehensive overview of the available API endpoints in the GST Biller SaaS application.
 
----
+## Base URL
+The API base URL is typically: `http://localhost:5000/api` (Local Development)
 
-## 🛠️ Status Legend
-- ✅ **Implemented**: API is ready for use.
-- ⏳ **Planned**: API is defined in the roadmap but not yet implemented.
+## Authentication
 
----
+Most routes are protected by session-based authentication.
 
-## 🔐 Authentication & Profile (`/api/v1/auth`)
-| Method | Endpoint | Description | Status |
-| :--- | :--- | :--- | :--- |
-| POST | `/signup` | Create a new user account | ✅ Implemented |
-| POST | `/login` | Authenticate user and get session | ✅ Implemented |
-| GET | `/me` | Get current authenticated user details | ✅ Implemented |
-| PUT | `/update-password` | Update user password | ✅ Implemented |
+### Required Headers
+- `Cookie`: `session=[token]` (Managed by browser)
+- `x-company-id`: Required for all feature-specific routes (Invoices, Customers, Items, etc.) to ensure multi-tenant isolation.
 
 ---
 
-## 🏥 System Health (`/api/v1/health`)
-| Method | Endpoint | Description | Status |
-| :--- | :--- | :--- | :--- |
-| GET | `/` | Check if the backend server is running | ✅ Implemented |
+## Health Check
+`GET /health/`
+Returns the server status and timestamp.
 
 ---
 
-## 🏢 Business & Workspace (`/api/v1/companies`)
-| Method | Endpoint | Description | Status |
-| :--- | :--- | :--- | :--- |
-| GET | `/` | List all companies for the user | ⏳ Planned |
-| POST | `/` | Create a new company/workspace | ⏳ Planned |
-| GET | `/:id` | Get specific company details | ⏳ Planned |
-| PUT | `/:id` | Update company information | ⏳ Planned |
-| DELETE | `/:id` | Delete a company (soft delete) | ⏳ Planned |
+## 1. Authentication (`/auth`)
+
+| Endpoint | Method | Description | Auth Required |
+| :--- | :---: | :--- | :---: |
+| `/auth/signup` | `POST` | User registration | No |
+| `/auth/login` | `POST` | User login | No |
+| `/auth/logout` | `POST` | User logout | No |
+| `/auth/resend-verification` | `POST` | Resend verification email | No |
+| `/auth/me` | `GET` | Get current user profile | Yes |
+| `/auth/update-password` | `PUT` | Update user password | Yes |
 
 ---
 
-## 👥 Parties (Customers & Suppliers) (`/api/v1/parties`)
-| Method | Endpoint | Description | Status |
-| :--- | :--- | :--- | :--- |
-| GET | `/` | List all parties (customers/suppliers) | ⏳ Planned |
-| POST | `/` | Add a new party | ⏳ Planned |
-| GET | `/:id` | Get party details and ledger summary | ⏳ Planned |
-| PUT | `/:id` | Update party information | ⏳ Planned |
-| DELETE | `/:id` | Remove a party | ⏳ Planned |
+## 2. Companies (`/companies`)
+
+Prefix: `/companies`
+
+| Endpoint | Method | Description | Auth Required |
+| :--- | :---: | :--- | :---: |
+| `/companies/create` | `POST` | Create a new company | Yes |
+| `/companies/get` | `GET` | List all companies owned by the user | Yes |
+| `/companies/get/:id` | `GET` | Get detailed information for a company | Yes (x-company-id) |
+| `/companies/:id` | `PATCH` | Update company information | Yes (x-company-id) |
 
 ---
 
-## 📦 Inventory & Items (`/api/v1/items`)
-| Method | Endpoint | Description | Status |
-| :--- | :--- | :--- | :--- |
-| GET | `/` | List all inventory items/services | ⏳ Planned |
-| POST | `/` | Create a new item | ⏳ Planned |
-| GET | `/:id` | Get item details and stock levels | ⏳ Planned |
-| PUT | `/:id` | Update item details | ⏳ Planned |
-| DELETE | `/:id` | Delete an item | ⏳ Planned |
+## 3. Customers & Suppliers
+
+### Customers (`/customer`)
+Prefix: `/customer`
+
+| Endpoint | Method | Description | Auth Required |
+| :--- | :---: | :--- | :---: |
+| `/customer/create` | `POST` | Add a new customer | Yes (x-company-id) |
+| `/customer/get` | `GET` | List all customers | Yes (x-company-id) |
+| `/customer/get/:id` | `GET` | Get customer details by ID | Yes (x-company-id) |
+
+### Suppliers (`/supplier`)
+Prefix: `/supplier`
+
+| Endpoint | Method | Description | Auth Required |
+| :--- | :---: | :--- | :---: |
+| `/supplier/create` | `POST` | Add a new supplier | Yes (x-company-id) |
+| `/supplier/get` | `GET` | List all suppliers | Yes (x-company-id) |
 
 ---
 
-## 💰 Sales Transactions (`/api/v1/sales`)
-| Method | Endpoint | Description | Status |
-| :--- | :--- | :--- | :--- |
-| GET | `/invoices` | List all sales invoices | ⏳ Planned |
-| POST | `/invoices` | Create a new GST invoice | ⏳ Planned |
-| GET | `/estimates` | List all quotes/estimates | ⏳ Planned |
-| POST | `/estimates` | Create a new estimate | ⏳ Planned |
-| GET | `/orders` | List sales orders | ⏳ Planned |
-| POST | `/orders` | Create a new sales order | ⏳ Planned |
+## 4. Items & Inventory (`/items`)
+
+Prefix: `/items`
+
+| Endpoint | Method | Description | Auth Required |
+| :--- | :---: | :--- | :---: |
+| `/items/add` | `POST` | Create a new item/product | Yes (x-company-id) |
+| `/items/get` | `GET` | List all items | Yes (x-company-id) |
+| `/items/category/add` | `POST` | Add item category | Yes (x-company-id) |
+| `/items/category/get` | `GET` | List categories | Yes (x-company-id) |
+| `/items/brand/add` | `POST` | Add brand | Yes (x-company-id) |
+| `/items/brand/get` | `GET` | List brands | Yes (x-company-id) |
+| `/items/unit/add` | `POST` | Add measurement unit | Yes (x-company-id) |
+| `/items/unit/get` | `GET` | List units | Yes (x-company-id) |
+| `/items/model/add` | `POST` | Add item model | Yes (x-company-id) |
+| `/items/model/get` | `GET` | List models | Yes (x-company-id) |
 
 ---
 
-## 🛒 Purchase Transactions (`/api/v1/purchases`)
-| Method | Endpoint | Description | Status |
-| :--- | :--- | :--- | :--- |
-| GET | `/bills` | List all purchase bills | ⏳ Planned |
-| POST | `/bills` | Record a new purchase bill | ⏳ Planned |
-| GET | `/orders` | List purchase orders | ⏳ Planned |
-| POST | `/orders` | Create a new purchase order | ⏳ Planned |
+## 5. Invoices & Sales (`/invoices`)
+
+Prefix: `/invoices`
+
+| Endpoint | Method | Description | Auth Required |
+| :--- | :---: | :--- | :---: |
+| `/invoices/` | `POST` | Create a new invoice | Yes (x-company-id) |
+| `/invoices/get` | `GET` | List all invoices | Yes (x-company-id) |
 
 ---
 
-## 🏦 Finance & Banking (`/api/v1/finance`)
-| Method | Endpoint | Description | Status |
-| :--- | :--- | :--- | :--- |
-| GET | `/accounts` | List cash and bank accounts | ⏳ Planned |
-| POST | `/accounts` | Add a new bank/cash account | ⏳ Planned |
-| GET | `/transactions` | List all ledger transactions | ⏳ Planned |
-| POST | `/transactions` | Record a deposit/withdrawal/transfer | ⏳ Planned |
+## 6. Purchases (`/purchases`)
+
+Prefix: `/purchases`
+
+### Purchase Bills
+| Endpoint | Method | Description | Auth Required |
+| :--- | :---: | :--- | :---: |
+| `/purchases/bills` | `POST` | Add a purchase bill | Yes (x-company-id) |
+| `/purchases/bills` | `GET` | List purchase bills | Yes (x-company-id) |
+| `/purchases/bills/:id` | `GET` | Get purchase bill by ID | Yes (x-company-id) |
+
+### Purchase Orders
+| Endpoint | Method | Description | Auth Required |
+| :--- | :---: | :--- | :---: |
+| `/purchases/orders` | `POST` | Add a purchase order | Yes (x-company-id) |
+| `/purchases/orders` | `GET` | List purchase orders | Yes (x-company-id) |
+
+### Purchase Returns (Debit Notes)
+| Endpoint | Method | Description | Auth Required |
+| :--- | :---: | :--- | :---: |
+| `/purchases/returns` | `POST` | Add a purchase return | Yes (x-company-id) |
+| `/purchases/returns` | `GET` | List purchase returns | Yes (x-company-id) |
 
 ---
 
-## ⚙️ Settings & Configuration (`/api/v1/settings`)
-| Method | Endpoint | Description | Status |
-| :--- | :--- | :--- | :--- |
-| GET | `/` | Get company settings and preferences | ⏳ Planned |
-| PUT | `/` | Update settings (invoice prefix, tax defaults) | ⏳ Planned |
+## 7. Ledger & Financials
+
+### Ledger (`/ledger`)
+Prefix: `/ledger`
+
+| Endpoint | Method | Description | Auth Required |
+| :--- | :---: | :--- | :---: |
+| `/ledger/` | `GET` | Get transaction ledger | Yes (x-company-id) |
+
+### Ledger Accounts (`/ledger-accounts`)
+Prefix: `/ledger-accounts`
+
+| Endpoint | Method | Description | Auth Required |
+| :--- | :---: | :--- | :---: |
+| `/ledger-accounts/` | `GET` | List all ledger accounts | Yes (x-company-id) |
+| `/ledger-accounts/:accountId` | `GET` | Get details for specific account | Yes (x-company-id) |
+
+### Accounts (`/accounts`)
+Prefix: `/accounts` (External Bank/Cash accounts)
+
+| Endpoint | Method | Description | Auth Required |
+| :--- | :---: | :--- | :---: |
+| `/accounts/create` | `POST` | Create bank/cash account | Yes (x-company-id) |
+| `/accounts/get` | `GET` | List accounts | Yes (x-company-id) |
+| `/accounts/get/:id` | `GET` | Get account by ID | Yes (x-company-id) |
+| `/accounts/:id` | `PATCH` | Update account | Yes (x-company-id) |
+| `/accounts/:id` | `DELETE` | Delete account | Yes (x-company-id) |
+
+---
+
+## 8. Payments (`/payments`)
+
+Prefix: `/payments`
+
+| Endpoint | Method | Description | Auth Required |
+| :--- | :---: | :--- | :---: |
+| `/payments/create` | `POST` | Record a payment (In/Out) | Yes (x-company-id) |
+| `/payments/get` | `GET` | List payments | Yes (x-company-id) |

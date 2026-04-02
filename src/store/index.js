@@ -8,6 +8,8 @@ import invoiceReducer from './slices/invoiceSlice';
 import ledgerReducer from './slices/ledgerSlice';
 import accountReducer from './slices/accountSlice';
 import paymentReducer from './slices/paymentSlice';
+import purchaseReducer from './slices/purchaseSlice';
+
 
 export const store = configureStore({
   reducer: {
@@ -20,7 +22,9 @@ export const store = configureStore({
     ledger: ledgerReducer,
     accounts: accountReducer,
     payments: paymentReducer,
+    purchase: purchaseReducer,
   },
+
 });
 
 export default store;

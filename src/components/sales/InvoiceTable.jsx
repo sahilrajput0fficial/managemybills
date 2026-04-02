@@ -11,7 +11,18 @@ import { selectActiveCompany } from '../../store/slices/companySlice';
 import { generateInvoicePDF } from '../../utils/pdfGenerator';
 import InvoiceDocument from '../sales/InvoiceDocument';
 
-const InvoiceTable = ({ invoices, selectedInvoices, onSelectionChange, onToggleAll, setIsNewInvoiceModalOpen, totals }) => {
+const InvoiceTable = ({ 
+  invoices, 
+  selectedInvoices, 
+  onSelectionChange, 
+  onToggleAll, 
+  setIsNewInvoiceModalOpen, 
+  totals,
+  emptyTitle = "No Invoices Found",
+  emptyDescription = "Create a new invoice to get started.",
+  emptyActionLabel = "Create Invoice",
+  onEmptyAction
+}) => {
   const isAllSelected = invoices.length > 0 && selectedInvoices.length === invoices.length;
   const activeCompany = useSelector(selectActiveCompany);
   const [isGeneratingPDF, setIsGeneratingPDF] = useState(false);
@@ -64,15 +75,17 @@ const InvoiceTable = ({ invoices, selectedInvoices, onSelectionChange, onToggleA
         <div className="flex justify-center items-center w-full">
           <EmptyState
             icon="receipt_long"
-            title="No Invoices Found"
-            description="Create a new invoice to get started."
+            title={emptyTitle}
+            description={emptyDescription}
             action={
-              <Button
-                variant="outline"
-                onClick={() => setIsNewInvoiceModalOpen(true)}
-              >
-                Create Invoice
-              </Button>
+              (emptyActionLabel || onEmptyAction) && (
+                <Button
+                  variant="outline"
+                  onClick={onEmptyAction || (() => setIsNewInvoiceModalOpen?.(true))}
+                >
+                  {emptyActionLabel}
+                </Button>
+              )
             }
           />
         </div>

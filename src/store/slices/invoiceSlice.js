@@ -5,7 +5,7 @@ export const fetchInvoices = createAsyncThunk(
     'invoices/fetchInvoices',
     async ({ page = 1, limit = 10, companyId, search = '', partyId = '' }, { rejectWithValue }) => {
         try {
-            const response = await invoiceService.getInvoices(page, limit, companyId, search, partyId);
+            const response = await invoiceService.getInvoices(page, limit, search, partyId);
             return { ...response, currentPage: page };
         } catch (err) {
             return rejectWithValue(err.response?.data?.message || err.message || 'Failed to fetch invoices');

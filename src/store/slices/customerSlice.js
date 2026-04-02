@@ -8,7 +8,7 @@ export const fetchCustomers = createAsyncThunk(
       return { items: [], totalItems: 0, currentPage: page };
     }
     try {
-      const result = await customerService.getCustomers(page, limit, companyId, search);
+      const result = await customerService.getCustomers(page, limit, search);
       const mappedData = Array.isArray(result) ? result : (result.data || []);
 
       const uiReadyData = mappedData.map(dbCust => ({

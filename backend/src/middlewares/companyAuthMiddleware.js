@@ -7,12 +7,20 @@ import pool from "../config/db.js";
 const companyAuthMiddleware = async (req, res, next) => {
     try {
         // 1. Extract companyId from various possible locations
-        const companyId = req.params?.companyId || req.params?.id || req.params?.company_id || req.body?.company_id || req.body?.companyId || req.query?.companyId || req.headers?.['company-id'];
-        console.log(companyId);
+        // Priority: Header > Explicit Params > Body > Query
+        const companyId = 
+            req.headers["x-company-id"] || 
+            req.params?.companyId || 
+            req.params?.company_id || 
+            req.body?.company_id || 
+            req.body?.companyId || 
+            req.query?.companyId || 
+            req.query?.company_id;
+        
         if (!companyId) {
-            // If No companyId is provided, we might be in a route that doesn't need it (like creating a new company)
-            // or it's a generic request. If the route is protected by this middleware, we expect a companyId.
-            return next();
+            const error = new Error("Company ID is required.");
+            error.statusCode = 400;
+            throw error;
         }
 
         // 2. Validate UUID format before querying (optional but good practice)

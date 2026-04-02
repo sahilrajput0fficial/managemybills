@@ -1,4 +1,7 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
+import { useDispatch, useSelector } from 'react-redux';
+import { fetchPurchaseBills } from '../store/slices/purchaseSlice';
+import { selectActiveCompany } from '../store/slices/companySlice';
 import Button from '../components/ui/Button';
 import SalesFilters from '../components/sales/SalesFilters';
 import InvoiceTable from '../components/sales/InvoiceTable';
@@ -6,86 +9,96 @@ import BulkActionBar from '../components/ui/BulkActionBar';
 import Pagination from '../components/ui/Pagination';
 import ExportOptions from '../components/ui/ExportOptions';
 import CreatePurchaseBill from './CreatePurchaseBill';
+import Loader from '../components/ui/Loader';
+import { toast } from 'react-hot-toast';
 
 const PurchaseBills = () => {
+  const dispatch = useDispatch();
+  const activeCompany = useSelector(selectActiveCompany);
+  const { items: bills = [], totalItems, loading, error } = useSelector(state => state.purchase.bills);
+
   const [selectedBills, setSelectedBills] = useState([]);
   const [currentPage, setCurrentPage] = useState(1);
-  const itemsPerPage = 5;
+  const itemsPerPage = 10;
 
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('All');
   const [dateRange, setDateRange] = useState({ start: '', end: '' });
   const [isCreating, setIsCreating] = useState(false);
 
-  const initialBills = [
-    { id: 'BILL-2023-001', customer: 'Wholesale Depot', date: 'Oct 12, 2023', dueDate: 'Nov 12, 2023', amount: 12000.00, tdsAmt: 240.00, balanceDue: 11760.00, status: 'paid' },
-    { id: 'BILL-2023-002', customer: 'Global Logistics', date: 'Sep 15, 2023', dueDate: 'Oct 15, 2023', amount: 45500.00, tdsAmt: 910.00, balanceDue: 44590.00, status: 'overdue' },
-    { id: 'BILL-2023-003', customer: 'Prime Manufacturing', date: 'Oct 18, 2023', dueDate: 'Nov 18, 2023', amount: 8900.00, tdsAmt: 178.00, balanceDue: 8722.00, status: 'confirmed' },
-    { id: 'BILL-2023-004', customer: 'Tech Spares Ltd', date: 'Oct 20, 2023', dueDate: 'Nov 20, 2023', amount: 21000.00, tdsAmt: 420.00, balanceDue: 20580.00, status: 'draft' },
-    { id: 'BILL-2023-005', customer: 'Metro Hardware', date: 'Oct 05, 2023', dueDate: 'Nov 05, 2023', amount: 5000.00, tdsAmt: 100.00, balanceDue: 4900.00, status: 'cancelled' },
-  ];
-
-  const [bills, setBills] = useState(initialBills);
-
-  const filteredBills = useMemo(() => {
-    return bills.filter(bill => {
-      const matchesSearch = bill.id.toLowerCase().includes(search.toLowerCase()) ||
-        bill.customer.toLowerCase().includes(search.toLowerCase());
-      const matchesStatus = statusFilter === 'All' || bill.status.toLowerCase() === statusFilter.toLowerCase();
-      
-      let matchesDate = true;
-      if (dateRange.start || dateRange.end) {
-        const billDate = new Date(bill.date).getTime();
-        const start = dateRange.start ? new Date(dateRange.start).getTime() : 0;
-        const end = dateRange.end ? new Date(dateRange.end).getTime() : Infinity;
-        matchesDate = billDate >= start && billDate <= end;
-      }
-
-      return matchesSearch && matchesStatus && matchesDate;
-    });
-  }, [bills, search, statusFilter, dateRange]);
+  useEffect(() => {
+    if (activeCompany) {
+      dispatch(fetchPurchaseBills({ 
+        page: currentPage, 
+        limit: itemsPerPage, 
+        search, 
+        companyId: activeCompany.id || activeCompany._id ,
+        supplierId : ''
+      }));
+    }
+  }, [dispatch, activeCompany, currentPage, search]);
 
   const totals = useMemo(() => {
-    return filteredBills.reduce((acc, bill) => ({
-      amount: acc.amount + bill.amount,
-      tdsAmt: acc.tdsAmt + bill.tdsAmt,
-      balanceDue: acc.balanceDue + bill.balanceDue
+    return bills.reduce((acc, bill) => ({
+      amount: acc.amount + (Number(bill.grand_total) || 0),
+      tdsAmt: acc.tdsAmt + (Number(bill.tds_amount) || 0),
+      balanceDue: acc.balanceDue + (Number(bill.balance_due) || 0)
     }), { amount: 0, tdsAmt: 0, balanceDue: 0 });
-  }, [filteredBills]);
+  }, [bills]);
 
-  const paginatedBills = useMemo(() => {
-    const startIndex = (currentPage - 1) * itemsPerPage;
-    return filteredBills.slice(startIndex, startIndex + itemsPerPage);
-  }, [filteredBills, currentPage]);
+  const formattedBills = useMemo(() => {
+    return bills.map(bill => ({
+        id: bill.id,
+        invoice_number: bill.bill_number,
+        customer_name: bill.supplier_name || 'Walk-in Vendor',
+        date: bill.date,
+        due_date: bill.due_date,
+        grand_total: Number(bill.grand_total) || 0,
+        tds_amount: Number(bill.tds_amount) || 0,
+        balance_due: Number(bill.balance_due) || 0,
+        status: (Number(bill.balance_due) || 0) <= 0 ? 'paid' : (new Date(bill.due_date) < new Date() ? 'overdue' : 'confirmed')
+    }));
+  }, [bills]);
 
   const handleSelectionChange = (id) => {
     setSelectedBills(prev => prev.includes(id) ? prev.filter(item => item !== id) : [...prev, id]);
   };
 
   const handleToggleAll = () => {
-    if (selectedBills.length === paginatedBills.length) {
+    if (selectedBills.length === formattedBills.length) {
       setSelectedBills([]);
     } else {
-      setSelectedBills(paginatedBills.map(bill => bill.id));
+      setSelectedBills(formattedBills.map(bill => bill.id));
     }
   };
 
   const handleExport = (format = 'csv') => {
-    const targetCount = selectedBills.length || filteredBills.length;
-    alert(`Generating ${format.toUpperCase()} export for ${targetCount} bills...`);
+    toast.success(`Exporting ${format.toUpperCase()}...`);
   };
 
-  const handleSaveBill = (newBill) => {
-    setBills(prev => [newBill, ...prev]);
+  const handleSaveBill = () => {
     setIsCreating(false);
+    dispatch(fetchPurchaseBills({ 
+      page: 1, 
+      limit: itemsPerPage, 
+      search, 
+      companyId: activeCompany.id || activeCompany._id 
+    }));
   };
 
   if (isCreating) {
+    const lastBillNum = bills.reduce((max, bill) => {
+      const parts = (bill.bill_number || '').split('-');
+      const num = parseInt(parts[parts.length - 1]) || 0;
+      return Math.max(max, num);
+    }, 0);
+    const nextBillId = `PB-${new Date().getFullYear()}-${(lastBillNum + 1).toString().padStart(4, '0')}`;
+
     return (
       <CreatePurchaseBill 
         onSave={handleSaveBill}
         onCancel={() => setIsCreating(false)}
-        initialBillNumber={`BILL-2023-00${bills.length + 1}`}
+        initialBillNumber={nextBillId}
       />
     );
   }
@@ -128,21 +141,30 @@ const PurchaseBills = () => {
         onClear={() => setSelectedBills([])}
         actions={[
           { label: 'Export CSV', icon: 'download', onClick: () => handleExport('csv') },
-          { label: 'Delete Selected', icon: 'delete', variant: 'danger', onClick: () => console.log('Delete', selectedBills) },
         ]}
       />
 
       <div className="flex flex-col bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 shadow-sm overflow-hidden transition-colors duration-300">
-        <InvoiceTable
-          invoices={paginatedBills}
-          selectedInvoices={selectedBills}
-          onSelectionChange={handleSelectionChange}
-          onToggleAll={handleToggleAll}
-          totals={totals}
-        />
+        {loading ? (
+            <div className="p-20">
+              <Loader text="Fetching Purchase Bills..." />
+            </div>
+        ) : (
+            <InvoiceTable
+                invoices={formattedBills}
+                selectedInvoices={selectedBills}
+                onSelectionChange={handleSelectionChange}
+                onToggleAll={handleToggleAll}
+                totals={totals}
+                emptyTitle="No Purchase Bills Found"
+                emptyDescription="Record your first vendor bill to track inventory stock and supplier balances."
+                emptyActionLabel="New Purchase Bill"
+                onEmptyAction={() => setIsCreating(true)}
+            />
+        )}
         <Pagination 
           currentPage={currentPage}
-          totalItems={filteredBills.length}
+          totalItems={totalItems}
           itemsPerPage={itemsPerPage}
           onPageChange={setCurrentPage}
         />

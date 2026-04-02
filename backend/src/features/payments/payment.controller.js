@@ -13,13 +13,15 @@ export const getPayments = async (req, res) => {
             });
         }
 
-        const { page, limit, search } = req.query;
+        const { page, limit, search, partyId, type } = req.query;
 
         const data = await paymentService.getPayments({
             companyId,
             page: parseInt(page) || 1,
             limit: parseInt(limit) || 10,
-            search: search || ''
+            search: search || '',
+            partyId: partyId || '',
+            type: type || ''
         });
 
         console.log("getPayments: Success. Items found:", data.items.length);

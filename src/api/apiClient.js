@@ -11,6 +11,10 @@ const apiClient = axios.create({
 apiClient.interceptors.request.use(
     (config) => {
         config.withCredentials = true; // Crucial for cookies
+        const companyId = localStorage.getItem('activeCompanyId');
+        if (companyId) {
+            config.headers['x-company-id'] = companyId;
+        }
         return config;
     },
     (error) => {

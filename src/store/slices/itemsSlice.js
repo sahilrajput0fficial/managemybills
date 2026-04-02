@@ -7,7 +7,7 @@ export const fetchCategories = createAsyncThunk(
         try {
             const companyId = typeof arg === 'string' ? arg : arg.companyId;
             const { page = 1, limit = 10, search = '' } = typeof arg === 'object' ? arg : {};
-            const response = await itemsService.getCategories(page, limit, companyId, search);
+            const response = await itemsService.getCategories(page, limit, search);
             return { ...response, currentPage: page };
         } catch (err) {
             return rejectWithValue(err.response?.data?.message || err.message || 'Failed to fetch categories');
@@ -33,7 +33,7 @@ export const fetchBrands = createAsyncThunk(
         try {
             const companyId = typeof arg === 'string' ? arg : arg.companyId;
             const { page = 1, limit = 10, search = '' } = typeof arg === 'object' ? arg : {};
-            const response = await itemsService.getBrands(page, limit, companyId, search);
+            const response = await itemsService.getBrands(page, limit, search);
             return { ...response, currentPage: page };
         } catch (err) {
             return rejectWithValue(err.response?.data?.message || err.message || 'Failed to fetch brands');
@@ -59,7 +59,7 @@ export const fetchUnits = createAsyncThunk(
         try {
             const companyId = typeof arg === 'string' ? arg : arg.companyId;
             const { page = 1, limit = 10, search = '' } = typeof arg === 'object' ? arg : {};
-            const response = await itemsService.getUnits(page, limit, companyId, search);
+            const response = await itemsService.getUnits(page, limit, search);
             return { ...response, currentPage: page };
         } catch (err) {
             return rejectWithValue(err.response?.data?.message || err.message || 'Failed to fetch units');
@@ -85,7 +85,7 @@ export const fetchModels = createAsyncThunk(
         try {
             const companyId = typeof arg === 'string' ? arg : arg.companyId;
             const { page = 1, limit = 10, search = '' } = typeof arg === 'object' ? arg : {};
-            const response = await itemsService.getModels(page, limit, companyId, search);
+            const response = await itemsService.getModels(page, limit, search);
             return { ...response, currentPage: page };
         } catch (err) {
             return rejectWithValue(err.response?.data?.message || err.message || 'Failed to fetch models');
@@ -111,7 +111,7 @@ export const fetchItems = createAsyncThunk(
         try {
             const companyId = typeof arg === 'string' ? arg : arg.companyId;
             const { page = 1, limit = 10, search = '' } = typeof arg === 'object' ? arg : {};
-            const response = await itemsService.getItems(page, limit, companyId, search);
+            const response = await itemsService.getItems(page, limit, search);
             return { ...response, currentPage: page };
         } catch (err) {
             return rejectWithValue(err.response?.data?.message || err.message || 'Failed to fetch items');

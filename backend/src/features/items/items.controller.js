@@ -34,7 +34,10 @@ export const getItemsController = async (req, res, next) => {
 
 export const addCategoryController = async (req, res, next) => {
     try {
-        const result = await addCategory(req.body);
+        const result = await addCategory({
+            ...req.body,
+            company_id: req.currentCompanyId
+        });
         res.status(200).json({
             success: true,
             message: "Category added successfully",
@@ -64,7 +67,10 @@ export const getCategoriesController = async (req, res, next) => {
 
 export const addBrandController = async (req, res, next) => {
     try {
-        const result = await addBrand(req.body);
+        const result = await addBrand({
+            ...req.body,
+            company_id: req.currentCompanyId
+        });
         res.status(200).json({
             success: true,
             message: "Brand added successfully",
@@ -93,7 +99,10 @@ export const getBrandsController = async (req, res, next) => {
 
 export const addUnitController = async (req, res, next) => {
     try {
-        const result = await addUnit(req.body);
+        const result = await addUnit({
+            ...req.body,
+            company_id: req.currentCompanyId
+        });
         res.status(200).json({
             success: true,
             message: "Unit added successfully",
@@ -122,7 +131,10 @@ export const getUnitsController = async (req, res, next) => {
 
 export const addModelController = async (req, res, next) => {
     try {
-        const result = await addModel(req.body);
+        const result = await addModel({
+            ...req.body,
+            company_id: req.currentCompanyId
+        });
         res.status(200).json({
             success: true,
             message: "Model added successfully",

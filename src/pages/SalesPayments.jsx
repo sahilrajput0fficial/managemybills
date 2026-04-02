@@ -31,7 +31,7 @@ const SalesPayments = () => {
     if (activeCompany) {
       const companyId = activeCompany.id || activeCompany._id;
       if (companyId !== 'default') {
-        dispatch(fetchPayments({ companyId, page: currentPage, limit: itemsPerPage, search }));
+        dispatch(fetchPayments({ companyId, page: currentPage, limit: itemsPerPage, search, type: 'In' }));
       }
     }
   }, [dispatch, activeCompany, currentPage, search]);

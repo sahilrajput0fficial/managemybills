@@ -27,7 +27,8 @@ export async function EntryPayment(client, paymentData) {
             notes,
             invoiceId,
             createdBy,
-            ledgerTxnId // optional, if already created (e.g. from invoices.services.js)
+            ledgerTxnId, // optional, if already created (e.g. from invoices.services.js)
+            isOutgoing // flag to distinguish Receipt (Payment In) vs Payment Made (Payment Out)
         } = paymentData;
 
         let finalLedgerTxnId = ledgerTxnId;
@@ -38,11 +39,11 @@ export async function EntryPayment(client, paymentData) {
                 company_id: companyId,
                 party_id: partyId,
                 date: date || new Date(),
-                voucher_type: 'Payment',
+                voucher_type: isOutgoing ? 'Payment Out' : 'Payment',
                 voucher_number: referenceNumber,
-                debit: 0,
-                credit: amount,
-                remarks: notes || `Payment received: ${referenceNumber}`,
+                debit: isOutgoing ? amount : 0,
+                credit: isOutgoing ? 0 : amount,
+                remarks: notes || `Payment ${isOutgoing ? 'made' : 'received'}: ${referenceNumber}`,
                 created_by: createdBy
             });
             finalLedgerTxnId = ledgerEntry.id;
@@ -52,36 +53,41 @@ export async function EntryPayment(client, paymentData) {
         const query = `
             INSERT INTO payments (
                 company_id, party_id, account_id, reference_number, date, 
-                amount, payment_method, notes, invoice_id, ledger_txn_id, created_by
-            ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+                amount, payment_method, notes, invoice_id, ledger_txn_id, created_by, type
+            ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
             RETURNING *
         `;
 
         const values = [
             companyId, partyId, accountId, referenceNumber, date, 
-            amount, paymentMethod, notes, invoiceId, finalLedgerTxnId, createdBy
+            amount, paymentMethod, notes, invoiceId, finalLedgerTxnId, createdBy,
+            isOutgoing ? 'Out' : 'In'
         ];
         const result = await db.query(query, values);
 
         // 3. Update Invoice Balance if Linked
         if (invoiceId) {
+            // Note: If isOutgoing is true (e.g. Purchase Bill payment), we reduce the bill balance.
+            // If isOutgoing is false (Receipt), we reduce the invoice balance.
+            // In both cases, "paying" reduces balance.
             await updateInvoiceBalance(db, invoiceId, amount);
         }
 
         // 4. Update Account Balance if Account Selected
         if (accountId) {
-            await updateAccountBalance(db, accountId, amount);
+            const updateAmount = isOutgoing ? -Math.abs(amount) : Math.abs(amount);
+            await updateAccountBalance(db, accountId, updateAmount);
 
             // 5. Register in ledger_transactions_account (Account Ledger)
             await addLedgerAccountEntry(db, {
                 company_id: companyId,
                 cash_bank_account_id: accountId,
                 date: date || new Date(),
-                type: amount >= 0 ? 'Deposit' : 'Withdrawal',
+                type: isOutgoing ? 'Withdrawal' : 'Deposit',
                 amount: Math.abs(amount),
                 reference: referenceNumber,
                 party_id: partyId,
-                remarks: notes || `Payment ${amount >= 0 ? 'received' : 'made'}: ${referenceNumber}`,
+                remarks: notes || `Payment ${isOutgoing ? 'made' : 'received'}: ${referenceNumber}`,
                 created_by: createdBy
             });
         }
@@ -100,29 +106,49 @@ export async function EntryPayment(client, paymentData) {
 /**
  * Get payments with pagination and search
  */
-export async function getPayments({ companyId, page = 1, limit = 10, search = '' }) {
+export async function getPayments({ companyId, page = 1, limit = 10, search = '', partyId = '', type = '' }) {
     const offset = (page - 1) * limit;
     
-    // Total count query
-    const totalResult = await pool.query(
-        'SELECT COUNT(*) FROM payments WHERE company_id = $1 AND (reference_number ILIKE $2 OR notes ILIKE $2)',
-        [companyId, `%${search}%`]
-    );
-
-    // Data query with joins - FIXED table name from customers to parties
-    const itemsResult = await pool.query(`
+    let totalQuery = 'SELECT COUNT(*) FROM payments WHERE company_id = $1 AND (reference_number ILIKE $2 OR notes ILIKE $2)';
+    let dataQuery = `
         SELECT 
             p.*,
             c.name as party_name,
-            a.name as account_name
+            a.name as account_name,
+            inv.invoice_number as linked_invoice_number,
+            pb.bill_number as linked_bill_number
         FROM payments p
         LEFT JOIN parties c ON p.party_id = c.id
         LEFT JOIN accounts a ON p.account_id = a.id
+        LEFT JOIN invoices inv ON p.invoice_id = inv.id
+        LEFT JOIN purchase_bills pb ON p.invoice_id = pb.id
         WHERE p.company_id = $1 
         AND (p.reference_number ILIKE $2 OR p.notes ILIKE $2)
-        ORDER BY p.date DESC, p.created_at DESC
-        LIMIT $3 OFFSET $4
-    `, [companyId, `%${search}%`, limit, offset]);
+    `;
+    const params = [companyId, `%${search}%`];
+    let paramCount = 2;
+
+    if (partyId) {
+        paramCount++;
+        totalQuery += ` AND party_id = $${paramCount}`;
+        dataQuery += ` AND p.party_id = $${paramCount}`;
+        params.push(partyId);
+    }
+
+    if (type) {
+        paramCount++;
+        totalQuery += ` AND type = $${paramCount}`;
+        dataQuery += ` AND p.type = $${paramCount}`;
+        params.push(type);
+    }
+
+    dataQuery += ` ORDER BY p.date DESC, p.created_at DESC LIMIT $${paramCount + 1} OFFSET $${paramCount + 2}`;
+    
+    // Total count query
+    const totalResult = await pool.query(totalQuery, params);
+
+    // Data query with joins
+    const itemsResult = await pool.query(dataQuery, [...params, limit, offset]);
 
     return {
         items: itemsResult.rows,
