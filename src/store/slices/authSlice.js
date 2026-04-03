@@ -18,13 +18,13 @@ export const checkUserSession = createAsyncThunk(
 
 export const login = createAsyncThunk(
   'auth/login',
-  async ({ email, password }, { dispatch, rejectWithValue }) => {
+  async ({ email, password }, { rejectWithValue }) => {
     try {
       const res = await apiClient.post('/auth/login', { email, password });
-      if (res.data.success) {
-        // Re-fetch user details after login to ensure session is correctly updated
-        const userRes = await dispatch(checkUserSession()).unwrap();
-        return userRes;
+      // Use the user data from the login response directly — no second /auth/me call needed.
+      // checkUserSession() is already called on app startup in AppContent.
+      if (res.data.success && res.data.user) {
+        return res.data.user;
       }
       return null;
     } catch (err) {

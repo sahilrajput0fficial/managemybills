@@ -1,12 +1,19 @@
 import { createSlice, createAsyncThunk } from '@reduxjs/toolkit';
 import salesOrderService from '../../features/sales_orders/services/salesOrderService';
 
+const CACHE_TTL = 60 * 1000; // 60 seconds
+
 export const fetchSalesOrders = createAsyncThunk(
   'salesOrders/fetchSalesOrders',
-  async ({ page = 1, limit = 10, search = '' }, { rejectWithValue }) => {
+  async ({ page = 1, limit = 10, search = '', force = false }, { getState, rejectWithValue }) => {
+    const { lastFetched, lastSearch, lastPage } = getState().salesOrders;
+    if (!force && lastFetched && Date.now() - lastFetched < CACHE_TTL
+        && lastSearch === search && lastPage === page) {
+      return null; // cache hit
+    }
     try {
       const response = await salesOrderService.getAll({ page, limit, search });
-      return { ...response, currentPage: page };
+      return { ...response, currentPage: page, search };
     } catch (err) {
       return rejectWithValue(err.response?.data?.message || err.message || 'Failed to fetch sales orders');
     }
@@ -31,6 +38,9 @@ const initialState = {
   currentPage: 1,
   loading: false,
   error: null,
+  lastFetched: null,
+  lastSearch: '',
+  lastPage: 1,
 };
 
 const salesOrderSlice = createSlice({
@@ -39,7 +49,10 @@ const salesOrderSlice = createSlice({
   reducers: {
     clearError: (state) => {
       state.error = null;
-    }
+    },
+    invalidateSalesOrderCache: (state) => {
+      state.lastFetched = null;
+    },
   },
   extraReducers: (builder) => {
     builder
@@ -48,9 +61,13 @@ const salesOrderSlice = createSlice({
       })
       .addCase(fetchSalesOrders.fulfilled, (state, action) => {
         state.loading = false;
+        if (action.payload === null) return; // cache hit
         state.orders = action.payload.items;
         state.totalOrders = action.payload.totalCount;
         state.currentPage = action.payload.currentPage;
+        state.lastFetched = Date.now();
+        state.lastSearch = action.payload.search;
+        state.lastPage = action.payload.currentPage;
       })
       .addCase(fetchSalesOrders.rejected, (state, action) => {
         state.loading = false;
@@ -63,6 +80,7 @@ const salesOrderSlice = createSlice({
         state.loading = false;
         state.orders.unshift(action.payload);
         state.totalOrders++;
+        state.lastFetched = null; // invalidate
       })
       .addCase(addSalesOrder.rejected, (state, action) => {
         state.loading = false;
@@ -71,6 +89,5 @@ const salesOrderSlice = createSlice({
   },
 });
 
-export const { clearError } = salesOrderSlice.actions;
+export const { clearError, invalidateSalesOrderCache } = salesOrderSlice.actions;
 export default salesOrderSlice.reducer;
-

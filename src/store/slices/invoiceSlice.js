@@ -1,12 +1,20 @@
 import { createSlice, createAsyncThunk } from '@reduxjs/toolkit';
 import { invoiceService } from '../../features/invoices/services/invoiceService';
 
+const CACHE_TTL = 60 * 1000; // 60 seconds
+
 export const fetchInvoices = createAsyncThunk(
     'invoices/fetchInvoices',
-    async ({ page = 1, limit = 10, companyId, search = '', partyId = '' }, { rejectWithValue }) => {
+    async ({ page = 1, limit = 10, companyId, search = '', partyId = '', force = false }, { getState, rejectWithValue }) => {
+        // Skip fetch if we have fresh data and haven't changed page/search
+        const { lastFetched, lastSearch, lastPage } = getState().invoices;
+        if (!force && lastFetched && Date.now() - lastFetched < CACHE_TTL
+            && lastSearch === search && lastPage === page) {
+            return null; // tell reducer: skip update, data is still fresh
+        }
         try {
             const response = await invoiceService.getInvoices(page, limit, search, partyId);
-            return { ...response, currentPage: page };
+            return { ...response, currentPage: page, search };
         } catch (err) {
             return rejectWithValue(err.response?.data?.message || err.message || 'Failed to fetch invoices');
         }
@@ -55,6 +63,9 @@ const initialState = {
     currentPage: 1,
     loading: false,
     error: null,
+    lastFetched: null,
+    lastSearch: '',
+    lastPage: 1,
 };
 
 const invoiceSlice = createSlice({
@@ -71,7 +82,10 @@ const invoiceSlice = createSlice({
             const updated = action.payload;
             const idx = state.invoices.findIndex(inv => inv.id === updated.id);
             if (idx !== -1) state.invoices[idx] = { ...state.invoices[idx], ...updated };
-        }
+        },
+        invalidateInvoiceCache: (state) => {
+            state.lastFetched = null;
+        },
     },
     extraReducers: (builder) => {
         builder
@@ -80,9 +94,13 @@ const invoiceSlice = createSlice({
             })
             .addCase(fetchInvoices.fulfilled, (state, action) => {
                 state.loading = false;
+                if (action.payload === null) return; // cache hit — don't overwrite
                 state.invoices = action.payload.items;
                 state.totalInvoices = action.payload.totalCount;
                 state.currentPage = action.payload.currentPage;
+                state.lastFetched = Date.now();
+                state.lastSearch = action.payload.search;
+                state.lastPage = action.payload.currentPage;
             })
             .addCase(fetchInvoices.rejected, (state, action) => {
                 state.loading = false;
@@ -95,6 +113,7 @@ const invoiceSlice = createSlice({
                 state.loading = false;
                 state.invoices.unshift(action.payload);
                 state.totalInvoices++;
+                state.lastFetched = null; // invalidate cache after mutation
             })
             .addCase(addInvoice.rejected, (state, action) => {
                 state.loading = false;
@@ -103,6 +122,7 @@ const invoiceSlice = createSlice({
             .addCase(deleteInvoice.fulfilled, (state, action) => {
                 state.invoices = state.invoices.filter(inv => inv.id !== action.payload);
                 state.totalInvoices = Math.max(0, state.totalInvoices - 1);
+                state.lastFetched = null;
             })
             .addCase(cancelInvoice.fulfilled, (state, action) => {
                 const updated = action.payload?.data || action.payload;
@@ -112,6 +132,5 @@ const invoiceSlice = createSlice({
     },
 });
 
-export const { clearInvoiceError, setCurrentPage, updateInvoiceLocally } = invoiceSlice.actions;
+export const { clearInvoiceError, setCurrentPage, updateInvoiceLocally, invalidateInvoiceCache } = invoiceSlice.actions;
 export default invoiceSlice.reducer;
-

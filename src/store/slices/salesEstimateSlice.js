@@ -1,12 +1,19 @@
 import { createSlice, createAsyncThunk } from '@reduxjs/toolkit';
 import salesEstimateService from '../../features/sales_estimates/services/salesEstimateService';
 
+const CACHE_TTL = 60 * 1000; // 60 seconds
+
 export const fetchSalesEstimates = createAsyncThunk(
   'salesEstimates/fetchSalesEstimates',
-  async ({ page = 1, limit = 10, search = '' }, { rejectWithValue }) => {
+  async ({ page = 1, limit = 10, search = '', force = false }, { getState, rejectWithValue }) => {
+    const { lastFetched, lastSearch, lastPage } = getState().salesEstimates;
+    if (!force && lastFetched && Date.now() - lastFetched < CACHE_TTL
+        && lastSearch === search && lastPage === page) {
+      return null; // cache hit
+    }
     try {
       const response = await salesEstimateService.getAll({ page, limit, search });
-      return { ...response, currentPage: page };
+      return { ...response, currentPage: page, search };
     } catch (err) {
       return rejectWithValue(err.response?.data?.message || err.message || 'Failed to fetch sales estimates');
     }
@@ -31,6 +38,9 @@ const initialState = {
   currentPage: 1,
   loading: false,
   error: null,
+  lastFetched: null,
+  lastSearch: '',
+  lastPage: 1,
 };
 
 const salesEstimateSlice = createSlice({
@@ -39,7 +49,10 @@ const salesEstimateSlice = createSlice({
   reducers: {
     clearError: (state) => {
       state.error = null;
-    }
+    },
+    invalidateSalesEstimateCache: (state) => {
+      state.lastFetched = null;
+    },
   },
   extraReducers: (builder) => {
     builder
@@ -48,9 +61,13 @@ const salesEstimateSlice = createSlice({
       })
       .addCase(fetchSalesEstimates.fulfilled, (state, action) => {
         state.loading = false;
+        if (action.payload === null) return; // cache hit
         state.estimates = action.payload.items;
         state.totalEstimates = action.payload.totalCount;
         state.currentPage = action.payload.currentPage;
+        state.lastFetched = Date.now();
+        state.lastSearch = action.payload.search;
+        state.lastPage = action.payload.currentPage;
       })
       .addCase(fetchSalesEstimates.rejected, (state, action) => {
         state.loading = false;
@@ -63,6 +80,7 @@ const salesEstimateSlice = createSlice({
         state.loading = false;
         state.estimates.unshift(action.payload);
         state.totalEstimates++;
+        state.lastFetched = null; // invalidate
       })
       .addCase(addSalesEstimate.rejected, (state, action) => {
         state.loading = false;
@@ -71,6 +89,5 @@ const salesEstimateSlice = createSlice({
   },
 });
 
-export const { clearError } = salesEstimateSlice.actions;
+export const { clearError, invalidateSalesEstimateCache } = salesEstimateSlice.actions;
 export default salesEstimateSlice.reducer;
-

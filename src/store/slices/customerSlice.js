@@ -1,11 +1,18 @@
 import { createSlice, createAsyncThunk } from '@reduxjs/toolkit';
 import { customerService } from '../../features/customers/services/customerService';
 
+const CACHE_TTL = 60 * 1000; // 60 seconds
+
 export const fetchCustomers = createAsyncThunk(
   'customer/fetchCustomers',
-  async ({ page, limit, companyId, search = '' }, { rejectWithValue }) => {
+  async ({ page, limit, companyId, search = '', force = false }, { getState, rejectWithValue }) => {
     if (!companyId || companyId === 'default') {
       return { items: [], totalItems: 0, currentPage: page };
+    }
+    const { lastFetched, lastSearch, lastPage } = getState().customer;
+    if (!force && lastFetched && Date.now() - lastFetched < CACHE_TTL
+        && lastSearch === search && lastPage === page) {
+      return null; // cache hit
     }
     try {
       const result = await customerService.getCustomers(page, limit, search);
@@ -24,7 +31,8 @@ export const fetchCustomers = createAsyncThunk(
       return {
         items: uiReadyData,
         totalItems: result.totalCount || 0,
-        currentPage: page
+        currentPage: page,
+        search,
       };
     } catch (err) {
       return rejectWithValue(err.response?.data?.message || err.message || 'Failed to fetch customers');
@@ -62,6 +70,9 @@ const initialState = {
   currentPage: 1,
   loading: false,
   error: null,
+  lastFetched: null,
+  lastSearch: '',
+  lastPage: 1,
 };
 
 const customerSlice = createSlice({
@@ -78,7 +89,11 @@ const customerSlice = createSlice({
       state.items = [];
       state.totalItems = 0;
       state.currentPage = 1;
-    }
+      state.lastFetched = null;
+    },
+    invalidateCustomerCache: (state) => {
+      state.lastFetched = null;
+    },
   },
   extraReducers: (builder) => {
     builder
@@ -87,9 +102,13 @@ const customerSlice = createSlice({
       })
       .addCase(fetchCustomers.fulfilled, (state, action) => {
         state.loading = false;
+        if (action.payload === null) return; // cache hit
         state.items = action.payload.items;
         state.totalItems = action.payload.totalItems;
         state.currentPage = action.payload.currentPage;
+        state.lastFetched = Date.now();
+        state.lastSearch = action.payload.search;
+        state.lastPage = action.payload.currentPage;
       })
       .addCase(fetchCustomers.rejected, (state, action) => {
         state.loading = false;
@@ -100,14 +119,15 @@ const customerSlice = createSlice({
         state.totalItems++;
         state.loading = false;
         state.error = null;
-        // Option 1: Add locally. Option 2: Let fetchCustomers handle it on next refresh.
-        // We'll just push it if we are on the first page or it fits.
-        // For simplicity, usually we might just re-fetch or push.
-        // state.items.unshift(action.payload);
+        state.lastFetched = null; // invalidate after mutation
+      })
+      .addCase(updateCustomer.fulfilled, (state, action) => {
+        const idx = state.items.findIndex(c => c.id === action.payload?.id);
+        if (idx !== -1) state.items[idx] = { ...state.items[idx], ...action.payload };
+        state.lastFetched = null;
       });
   },
 });
 
-export const { setCurrentPage, clearCustomerError, resetCustomerState } = customerSlice.actions;
+export const { setCurrentPage, clearCustomerError, resetCustomerState, invalidateCustomerCache } = customerSlice.actions;
 export default customerSlice.reducer;
-
