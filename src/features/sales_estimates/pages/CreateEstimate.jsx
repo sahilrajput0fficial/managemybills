@@ -1,3 +1,6 @@
+import { useState, useEffect, useMemo, useRef } from "react"
+import CreateParty from "../../parties/components/CreateParty";
+import AddItemModal from "../../inventory/components/AddItemModal";
 import { useDispatch, useSelector } from 'react-redux';
 import { addSalesEstimate } from '../../../store/slices/salesEstimateSlice';
 import { fetchCustomers } from '../../../store/slices/customerSlice';
@@ -7,7 +10,6 @@ import Button from '../../../components/ui/Button';
 import Input from '../../../components/ui/Input';
 import Select from '../../../components/ui/Select';
 import { toast } from 'react-hot-toast';
-import { useState, useEffect, useMemo,useRef } from "react"
 const CreateEstimate = ({ onSave, onCancel, initialEstimateNumber = 'EST-0001' }) => {
   const dispatch = useDispatch();
   const { items: customers = [] } = useSelector(state => state.customer);
@@ -31,6 +33,9 @@ const CreateEstimate = ({ onSave, onCancel, initialEstimateNumber = 'EST-0001' }
 
   const [showCustomerDropdown, setShowCustomerDropdown] = useState(false);
   const [activeSearchItemId, setActiveSearchItemId] = useState(null);
+  const [isCreatePartyOpen, setIsCreatePartyOpen] = useState(false);
+  const [isAddItemOpen, setIsAddItemOpen] = useState(false);
+  const [clickedRowId, setClickedRowId] = useState(null);
   const dropdownRef = useRef(null);
   const itemDropdownRef = useRef(null);
 
@@ -90,6 +95,27 @@ const CreateEstimate = ({ onSave, onCancel, initialEstimateNumber = 'EST-0001' }
       )
     }));
     setActiveSearchItemId(null);
+  };
+
+  const handlePartyCreated = (newParty) => {
+    setEstimateData(prev => ({
+      ...prev,
+      customerName: newParty.name,
+      mobile: newParty.mobile || '',
+      customerId: newParty.id || newParty._id
+    }));
+    setIsCreatePartyOpen(false);
+    setShowCustomerDropdown(false);
+    dispatch(fetchCustomers({ page: 1, limit: 100, companyId: activeCompany.id || activeCompany._id }));
+  };
+
+  const handleItemCreated = (newItem) => {
+    if (clickedRowId) {
+      selectItem(clickedRowId, newItem);
+    }
+    setIsAddItemOpen(false);
+    setClickedRowId(null);
+    dispatch(fetchItems({ page: 1, limit: 100, companyId: activeCompany.id || activeCompany._id }));
   };
 
   const handleInputChange = (field, value) => {
@@ -236,6 +262,7 @@ const CreateEstimate = ({ onSave, onCancel, initialEstimateNumber = 'EST-0001' }
               </div>
               <button 
                 type="button"
+                onClick={() => setIsCreatePartyOpen(true)}
                 className="text-[10px] font-bold text-primary flex items-center gap-1.5 hover:text-primary/80 transition-colors uppercase tracking-widest border border-primary/20 px-3 py-1.5 rounded-lg bg-primary/5"
               >
                 <span className="material-symbols-outlined text-sm">person_add</span> Add New Party
@@ -274,6 +301,14 @@ const CreateEstimate = ({ onSave, onCancel, initialEstimateNumber = 'EST-0001' }
                         </div>
                       </button>
                     ))}
+                    <button
+                      type="button"
+                      onClick={() => setIsCreatePartyOpen(true)}
+                      className="w-full px-4 py-3 text-left hover:bg-primary/5 transition-colors border-t border-slate-100 dark:border-slate-800 flex items-center gap-2 text-primary group"
+                    >
+                      <span className="material-symbols-outlined text-sm group-hover:rotate-90 transition-transform">person_add</span>
+                      <span className="text-xs font-bold uppercase tracking-widest">Add New Customer</span>
+                    </button>
                   </div>
                 )}
               </div>
@@ -416,6 +451,17 @@ const CreateEstimate = ({ onSave, onCancel, initialEstimateNumber = 'EST-0001' }
                                 </button>
                               ))
                             }
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setClickedRowId(item.id);
+                                setIsAddItemOpen(true);
+                              }}
+                              className="w-full px-4 py-3 text-left hover:bg-primary/5 transition-colors border-t border-slate-100 dark:border-slate-800 flex items-center gap-2 text-primary group"
+                            >
+                              <span className="material-symbols-outlined text-sm group-hover:rotate-90 transition-transform">add_circle</span>
+                              <span className="text-xs font-bold uppercase tracking-widest">Add New Item</span>
+                            </button>
                           </div>
                         )}
                         <input 
@@ -643,6 +689,19 @@ const CreateEstimate = ({ onSave, onCancel, initialEstimateNumber = 'EST-0001' }
         </footer>
       </form>
       </div>
+
+      <CreateParty 
+        isOpen={isCreatePartyOpen}
+        onClose={() => setIsCreatePartyOpen(false)}
+        onSuccess={handlePartyCreated}
+        type="customer"
+      />
+
+      <AddItemModal 
+        isOpen={isAddItemOpen}
+        onClose={() => setIsAddItemOpen(false)}
+        onSuccess={handleItemCreated}
+      />
     </div>
   );
 };

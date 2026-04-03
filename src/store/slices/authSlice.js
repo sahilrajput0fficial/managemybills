@@ -39,8 +39,15 @@ export const signup = createAsyncThunk(
     try {
       const res = await apiClient.post('/auth/signup', { name, email, password });
       if (res.data.success) {
-        const userRes = await dispatch(checkUserSession()).unwrap();
-        return userRes;
+        try {
+          // Try to fetch session — may fail if email verification is required
+          const userRes = await dispatch(checkUserSession()).unwrap();
+          return userRes;
+        } catch {
+          // No session yet (email verification pending) — return signup user data so
+          // the frontend can navigate to /verify-email instead of showing an error
+          return res.data.user ?? null;
+        }
       }
       return null;
     } catch (err) {

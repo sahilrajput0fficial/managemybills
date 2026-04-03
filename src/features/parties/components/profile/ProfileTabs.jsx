@@ -1,8 +1,10 @@
 import React from 'react';
 import { motion } from 'framer-motion';
 
-const ProfileTabs = ({ activeTab, onTabChange }) => {
-  const tabs = ['Overview', 'Transactions', 'Ledger', 'Finance'];
+const ProfileTabs = ({ activeTab, onTabChange, partyType = 'Customer' }) => {
+  const baseTabs = ['Overview', 'Transactions', 'Ledger', 'Finance'];
+  const extraTabs = partyType === 'Customer' ? ['Orders', 'Estimates'] : ['Bills'];
+  const tabs = [...baseTabs, ...extraTabs];
 
   return (
     <div className="flex items-center border-b border-slate-100 dark:border-slate-800 w-full mb-8">

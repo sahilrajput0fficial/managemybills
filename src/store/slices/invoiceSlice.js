@@ -25,6 +25,30 @@ export const addInvoice = createAsyncThunk(
     }
 );
 
+export const deleteInvoice = createAsyncThunk(
+    'invoices/deleteInvoice',
+    async (invoiceId, { rejectWithValue }) => {
+        try {
+            await invoiceService.deleteInvoice(invoiceId);
+            return invoiceId;
+        } catch (err) {
+            return rejectWithValue(err.response?.data?.message || err.message || 'Failed to delete invoice');
+        }
+    }
+);
+
+export const cancelInvoice = createAsyncThunk(
+    'invoices/cancelInvoice',
+    async (invoiceId, { rejectWithValue }) => {
+        try {
+            const response = await invoiceService.cancelInvoice(invoiceId);
+            return response;
+        } catch (err) {
+            return rejectWithValue(err.response?.data?.message || err.message || 'Failed to cancel invoice');
+        }
+    }
+);
+
 const initialState = {
     invoices: [],
     totalInvoices: 0,
@@ -42,6 +66,11 @@ const invoiceSlice = createSlice({
         },
         setCurrentPage: (state, action) => {
             state.currentPage = action.payload;
+        },
+        updateInvoiceLocally: (state, action) => {
+            const updated = action.payload;
+            const idx = state.invoices.findIndex(inv => inv.id === updated.id);
+            if (idx !== -1) state.invoices[idx] = { ...state.invoices[idx], ...updated };
         }
     },
     extraReducers: (builder) => {
@@ -70,10 +99,19 @@ const invoiceSlice = createSlice({
             .addCase(addInvoice.rejected, (state, action) => {
                 state.loading = false;
                 state.error = action.payload;
+            })
+            .addCase(deleteInvoice.fulfilled, (state, action) => {
+                state.invoices = state.invoices.filter(inv => inv.id !== action.payload);
+                state.totalInvoices = Math.max(0, state.totalInvoices - 1);
+            })
+            .addCase(cancelInvoice.fulfilled, (state, action) => {
+                const updated = action.payload?.data || action.payload;
+                const idx = state.invoices.findIndex(inv => inv.id === updated?.id);
+                if (idx !== -1) state.invoices[idx] = { ...state.invoices[idx], status: 'cancelled' };
             });
     },
 });
 
-export const { clearInvoiceError, setCurrentPage } = invoiceSlice.actions;
+export const { clearInvoiceError, setCurrentPage, updateInvoiceLocally } = invoiceSlice.actions;
 export default invoiceSlice.reducer;
 

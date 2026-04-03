@@ -8,6 +8,8 @@ import Input from '../../../components/ui/Input';
 import Select from '../../../components/ui/Select';
 import { toast } from 'react-hot-toast';
 import { useState, useEffect, useMemo, useRef } from "react"
+import CreateParty from "../../parties/components/CreateParty";
+import AddItemModal from '../../../features/inventory/components/AddItemModal';
 const CreateOrder = ({ onSave, onCancel, initialOrderNumber = 'SO-0001' }) => {
   const dispatch = useDispatch();
   const { items: customers = [] } = useSelector(state => state.customer);
@@ -35,6 +37,10 @@ const CreateOrder = ({ onSave, onCancel, initialOrderNumber = 'SO-0001' }) => {
   const [activeSearchItemId, setActiveSearchItemId] = useState(null);
   const dropdownRef = useRef(null);
   const itemDropdownRef = useRef(null);
+  
+  const [isAddCustomerModalOpen, setIsAddCustomerModalOpen] = useState(false);
+  const [isAddItemModalOpen, setIsAddItemModalOpen] = useState(false);
+  const [pendingItemRowId, setPendingItemRowId] = useState(null);
 
   useEffect(() => {
     if (activeCompany?.id || activeCompany?._id) {
@@ -278,6 +284,16 @@ const CreateOrder = ({ onSave, onCancel, initialOrderNumber = 'SO-0001' }) => {
                           </div>
                         </button>
                       ))}
+                      <button
+                        type="button"
+                        onClick={() => setIsAddCustomerModalOpen(true)}
+                        className="w-full px-4 py-3 text-left hover:bg-primary/5 transition-colors border-t border-slate-100 dark:border-slate-800 flex items-center gap-3 group"
+                      >
+                        <div className="size-8 rounded-full bg-primary/10 flex items-center justify-center text-primary group-hover:bg-primary group-hover:text-white transition-all">
+                          <span className="material-symbols-outlined text-sm">person_add</span>
+                        </div>
+                        <span className="text-sm font-black text-primary uppercase tracking-widest">Add New Customer</span>
+                      </button>
                     </div>
                   )}
                 </div>
@@ -419,6 +435,19 @@ const CreateOrder = ({ onSave, onCancel, initialOrderNumber = 'SO-0001' }) => {
                                   </button>
                                 ))
                               }
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setPendingItemRowId(item.id);
+                                  setIsAddItemModalOpen(true);
+                                }}
+                                className="w-full px-4 py-3 text-left hover:bg-primary/5 transition-colors border-t border-slate-100 dark:border-slate-800 flex items-center gap-3 group"
+                              >
+                                <div className="size-8 rounded-full bg-primary/10 flex items-center justify-center text-primary group-hover:bg-primary group-hover:text-white transition-all">
+                                  <span className="material-symbols-outlined text-sm">add_box</span>
+                                </div>
+                                <span className="text-sm font-black text-primary uppercase tracking-widest">Add New Item</span>
+                              </button>
                             </div>
                           )}
                         </div>
@@ -597,6 +626,27 @@ const CreateOrder = ({ onSave, onCancel, initialOrderNumber = 'SO-0001' }) => {
           </footer>
         </form>
       </div>
+
+      <CreateParty 
+        isOpen={isAddCustomerModalOpen} 
+        onClose={() => setIsAddCustomerModalOpen(false)}
+        onSuccess={(newCustomer) => {
+          selectCustomer(newCustomer);
+          setIsAddCustomerModalOpen(false);
+        }}
+        type="Customer"
+      />
+
+      <AddItemModal 
+          isOpen={isAddItemModalOpen} 
+          onClose={() => setIsAddItemModalOpen(false)}
+          onSuccess={(product) => {
+              if (pendingItemRowId) {
+                  selectItem(pendingItemRowId, product);
+              }
+              setIsAddItemModalOpen(false);
+          }}
+      />
     </div>
   );
 };

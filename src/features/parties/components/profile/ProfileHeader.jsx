@@ -5,7 +5,7 @@ import Badge from '../../../../components/ui/Badge';
 import { Table, THead, TBody, TR, TH, TD } from '../../../../components/ui/Table';
 import { Mail, Phone, MapPin, Edit3, Share2, MoreVertical } from 'lucide-react';
 
-const ProfileHeader = ({ party }) => {
+const ProfileHeader = ({ party, onEdit }) => {
   if (!party) return null;
 
   return (
@@ -54,7 +54,7 @@ const ProfileHeader = ({ party }) => {
 
         {/* Action Buttons */}
         <div className="flex items-center gap-2">
-          <button className="flex items-center gap-2 px-4 py-2 rounded-xl bg-primary text-white text-xs font-semibold hover:bg-primary-dark transition-all shadow-sm shadow-primary/20">
+          <button onClick={onEdit} className="flex items-center gap-2 px-4 py-2 rounded-xl bg-primary text-white text-xs font-semibold hover:bg-primary/90 transition-all shadow-sm shadow-primary/20">
             <Edit3 className="size-3.5" />
             Edit Profile
           </button>

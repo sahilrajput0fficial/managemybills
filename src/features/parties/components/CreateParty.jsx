@@ -8,11 +8,12 @@ import Radio from '../../../components/ui/Radio';
 import Switch from '../../../components/ui/Switch';
 import { INDIAN_STATES, GST_TYPES, PAYMENT_TERMS, PAYMENT_MODES } from '../../../constants/parties';
 import { useDispatch } from 'react-redux';
-import { createCustomer } from '../../../store/slices/customerSlice';
+import { createCustomer, updateCustomer } from '../../../store/slices/customerSlice';
 
-const CreateParty = ({ isOpen, onClose, onSave, type: defaultType = 'Customer' }) => {
+const CreateParty = ({ isOpen, onClose, onSave, type: defaultType = 'Customer', editMode = false, initialData = null }) => {
   const dispatch = useDispatch();
-  const [formData, setFormData] = useState({
+
+  const defaultForm = {
     name: '',
     type: defaultType,
     status: 'Active',
@@ -34,7 +35,42 @@ const CreateParty = ({ isOpen, onClose, onSave, type: defaultType = 'Customer' }
     accountNo: '',
     ifscCode: '',
     remarks: ''
-  });
+  };
+
+  const [formData, setFormData] = useState(defaultForm);
+
+  // Populate form when opening in edit mode
+  useEffect(() => {
+    if (isOpen) {
+      if (editMode && initialData) {
+        setFormData({
+          name: initialData.name || '',
+          type: initialData.type || defaultType,
+          status: initialData.status || 'Active',
+          mobile: initialData.mobile || '',
+          email: initialData.email || '',
+          gstType: initialData.gst_type || initialData.gstType || 'Unregistered',
+          placeOfSupply: initialData.place_of_supply || initialData.placeOfSupply || 'Maharashtra',
+          gstin: initialData.gstin || '',
+          pan: initialData.pan || '',
+          paymentTerms: initialData.payment_terms || initialData.paymentTerms || '30 Days',
+          paymentMode: initialData.payment_mode || initialData.paymentMode || 'Cash',
+          billingAddress: initialData.billing_address || initialData.billingAddress || '',
+          shippingAddress: initialData.shipping_address || initialData.shippingAddress || '',
+          sameAsBilling: false,
+          openingBalance: initialData.opening_balance || initialData.openingBalance || '0.00',
+          balanceType: initialData.balance_type || initialData.balanceType || 'Dr',
+          creditLimit: initialData.credit_limit || initialData.creditLimit || '',
+          bankName: initialData.bank_name || initialData.bankName || '',
+          accountNo: initialData.account_no || initialData.accountNo || '',
+          ifscCode: initialData.ifsc_code || initialData.ifscCode || '',
+          remarks: initialData.remarks || ''
+        });
+      } else if (!editMode) {
+        setFormData(defaultForm);
+      }
+    }
+  }, [isOpen, editMode, initialData]);
 
   // Sync shipping address when "Same as Billing" is checked
   useEffect(() => {
@@ -58,12 +94,18 @@ const CreateParty = ({ isOpen, onClose, onSave, type: defaultType = 'Customer' }
   const handleSubmit = async (e) => {
     if (e) e.preventDefault();
     try {
-      const result = await dispatch(createCustomer(formData)).unwrap();
-      onSave(result.customer || formData);
+      if (editMode && initialData) {
+        const partyId = initialData.id || initialData._id;
+        const result = await dispatch(updateCustomer({ id: partyId, updates: formData })).unwrap();
+        onSave(result.customer || { ...initialData, ...formData });
+      } else {
+        const result = await dispatch(createCustomer(formData)).unwrap();
+        onSave(result.customer || formData);
+      }
       onClose();
     } catch (error) {
-      console.error('Error creating party:', error);
-      const errorMessage = typeof error === 'string' ? error : (error.message || 'Failed to create party.');
+      console.error('Error saving party:', error);
+      const errorMessage = typeof error === 'string' ? error : (error.message || 'Failed to save party.');
       alert(errorMessage);
     }
   };
@@ -110,9 +152,9 @@ const CreateParty = ({ isOpen, onClose, onSave, type: defaultType = 'Customer' }
         <div className="flex items-center justify-between w-full pr-10">
           <div className="flex items-center gap-3">
             <div className="size-10 rounded-xl bg-primary/10 flex items-center justify-center text-primary group transition-all hover:bg-primary hover:text-white">
-              <span className="material-symbols-outlined text-[24px] font-bold group-hover:scale-110 transition-transform">person_add</span>
+              <span className="material-symbols-outlined text-[24px] font-bold group-hover:scale-110 transition-transform">{editMode ? 'edit' : 'person_add'}</span>
             </div>
-            <span className="text-2xl font-black tracking-tight text-slate-900 dark:text-white uppercase">Add Party</span>
+            <span className="text-2xl font-black tracking-tight text-slate-900 dark:text-white uppercase">{editMode ? 'Edit Party' : 'Add Party'}</span>
           </div>
           <div className="flex items-center gap-6">
             <div className="flex items-center gap-4 bg-slate-100 dark:bg-slate-800/50 p-1 rounded-lg border border-slate-200 dark:border-slate-700">

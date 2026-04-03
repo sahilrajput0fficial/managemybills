@@ -37,8 +37,13 @@ export const customerService = {
      * @returns {Promise<Object>} Updated customer data
      */
     updateCustomer: async (id, updates) => {
-        const response = await apiClient.patch(`/customer/${id}`, updates);
-        return response.data;
+        try {
+            const response = await apiClient.put(`/customer/update/${id}`, updates);
+            return response.data;
+        } catch (error) {
+            console.error('Error updating customer:', error);
+            throw error;
+        }
     },
 
     /**
