@@ -82,12 +82,6 @@ export const getCustomers = async (user_fk, limit, offset, company_id, search = 
 }
 
 
-export const getCompanyById = async (id) => {
-    const query = `SELECT * FROM companies where id = $1::uuid`;
-    const result = await pool.query(query, [id]);
-    return result.rows[0];
-}
-
 
 export const getPartyById = async (id) => {
     const query = `SELECT * FROM parties WHERE id = $1::uuid`;
@@ -95,14 +89,53 @@ export const getPartyById = async (id) => {
     return result.rows[0];
 };
 
-export const updateCompany = async (id, data) => {
-    const { name, gstin, address, logoUrl, type, currency, financialYearStart } = data;
-    await updateCustomerValidator(data);
-    const query = `UPDATE customers SET name = $1, gstin = $2, address = $3, logo_url = $4, type = $5, currency = $6, financial_year_start = $7 WHERE id = $8 RETURNING *`;
-    const result = await pool.query(query, [name, gstin, address, logoUrl, type, currency, financialYearStart, id]);
-    return result.rows[0];
-}
 
+export const updateCustomer = async (id, data) => {
+    const {
+        type, name, status, mobile, email, gstType, gstin, pan,
+        placeOfSupply, paymentTerms, paymentMode, billingAddress, shippingAddress,
+        openingBalance, balanceType, creditLimit, bankName, accountNo, ifscCode,
+        remarks, updated_by, company_id
+    } = data;
+
+    const query = `
+        UPDATE parties SET 
+            type = $1, name = $2, status = $3, mobile = $4, email = $5, reg_type = $6, gstin = $7, pan = $8,
+            place_of_supply = $9, payment_terms = $10, payment_mode = $11, billing_address = $12, shipping_address = $13,
+            opening_balance = $14, balance_type = $15, credit_limit = $16, bank_name = $17, account_no = $18, ifsc_code = $19,
+            remarks = $20, updated_by = $21, updated_at = CURRENT_TIMESTAMP
+        WHERE id = $22 AND company_id = $23 RETURNING *
+    `;
+
+    const values = [
+        type || 'Customer',
+        name,
+        status || 'Active',
+        mobile || null,
+        email || null,
+        gstType || 'Unregistered',
+        gstin || null,
+        pan || null,
+        placeOfSupply || null,
+        paymentTerms || null,
+        paymentMode || null,
+        billingAddress || null,
+        shippingAddress || null,
+        openingBalance ? parseFloat(openingBalance) : 0,
+        balanceType || 'Dr',
+        creditLimit ? parseFloat(creditLimit) : null,
+        bankName || null,
+        accountNo || null,
+        ifscCode || null,
+        remarks || null,
+        updated_by,
+        id,
+        company_id
+    ];
+
+    const result = await pool.query(query, values);
+    return result.rows[0];
+};
 
 /**? 
  * accountNo
