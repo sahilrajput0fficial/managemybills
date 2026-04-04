@@ -9,7 +9,7 @@ import Button from "../../../components/ui/Button";
 import Dropdown from "../../../components/ui/Dropdown";
 import { selectActiveCompany } from '../../../store/slices/companySlice';
 import { generateInvoicePDF } from '../../../utils/pdfGenerator';
-import InvoiceDocument from '../../invoices/components/InvoiceDocument';
+import InvoiceDocument from './InvoiceDocument';
 
 const InvoiceTable = ({ 
   invoices, 
@@ -18,6 +18,7 @@ const InvoiceTable = ({
   onToggleAll, 
   setIsNewInvoiceModalOpen, 
   totals,
+  onAction,
   emptyTitle = "No Invoices Found",
   emptyDescription = "Create a new invoice to get started.",
   emptyActionLabel = "Create Invoice",
@@ -33,14 +34,22 @@ const InvoiceTable = ({
       setInvoiceForPDF(invoice);
       setIsGeneratingPDF(true);
       
-      // Small timeout to allow React to render the hidden component
+      // Small timeout to allow React to render the hidden component (if needed for font loading)
       setTimeout(async () => {
         try {
-          // Use the template from localStorage if available, else from company settings, else 'modern'
-          const companyId = activeCompany?.id || activeCompany?._id;
-          const templateId = localStorage.getItem(`invoice_template_${companyId}`) || activeCompany?.settings?.invoiceTemplate || 'modern';
-          const visibilityStr = localStorage.getItem(`invoice_visibility_${companyId}`);
-          const visibility = visibilityStr ? JSON.parse(visibilityStr) : {};
+          // Use settings from company model, fall back to modern
+          const settings = activeCompany?.invoice_settings || {};
+          const templateId = settings.templateId || 'modern';
+          const visibility = settings.visibility || {
+            logo: true,
+            businessDetails: true,
+            taxSummary: true,
+            upiQr: false,
+            terms: true,
+            notes: true,
+            bankDetails: true,
+            signature: true
+          };
           
           await generateInvoicePDF(invoice, activeCompany, templateId, visibility);
           toast.success('Invoice PDF generated!');
@@ -58,7 +67,11 @@ const InvoiceTable = ({
   };
 
   const handleAction = (action, invoiceId) => {
-    alert(`${action} for invoice ${invoiceId}`);
+    if (onAction) {
+      onAction(action, invoiceId);
+    } else {
+      alert(`${action} for invoice ${invoiceId}`);
+    }
   };
 
   const formatCurrency = (value) => {
@@ -66,7 +79,7 @@ const InvoiceTable = ({
       style: 'currency',
       currency: 'INR',
       minimumFractionDigits: 2
-    }).format(value).replace('₹', '$'); // Using $ as requested in original dummy data, but keeping formatting logic
+    }).format(value);
   };
 
   return (
@@ -80,7 +93,7 @@ const InvoiceTable = ({
             action={
               (emptyActionLabel || onEmptyAction) && (
                 <Button
-                  variant="outline"
+                   variant="outline"
                   onClick={onEmptyAction || (() => setIsNewInvoiceModalOpen?.(true))}
                 >
                   {emptyActionLabel}
@@ -100,15 +113,15 @@ const InvoiceTable = ({
                   onChange={onToggleAll}
                 />
               </TH>
-              <TH className="px-6 text-left whitespace-nowrap">Date</TH>
-              <TH className="px-6 text-left whitespace-nowrap">Invoice No</TH>
-              <TH className="px-6 text-left whitespace-nowrap">Party Name</TH>
-              <TH className="px-6 text-left whitespace-nowrap">Features</TH>
-              <TH className="px-6 text-right whitespace-nowrap">Amount</TH>
-              <TH className="px-6 text-right whitespace-nowrap">TDS Amt</TH>
-              <TH className="px-6 text-right whitespace-nowrap">Balance Due</TH>
-              <TH className="px-6 text-left whitespace-nowrap">Status</TH>
-              <TH className="px-6 text-right whitespace-nowrap">Action</TH>
+              <TH className="px-6 py-4 text-left whitespace-nowrap">Date</TH>
+              <TH className="px-6 py-4 text-left whitespace-nowrap">Invoice No</TH>
+              <TH className="px-6 py-4 text-left whitespace-nowrap">Party Name</TH>
+              <TH className="px-6 py-4 text-left whitespace-nowrap">Features</TH>
+              <TH className="px-6 py-4 text-right whitespace-nowrap">Amount</TH>
+              <TH className="px-6 py-4 text-right whitespace-nowrap">TDS Amt</TH>
+              <TH className="px-6 py-4 text-right whitespace-nowrap">Balance Due</TH>
+              <TH className="px-6 py-4 text-left whitespace-nowrap">Status</TH>
+              <TH className="px-6 py-4 text-right whitespace-nowrap">Action</TH>
             </TR>
           </THead>
           <TBody>
@@ -129,10 +142,12 @@ const InvoiceTable = ({
                   </TD>
                   <TD className="px-6 py-4 text-slate-500 whitespace-nowrap">{new Date(invoice.date).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })}</TD>
                   <TD className="px-6 py-4">
-                    <a href="#" className={`font-bold transition-all hover:underline ${invoice.status === 'cancelled' ? 'text-slate-400 line-through' : 'text-primary px-2 py-1 bg-primary/5 rounded'
+                    <button 
+                      onClick={() => handleAction('View', invoice.id)}
+                      className={`font-bold transition-all hover:underline text-left ${invoice.status === 'cancelled' ? 'text-slate-400 line-through' : 'text-primary px-2 py-1 bg-primary/5 rounded'
                       }`}>
                       {invoice.invoice_number}
-                    </a>
+                    </button>
                   </TD>
                   <TD className="px-6 py-4">
                     <div className={`font-semibold ${invoice.status === 'cancelled' ? 'text-slate-400' : 'text-slate-900 dark:text-white'
@@ -161,24 +176,32 @@ const InvoiceTable = ({
                     </Badge>
                   </TD>
                   <TD className="px-6 py-4 text-right">
-                    <Dropdown
-                      trigger={
-                        <button className="material-symbols-outlined text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition-colors">
-                          more_vert
-                        </button>
-                      }
+                    <div className="flex justify-end">
+                      <Dropdown
+                        trigger={
+                          <button className="flex items-center justify-center w-8 h-8 rounded-full hover:bg-slate-100 dark:hover:bg-slate-700/50 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition-all duration-200">
+                            <span className="material-symbols-outlined text-xl">more_vert</span>
+                          </button>
+                        }
                       items={[
-                        { label: 'Generate e-Invoice', icon: 'qr_code_scanner', onClick: () => handleAction('Generate e-Invoice', invoice.id) },
+                        { label: 'View Details', icon: 'visibility', onClick: () => handleAction('View', invoice.id) },
+                        { label: 'Edit Invoice', icon: 'edit', onClick: () => handleAction('Edit', invoice.id) },
+                        { label: 'Print / Print Preview', icon: 'print', onClick: () => handleAction('Print', invoice.id) },
+                        { divider: true },
                         { label: 'Payment In', icon: 'currency_rupee', onClick: () => handleAction('Payment In', invoice.id) },
                         { label: 'Payment History', icon: 'history', onClick: () => handleAction('Payment History', invoice.id) },
-                        { label: 'Cancel Invoice', icon: 'block', variant: 'warning', onClick: () => handleAction('Cancel Invoice', invoice.id) },
+                        { divider: true },
                         { label: 'Duplicate', icon: 'content_copy', onClick: () => handleAction('Duplicate', invoice.id) },
-                        { label: 'Print', icon: 'print', onClick: () => handleAction('Print', invoice.id) },
                         { label: 'Download PDF', icon: 'download', onClick: () => handleDownloadPDF(invoice) },
                         { label: 'Share', icon: 'share', onClick: () => handleAction('Share', invoice.id) },
+                        { divider: true },
+                        { label: 'Cancel Invoice', icon: 'block', variant: 'warning', onClick: () => handleAction('Cancel', invoice.id) },
+                        { label: 'Delete to Bin', icon: 'delete', variant: 'danger', onClick: () => handleAction('Delete', invoice.id) },
                       ]}
                     />
-                  </TD>
+                  </div>
+                </TD>
+
                 </TR>
               );
             })}
@@ -203,11 +226,17 @@ const InvoiceTable = ({
             <InvoiceDocument 
                 invoiceData={invoiceForPDF}
                 companyData={activeCompany}
-                templateId={localStorage.getItem(`invoice_template_${activeCompany?.id || activeCompany?._id}`) || activeCompany?.settings?.invoiceTemplate || 'modern'}
-                visibility={(() => {
-                    const v = localStorage.getItem(`invoice_visibility_${activeCompany?.id || activeCompany?._id}`);
-                    return v ? JSON.parse(v) : {};
-                })()}
+                templateId={activeCompany?.invoice_settings?.templateId || 'modern'}
+                visibility={activeCompany?.invoice_settings?.visibility || {
+                    logo: true,
+                    businessDetails: true,
+                    taxSummary: true,
+                    upiQr: false,
+                    terms: true,
+                    notes: true,
+                    bankDetails: true,
+                    signature: true
+                }}
             />
           </div>
         </div>

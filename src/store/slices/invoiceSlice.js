@@ -50,9 +50,33 @@ export const cancelInvoice = createAsyncThunk(
     async (invoiceId, { rejectWithValue }) => {
         try {
             const response = await invoiceService.cancelInvoice(invoiceId);
-            return response;
+            return { id: invoiceId, ...response };
         } catch (err) {
             return rejectWithValue(err.response?.data?.message || err.message || 'Failed to cancel invoice');
+        }
+    }
+);
+
+export const fetchInvoiceById = createAsyncThunk(
+    'invoices/fetchInvoiceById',
+    async (id, { rejectWithValue }) => {
+        try {
+            const response = await invoiceService.getInvoiceById(id);
+            return response;
+        } catch (err) {
+            return rejectWithValue(err.response?.data?.message || err.message || 'Failed to fetch invoice');
+        }
+    }
+);
+
+export const updateInvoice = createAsyncThunk(
+    'invoices/updateInvoice',
+    async ({ id, invoiceData }, { rejectWithValue }) => {
+        try {
+            const response = await invoiceService.updateInvoice(id, invoiceData);
+            return { id, ...invoiceData, ...response };
+        } catch (err) {
+            return rejectWithValue(err.response?.data?.message || err.message || 'Failed to update invoice');
         }
     }
 );
@@ -125,9 +149,18 @@ const invoiceSlice = createSlice({
                 state.lastFetched = null;
             })
             .addCase(cancelInvoice.fulfilled, (state, action) => {
-                const updated = action.payload?.data || action.payload;
-                const idx = state.invoices.findIndex(inv => inv.id === updated?.id);
+                const updatedId = action.payload?.id;
+                const idx = state.invoices.findIndex(inv => inv.id === updatedId);
                 if (idx !== -1) state.invoices[idx] = { ...state.invoices[idx], status: 'cancelled' };
+            })
+            .addCase(updateInvoice.fulfilled, (state, action) => {
+                state.loading = false;
+                const updated = action.payload;
+                const idx = state.invoices.findIndex(inv => inv.id === updated.id);
+                if (idx !== -1) {
+                    state.invoices[idx] = { ...state.invoices[idx], ...updated };
+                }
+                state.lastFetched = null;
             });
     },
 });

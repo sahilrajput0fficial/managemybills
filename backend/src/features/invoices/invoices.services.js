@@ -91,14 +91,15 @@ export const addInvoice = async (invoiceData) => {
 
                 await client.query(
                     `INSERT INTO invoice_items (
-                        invoice_id, item_id, name, description, qty, unit, 
+                        invoice_id, item_id, name, description, hsn, qty, unit, 
                         price, discount, gst, taxable_amount, total_amount
-                    ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
+                    ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`,
                     [
                         newInvoice.id,
                         item.item_id || item.itemId || null,
                         item.name,
                         item.description || '',
+                        item.hsn || '',
                         item.qty,
                         item.unit,
                         item.price,
@@ -244,5 +245,359 @@ export const getInvoices = async (company_id, page = 1, limit = 10, search = '',
         return { items: result.rows, totalCount };
     } catch (err) {
         throw err;
+    }
+};
+
+export const getInvoiceById = async (invoiceId) => {
+    try {
+        const result = await pool.query('SELECT * FROM invoices WHERE id = $1', [invoiceId]);
+        if (result.rows.length === 0) return null;
+
+        const invoice = result.rows[0];
+        const itemsResult = await pool.query('SELECT * FROM invoice_items WHERE invoice_id = $1', [invoiceId]);
+        invoice.items = itemsResult.rows;
+
+        return invoice;
+    } catch (err) {
+        throw err;
+    }
+};
+
+export const cancelInvoice = async (invoiceId, userId) => {
+    const client = await pool.connect();
+    try {
+        await client.query('BEGIN');
+
+        // 1. Fetch current invoice data
+        const invoice = await getInvoiceById(invoiceId);
+        if (!invoice) throw new Error("Invoice not found");
+        if (invoice.status === 'cancelled') throw new Error("Invoice is already cancelled");
+
+        // 2. Update status
+        await client.query('UPDATE invoices SET status = $1 WHERE id = $2', ['cancelled', invoiceId]);
+
+        // 3. Reverse Stock
+        for (const item of invoice.items) {
+            if (item.item_id) {
+                await recordStockTransaction(client, {
+                    company_id: invoice.company_id,
+                    item_id: item.item_id,
+                    date: new Date().toISOString().split('T')[0],
+                    type: 'SALE_CANCEL',
+                    qty: item.qty, // Positive to restore stock (since Sale was negative)
+                    reference: invoice.invoice_number,
+                    linked_doc_id: invoice.id,
+                    remarks: `Cancelled Invoice ${invoice.invoice_number}`,
+                    created_by: userId
+                });
+            }
+        }
+
+        // 4. Reverse Ledger (Customer)
+        await addLedgerEntry(client, {
+            company_id: invoice.company_id,
+            party_id: invoice.customer_id,
+            date: new Date(),
+            voucher_type: 'Invoice-Cancel',
+            voucher_number: invoice.invoice_number,
+            debit: 0,
+            credit: invoice.grand_total, // Swapped from Debit to Credit
+            remarks: `Invoice cancelled: ${invoice.invoice_number}`,
+            created_by: userId
+        });
+
+        // 5. Reverse Payment if any
+        if (invoice.amount_paid > 0) {
+            await addLedgerEntry(client, {
+                company_id: invoice.company_id,
+                party_id: invoice.customer_id,
+                date: new Date(),
+                voucher_type: 'Payment-Cancel',
+                voucher_number: invoice.invoice_number,
+                debit: invoice.amount_paid, // Swapped from Credit to Debit
+                credit: 0,
+                remarks: `Payment reversed due to invoice cancellation: ${invoice.invoice_number}`,
+                created_by: userId
+            });
+
+            if (invoice.account_id) {
+                await updateAccountBalance(client, invoice.account_id, -invoice.amount_paid);
+                
+                await addLedgerAccountEntry(client, {
+                    company_id: invoice.company_id,
+                    cash_bank_account_id: invoice.account_id,
+                    date: new Date(),
+                    type: 'Withdrawal',
+                    amount: invoice.amount_paid,
+                    reference: `CANCEL-${invoice.invoice_number}`,
+                    party_id: invoice.customer_id,
+                    remarks: `Payment reversed due to invoice cancellation: ${invoice.invoice_number}`,
+                    created_by: userId
+                });
+            }
+        }
+
+        await client.query('COMMIT');
+        return true;
+    } catch (err) {
+        await client.query('ROLLBACK');
+        throw err;
+    } finally {
+        client.release();
+    }
+};
+
+export const softDeleteInvoice = async (invoiceId, companyId, userId) => {
+    const client = await pool.connect();
+    try {
+        await client.query('BEGIN');
+
+        // 1. Fetch full invoice data
+        const invoice = await getInvoiceById(invoiceId);
+        if (!invoice) throw new Error("Invoice not found");
+
+        // 2. Insert into recycle_bin
+        await client.query(
+            `INSERT INTO recycle_bin (company_id, entity_type, entity_id, original_data, deleted_by) 
+             VALUES ($1, $2, $3, $4, $5)`,
+            [company_id, 'invoice', invoiceId, JSON.stringify(invoice), userId]
+        );
+
+        // 3. Reverse logic (same as cancel)
+        // We only reverse if it's NOT already cancelled (to avoid double reversal)
+        if (invoice.status !== 'cancelled') {
+            // Reversal logic redundant but necessary to ensure financial consistency
+            // ... (calling a helper function would be better, but implementing inline for clarity)
+            
+            // Stock Reversal
+            for (const item of invoice.items) {
+                if (item.item_id) {
+                    await recordStockTransaction(client, {
+                        company_id: invoice.company_id,
+                        item_id: item.item_id,
+                        date: new Date().toISOString().split('T')[0],
+                        type: 'SALE_DELETE',
+                        qty: item.qty,
+                        reference: invoice.invoice_number,
+                        linked_doc_id: invoice.id,
+                        remarks: `Deleted Invoice ${invoice.invoice_number}`,
+                        created_by: userId
+                    });
+                }
+            }
+
+            // Ledger Reversal
+            await addLedgerEntry(client, {
+                company_id: invoice.company_id,
+                party_id: invoice.customer_id,
+                date: new Date(),
+                voucher_type: 'Invoice-Delete',
+                voucher_number: invoice.invoice_number,
+                debit: 0,
+                credit: invoice.grand_total,
+                remarks: `Invoice deleted: ${invoice.invoice_number}`,
+                created_by: userId
+            });
+
+            // Payment Reversal
+            if (invoice.amount_paid > 0) {
+                await addLedgerEntry(client, {
+                    company_id: invoice.company_id,
+                    party_id: invoice.customer_id,
+                    date: new Date(),
+                    voucher_type: 'Payment-Delete',
+                    voucher_number: invoice.invoice_number,
+                    debit: invoice.amount_paid,
+                    credit: 0,
+                    remarks: `Payment reversed due to invoice deletion: ${invoice.invoice_number}`,
+                    created_by: userId
+                });
+
+                if (invoice.account_id) {
+                    await updateAccountBalance(client, invoice.account_id, -invoice.amount_paid);
+                    await addLedgerAccountEntry(client, {
+                        company_id: invoice.company_id,
+                        cash_bank_account_id: invoice.account_id,
+                        date: new Date(),
+                        type: 'Withdrawal',
+                        amount: invoice.amount_paid,
+                        reference: `DEL-${invoice.invoice_number}`,
+                        party_id: invoice.customer_id,
+                        remarks: `Payment reversed due to invoice deletion: ${invoice.invoice_number}`,
+                        created_by: userId
+                    });
+                }
+            }
+        }
+
+        // 4. Hard Delete from primary tables
+        await client.query('DELETE FROM invoice_items WHERE invoice_id = $1', [invoiceId]);
+        await client.query('DELETE FROM invoices WHERE id = $1', [invoiceId]);
+
+        await client.query('COMMIT');
+        return true;
+    } catch (err) {
+        await client.query('ROLLBACK');
+        throw err;
+    } finally {
+        client.release();
+    }
+};
+
+export const updateInvoice = async (invoiceId, invoiceData) => {
+    const client = await pool.connect();
+    try {
+        await client.query('BEGIN');
+
+        // To keep it simple and safe for stock/ledger, we'll:
+        // 1. Fetch old invoice
+        const oldInvoice = await getInvoiceById(invoiceId);
+        if (!oldInvoice) throw new Error("Invoice not found");
+
+        // 2. Reverse OLD stock and ledger
+        if (oldInvoice.status !== 'cancelled') {
+             // Stock Reversal
+             for (const item of oldInvoice.items) {
+                 if (item.item_id) {
+                     await recordStockTransaction(client, {
+                         company_id: oldInvoice.company_id,
+                         item_id: item.item_id,
+                         date: new Date().toISOString().split('T')[0],
+                         type: 'ADJUSTMENT',
+                         qty: item.qty,
+                         reference: `REV-${oldInvoice.invoice_number}`,
+                         linked_doc_id: oldInvoice.id,
+                         remarks: `Reversing for update: ${oldInvoice.invoice_number}`,
+                         created_by: invoiceData.created_by
+                     });
+                 }
+             }
+
+             // Ledger Reversal
+             await addLedgerEntry(client, {
+                 company_id: oldInvoice.company_id,
+                 party_id: oldInvoice.customer_id,
+                 date: new Date(),
+                 voucher_type: 'Adjust',
+                 voucher_number: oldInvoice.invoice_number,
+                 debit: 0,
+                 credit: oldInvoice.grand_total,
+                 remarks: `Reversing for update: ${oldInvoice.invoice_number}`,
+                 created_by: invoiceData.created_by
+             });
+
+             // Payment Reversal
+             if (oldInvoice.amount_paid > 0) {
+                 await updateAccountBalance(client, oldInvoice.account_id, -oldInvoice.amount_paid);
+                 // (Skipping full ledger reversal entries for internal update adjustment to avoid clutter)
+             }
+        }
+
+        // 3. Update Invoice Header
+        const {
+            company_id, invoice_number, customer_id, date, due_date, customer_name, mobile, 
+            gst_type, payment_mode, amount_paid, subtotal, tax_amount, 
+            grand_total, tds_amount, balance_due, status, remark, terms, created_by, account_id, items
+        } = invoiceData;
+
+        await client.query(
+            `UPDATE invoices SET 
+                customer_id = $1, date = $2, due_date = $3, customer_name = $4, mobile = $5, 
+                gst_type = $6, payment_mode = $7, amount_paid = $8, subtotal = $9, tax_amount = $10, 
+                grand_total = $11, tds_amount = $12, balance_due = $13, status = $14, remark = $15, 
+                terms = $16, account_id = $17
+            WHERE id = $18`,
+            [
+                customer_id || oldInvoice.customer_id,
+                date || oldInvoice.date,
+                due_date || oldInvoice.due_date,
+                customer_name || oldInvoice.customer_name,
+                mobile || oldInvoice.mobile,
+                gst_type || oldInvoice.gst_type,
+                payment_mode || oldInvoice.payment_mode,
+                amount_paid || 0,
+                subtotal || 0,
+                tax_amount || 0,
+                grand_total || 0,
+                tds_amount || 0,
+                balance_due || 0,
+                status || oldInvoice.status,
+                remark,
+                terms,
+                account_id,
+                invoiceId
+            ]
+        );
+
+        // 4. Update Items (Delete and Re-insert)
+        await client.query('DELETE FROM invoice_items WHERE invoice_id = $1', [invoiceId]);
+        
+        if (items && Array.isArray(items)) {
+            for (const item of items) {
+                await client.query(
+                    `INSERT INTO invoice_items (
+                        invoice_id, item_id, name, description, hsn, qty, unit, 
+                        price, discount, gst, taxable_amount, total_amount
+                    ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`,
+                    [
+                        invoiceId,
+                        item.item_id || item.itemId || null,
+                        item.name,
+                        item.description || '',
+                        item.hsn || '',
+                        item.qty,
+                        item.unit,
+                        item.price,
+                        item.discount,
+                        item.gst,
+                        item.taxable_amount || 0,
+                        item.total_amount || 0
+                    ]
+                );
+
+                // 5. Add NEW stock and ledger
+                if ((item.item_id || item.itemId) && status !== 'cancelled') {
+                    await recordStockTransaction(client, {
+                        company_id,
+                        item_id: item.item_id || item.itemId,
+                        date: date || new Date().toISOString().split('T')[0],
+                        type: 'SALE',
+                        qty: -item.qty,
+                        reference: invoice_number || oldInvoice.invoice_number,
+                        linked_doc_id: invoiceId,
+                        remarks: `Updated via Invoice ${invoice_number || oldInvoice.invoice_number}`,
+                        created_by
+                    });
+                }
+            }
+        }
+
+        if (status !== 'cancelled') {
+            // New Ledger Entry
+            await addLedgerEntry(client, {
+                company_id,
+                party_id: customer_id || oldInvoice.customer_id,
+                date: date || new Date(),
+                voucher_type: 'Invoice',
+                voucher_number: invoice_number || oldInvoice.invoice_number,
+                debit: grand_total,
+                credit: 0,
+                remarks: `Invoice updated: ${invoice_number || oldInvoice.invoice_number}`,
+                created_by
+            });
+
+            // New Payment logic
+            if (amount_paid > 0 && account_id) {
+                await updateAccountBalance(client, account_id, amount_paid);
+            }
+        }
+
+        await client.query('COMMIT');
+        return true;
+    } catch (err) {
+        await client.query('ROLLBACK');
+        throw err;
+    } finally {
+        client.release();
     }
 };

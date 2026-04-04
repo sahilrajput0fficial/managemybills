@@ -4,14 +4,13 @@ import { createCompany, getCompanies, getCompanyById, updateCompany } from "./co
 export const createCompanyController = async (req, res, next) => {
     try {
         let data = req.body;
-        data.user = req.user.id;
-        const result = await createCompany(data);
+        const user_fk = req.user.id;
+        const result = await createCompany(user_fk, data);
         res.status(201).json({
             success: true,
             message: "Company created successfully",
             data: result
         });
-
     } catch (error) {
         next(error);
     }
@@ -33,9 +32,19 @@ export const getCompaniesController = async (req, res, next) => {
                 type: "Retail",
                 currency: "INR",
                 financialYearStart: "2026-04-01",
-                user: user
+                invoice_settings: {
+                    templateId: 'modern',
+                    visibility: {
+                        logo: true,
+                        businessDetails: true,
+                        taxSummary: true,
+                        upiQr: false,
+                        terms: true,
+                        notes: true
+                    }
+                }
             };
-            const defaultCompany = await createCompany(defaultCompanyData);
+            const defaultCompany = await createCompany(user, defaultCompanyData);
             result = [defaultCompany];
         }
 
@@ -87,6 +96,8 @@ export const updateCompanyController = async (req, res, next) => {
                 message: "Access denied. You do not have permission to update this company."
             });
         }
+
+        console.log(data)
 
         let result = await updateCompany(id, data);
         res.status(200).json({

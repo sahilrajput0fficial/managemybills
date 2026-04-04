@@ -1,6 +1,6 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
-import { fetchInvoices, addInvoice, setCurrentPage as setInvoicePage } from '../../../store/slices/invoiceSlice';
+import { fetchInvoices, fetchInvoiceById, addInvoice, updateInvoice, cancelInvoice, deleteInvoice, setCurrentPage as setInvoicePage } from '../../../store/slices/invoiceSlice';
 import { selectActiveCompany } from '../../../store/slices/companySlice';
 import CreateInvoice from './CreateInvoice';
 import Button from '../../../components/ui/Button';
@@ -9,12 +9,15 @@ import InvoiceTable from '../../../features/invoices/components/InvoiceTable';
 import BulkActionBar from '../../../components/ui/BulkActionBar';
 import Pagination from '../../../components/ui/Pagination';
 import ExportOptions from '../../../components/ui/ExportOptions';
+import { toast } from 'react-hot-toast';
+import { generateInvoicePDF } from '../../../utils/pdfGenerator';
 const SalesInvoices = () => {
   const dispatch = useDispatch();
   const { invoices = [], totalInvoices = 0, currentPage: reduxPage = 1, loading } = useSelector(state => state.invoices);
   const activeCompany = useSelector(selectActiveCompany);
 
-  const [isCreating, setIsCreating] = useState(false);
+  const [invoiceMode, setInvoiceMode] = useState(null); // null, 'create', 'edit', 'view', 'duplicate'
+  const [activeInvoiceId, setActiveInvoiceId] = useState(null);
   const [selectedInvoices, setSelectedInvoices] = useState([]);
   const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 10;
@@ -84,12 +87,74 @@ const SalesInvoices = () => {
     }
   };
 
-  const handleCreateInvoice = async (newInvoiceData) => {
+  const handleAction = (action, invoiceId) => {
+    switch (action) {
+      case 'View':
+        setActiveInvoiceId(invoiceId);
+        setInvoiceMode('view');
+        break;
+      case 'Edit':
+        setActiveInvoiceId(invoiceId);
+        setInvoiceMode('edit');
+        break;
+      case 'Duplicate':
+        setActiveInvoiceId(invoiceId);
+        setInvoiceMode('duplicate');
+        break;
+      case 'Print': {
+        // Fetch the full invoice (with items) before generating PDF
+        const toastId = toast.loading('Preparing PDF…');
+        dispatch(fetchInvoiceById(invoiceId))
+          .unwrap()
+          .then(fullInv => {
+            console.log(fullInv);
+            
+            toast.dismiss(toastId);
+            generateInvoicePDF(
+              fullInv,
+              activeCompany,
+              activeCompany?.invoice_settings?.templateId || 'modern',
+              activeCompany?.invoice_settings?.visibility
+            );
+          })
+          .catch(err => {
+            toast.dismiss(toastId);
+            toast.error(err || 'Failed to load invoice data');
+          });
+        break;
+      }
+      case 'Cancel':
+        if (confirm('Are you sure you want to cancel this invoice? Stock and Ledger will be reversed.')) {
+          dispatch(cancelInvoice(invoiceId)).unwrap()
+            .then(() => toast.success('Invoice cancelled successfully'))
+            .catch(err => toast.error(err || 'Failed to cancel invoice'));
+        }
+        break;
+      case 'Delete':
+        if (confirm('Move this invoice to Recycle Bin? It will be permanently deleted after 30 days.')) {
+          dispatch(deleteInvoice(invoiceId)).unwrap()
+            .then(() => toast.success('Invoice moved to Recycle Bin'))
+            .catch(err => toast.error(err || 'Failed to delete invoice'));
+        }
+        break;
+      default:
+        console.log('Action not implemented:', action);
+    }
+  };
+
+  const handleSaveInvoice = async (invoiceData) => {
     try {
-      await dispatch(addInvoice(newInvoiceData)).unwrap();
-      setIsCreating(false);
+      if (invoiceMode === 'edit') {
+        await dispatch(updateInvoice({ id: activeInvoiceId, invoiceData })).unwrap();
+        toast.success('Invoice updated successfully');
+      } else {
+        await dispatch(addInvoice(invoiceData)).unwrap();
+        toast.success('Invoice created successfully');
+      }
+      setInvoiceMode(null);
+      setActiveInvoiceId(null);
     } catch (err) {
-      alert(err || 'Failed to save invoice');
+      toast.error(err || 'Failed to save invoice');
     }
   };
 
@@ -109,29 +174,41 @@ const SalesInvoices = () => {
     setCurrentPage(1);
   };
 
-  const handleDelete = () => {
+  const handleDeleteBulk = () => {
     if (confirm(`Are you sure you want to delete ${selectedInvoices.length} invoices?`)) {
-      setInvoices(prev => prev.filter(inv => !selectedInvoices.includes(inv.id)));
+      // For now, we can loop delete or implement a bulk delete service
+      selectedInvoices.forEach(id => {
+        dispatch(deleteInvoice(id));
+      });
       setSelectedInvoices([]);
     }
   };
 
-  if (isCreating) {
-    const lastInvoiceNum = invoices.reduce((max, inv) => {
-      const parts = (inv.invoice_number || '').split('-');
-      const num = parseInt(parts[parts.length - 1]) || 0;
-      return Math.max(max, num);
-    }, 0);
-    const nextInvoiceId = `INV-${new Date().getFullYear()}-${(lastInvoiceNum + 1).toString().padStart(4, '0')}`;
+  if (invoiceMode) {
+    let initialInvoiceNumber = '';
+    if (invoiceMode === 'create') {
+      const lastInvoiceNum = invoices.reduce((max, inv) => {
+        const parts = (inv.invoice_number || '').split('-');
+        const num = parseInt(parts[parts.length - 1]) || 0;
+        return Math.max(max, num);
+      }, 0);
+      initialInvoiceNumber = `INV-${new Date().getFullYear()}-${(lastInvoiceNum + 1).toString().padStart(4, '0')}`;
+    }
 
     return (
       <CreateInvoice
-        onSave={handleCreateInvoice}
-        onCancel={() => setIsCreating(false)}
-        initialInvoiceNumber={nextInvoiceId}
+        mode={invoiceMode}
+        id={activeInvoiceId}
+        onSave={handleSaveInvoice}
+        onCancel={() => {
+          setInvoiceMode(null);
+          setActiveInvoiceId(null);
+        }}
+        initialInvoiceNumber={initialInvoiceNumber}
       />
     );
   }
+
 
   return (
     <div className="space-y-6 animate-in fade-in slide-in-from-bottom-2 duration-500 pb-10">
@@ -157,7 +234,7 @@ const SalesInvoices = () => {
           </Button>
 
           <Button variant='primary' className='shrink-0'
-            onClick={() => setIsCreating(true)}
+            onClick={() => setInvoiceMode('create')}
           >
             <span className="material-symbols-outlined text-lg mr-2 font-bold">add_circle</span>
             New Invoice
@@ -183,7 +260,7 @@ const SalesInvoices = () => {
         actions={[
           { label: 'Export CSV', icon: 'download', onClick: () => handleExport('csv') },
           { label: 'Cancel Invoices', icon: 'block', variant: 'secondary', onClick: () => console.log('Cancel', selectedInvoices) },
-          { label: 'Delete Selected', icon: 'delete', variant: 'danger', onClick: handleDelete },
+          { label: 'Delete Selected', icon: 'delete', variant: 'danger', onClick: handleDeleteBulk },
         ]}
       />
 
@@ -195,6 +272,7 @@ const SalesInvoices = () => {
           onSelectionChange={handleSelectionChange}
           onToggleAll={handleToggleAll}
           totals={totals}
+          onAction={handleAction}
         />
 
         {/* Pagination Footer */}

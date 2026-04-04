@@ -13,13 +13,24 @@ export const invoiceService = {
         }
     },
     addInvoice: async (invoiceData) => {
-        try {
-            const response = await apiClient.post('/invoices', invoiceData);
-            return response.data;
-        } catch (error) {
-            console.error('Error adding invoice:', error);
-            throw error;
-        }
+        const response = await apiClient.post('/invoices', invoiceData);
+        return response.data;
+    },
+    getInvoiceById: async (id) => {
+        const response = await apiClient.get(`/invoices/${id}`);
+        return response.data;
+    },
+    updateInvoice: async (id, invoiceData) => {
+        const response = await apiClient.put(`/invoices/${id}`, invoiceData);
+        return response.data;
+    },
+    cancelInvoice: async (id) => {
+        const response = await apiClient.patch(`/invoices/${id}/cancel`);
+        return response.data;
+    },
+    deleteInvoice: async (id) => {
+        const response = await apiClient.delete(`/invoices/${id}`);
+        return response.data;
     }
 };
 

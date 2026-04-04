@@ -10,6 +10,17 @@ const DEMO_COMPANY = {
   type: "Retail",
   currency: "INR",
   financialYearStart: "2026-04-01",
+  invoice_settings: {
+    templateId: 'modern',
+    visibility: {
+      logo: true,
+      businessDetails: true,
+      taxSummary: true,
+      upiQr: false,
+      terms: true,
+      notes: true
+    }
+  }
 };
 
 export const fetchCompanies = createAsyncThunk(

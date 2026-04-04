@@ -19,7 +19,10 @@ const Dropdown = ({ trigger, items, align = 'right' }) => {
     
     // Auto-close on scroll to ensure the floating element doesn't detach from trigger
     const handleScroll = (e) => {
-      // Ignore inner scroll if needed, but for simplicity we close on any major scroll
+      // Don't close if scrolling inside the menu itself
+      if (menuRef.current && menuRef.current.contains(e.target)) {
+        return;
+      }
       setIsOpen(false);
     };
 
@@ -40,19 +43,20 @@ const Dropdown = ({ trigger, items, align = 'right' }) => {
       const menuWidth = 224; // 224px for w-56
       const menuHeight = items.length * 40 + 16; // approx height
       
-      let top = rect.bottom + window.scrollY + 8; // 8px gap
+      let top = rect.bottom + 8; // 8px gap
       
       // If menu would overflow the bottom of the viewport, render it above the trigger
-      if (rect.bottom + menuHeight + 16 > window.innerHeight && rect.top > menuHeight + 16) {
-        top = rect.top - menuHeight + window.scrollY - 8; // 8px gap above
+      const estimatedHeight = Math.min(items.length * 40 + 16, 350);
+      if (rect.bottom + estimatedHeight + 16 > window.innerHeight && rect.top > estimatedHeight + 16) {
+        top = rect.top - estimatedHeight - 8; // 8px gap above
       }
       
-      let left = rect.left + window.scrollX;
+      let left = rect.left;
       
       if (align === 'right') {
-        left = rect.right - menuWidth + window.scrollX;
+        left = rect.right - menuWidth;
       } else if (align === 'center') {
-        left = rect.left + (rect.width / 2) - (menuWidth / 2) + window.scrollX;
+        left = rect.left + (rect.width / 2) - (menuWidth / 2);
       }
       
       // Ensure the menu doesn't overflow horizontally
@@ -71,31 +75,35 @@ const Dropdown = ({ trigger, items, align = 'right' }) => {
     <div 
       ref={menuRef}
       style={{ top: coords.top, left: coords.left }}
-      className={`absolute z-[99999] w-56 rounded-xl bg-white dark:bg-slate-800 shadow-xl border border-slate-200 dark:border-slate-700 py-1 animate-in fade-in zoom-in-95 duration-100`}
+      className={`fixed z-[99999] w-56 max-h-[350px] overflow-y-auto rounded-xl bg-white dark:bg-slate-800 shadow-xl border border-slate-200 dark:border-slate-700 py-1 animate-in fade-in zoom-in-95 duration-100 custom-scrollbar-sm`}
     >
       {items.map((item, index) => (
-        <button
-          key={index}
-          onClick={(e) => {
-            e.stopPropagation();
-            item.onClick?.();
-            setIsOpen(false);
-          }}
-          className={`w-full text-left px-4 py-2 text-sm flex items-center gap-3 transition-colors ${
-            item.variant === 'danger' 
-              ? 'text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-900/20' 
-              : item.variant === 'warning'
-                ? 'text-orange-500 hover:bg-orange-50 dark:hover:bg-orange-900/20'
-                : 'text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700/50'
-          }`}
-        >
-          {item.icon && (
-            <span className="material-symbols-outlined text-lg opacity-70">
-              {item.icon}
-            </span>
-          )}
-          <span className="font-medium">{item.label}</span>
-        </button>
+        item.divider ? (
+          <div key={`divider-${index}`} className="my-1 border-t border-slate-100 dark:border-slate-700/50" />
+        ) : (
+          <button
+            key={index}
+            onClick={(e) => {
+              e.stopPropagation();
+              item.onClick?.();
+              setIsOpen(false);
+            }}
+            className={`w-full text-left px-4 py-2 text-[11px] font-bold uppercase tracking-wider flex items-center gap-3 transition-colors ${
+              item.variant === 'danger' 
+                ? 'text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-900/20' 
+                : item.variant === 'warning'
+                  ? 'text-orange-500 hover:bg-orange-50 dark:hover:bg-orange-900/20'
+                  : 'text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700/50'
+            }`}
+          >
+            {item.icon && (
+              <span className="material-symbols-outlined text-base opacity-70">
+                {item.icon}
+              </span>
+            )}
+            <span>{item.label}</span>
+          </button>
+        )
       ))}
     </div>
   );

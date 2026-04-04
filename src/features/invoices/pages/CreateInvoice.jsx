@@ -14,7 +14,17 @@ import InvoiceDocument from '../../../features/invoices/components/InvoiceDocume
 import CreateParty from "../../parties/components/CreateParty";
 import AddItemModal from '../../../features/inventory/components/AddItemModal';
 
-const CreateInvoice = ({ onSave, onCancel, initialInvoiceNumber = 'INV-0001' }) => {
+const CreateInvoice = ({ 
+  mode = 'create', 
+  id = null, 
+  onSave, 
+  onCancel, 
+  initialInvoiceNumber = 'INV-0001' 
+}) => {
+  const isViewMode = mode === 'view';
+  const isEditMode = mode === 'edit';
+  const isDuplicateMode = mode === 'duplicate';
+
   const [invoiceData, setInvoiceData] = useState({
     invoiceNumber: initialInvoiceNumber,
     date: new Date().toISOString().split('T')[0],
@@ -32,6 +42,8 @@ const CreateInvoice = ({ onSave, onCancel, initialInvoiceNumber = 'INV-0001' }) 
       { id: Date.now(), name: '', description: '', qty: 1, unit: 'Unit', price: 0, discount: 0, gst: 18 }
     ]
   });
+
+  const [isLoading, setIsLoading] = useState(false);
 
   const dispatch = useDispatch();
   const accounts = useSelector(selectAllAccounts);
@@ -55,11 +67,19 @@ const CreateInvoice = ({ onSave, onCancel, initialInvoiceNumber = 'INV-0001' }) 
       // Small timeout to allow React to render the hidden component
       setTimeout(async () => {
         try {
-          // Use the template from localStorage if available, else from company settings, else 'modern'
-          const companyId = activeCompany?.id || activeCompany?._id;
-          const templateId = localStorage.getItem(`invoice_template_${companyId}`) || activeCompany?.settings?.invoiceTemplate || 'modern';
-          const visibilityStr = localStorage.getItem(`invoice_visibility_${companyId}`);
-          const visibility = visibilityStr ? JSON.parse(visibilityStr) : {};
+          // Use settings from company model, fall back to modern
+          const settings = activeCompany?.invoice_settings || {};
+          const templateId = settings.templateId || 'modern';
+          const visibility = settings.visibility || {
+            logo: true,
+            businessDetails: true,
+            taxSummary: true,
+            upiQr: false,
+            terms: true,
+            notes: true,
+            bankDetails: true,
+            signature: true
+          };
           
           await generateInvoicePDF(invoiceData, activeCompany, templateId, visibility);
           toast.success('Draft PDF generated!');
@@ -84,6 +104,49 @@ const CreateInvoice = ({ onSave, onCancel, initialInvoiceNumber = 'INV-0001' }) 
     }
   }, [dispatch, activeCompany]);
 
+  // Fetch invoice data for edit/view/duplicate modes
+  useEffect(() => {
+    if ((isEditMode || isViewMode || isDuplicateMode) && id) {
+      const loadInvoice = async () => {
+        try {
+          setIsLoading(true);
+          const { fetchInvoiceById } = await import('../../../store/slices/invoiceSlice');
+          const result = await dispatch(fetchInvoiceById(id)).unwrap();
+          
+          if (result) {
+            setInvoiceData({
+              ...result,
+              invoiceNumber: isDuplicateMode ? `COPY-${result.invoice_number}` : result.invoice_number,
+              date: isDuplicateMode ? new Date().toISOString().split('T')[0] : result.date?.split('T')[0],
+              dueDate: result.due_date?.split('T')[0],
+              customerName: result.customer_name,
+              gstType: result.gst_type,
+              paymentMode: result.payment_mode,
+              accountId: result.account_id,
+              amountPaid: isDuplicateMode ? 0 : result.amount_paid,
+              items: result.items.map(item => ({
+                ...item,
+                id: item.id || Date.now() + Math.random(),
+                qty: parseFloat(item.qty),
+                price: parseFloat(item.price),
+                discount: parseFloat(item.discount),
+                gst: parseFloat(item.gst),
+                itemId: item.item_id
+              }))
+            });
+          }
+        } catch (error) {
+          console.error(error);
+          toast.error("Failed to load invoice data");
+          onCancel();
+        } finally {
+          setIsLoading(false);
+        }
+      };
+      loadInvoice();
+    }
+  }, [id, mode, dispatch]);
+
   useEffect(() => {
     const handleClickOutside = (event) => {
       if (dropdownRef.current && !dropdownRef.current.contains(event.target)) {
@@ -106,6 +169,7 @@ const CreateInvoice = ({ onSave, onCancel, initialInvoiceNumber = 'INV-0001' }) 
   }, [customers, invoiceData.customerName, showCustomerDropdown]);
 
   const selectCustomer = (customer) => {
+    if (isViewMode) return;
     setInvoiceData(prev => ({
       ...prev,
       customerName: customer.name,
@@ -116,6 +180,7 @@ const CreateInvoice = ({ onSave, onCancel, initialInvoiceNumber = 'INV-0001' }) 
   };
 
   const selectItem = (itemId, product) => {
+    if (isViewMode) return;
     setInvoiceData(prev => ({
       ...prev,
       items: prev.items.map(item => 
@@ -136,10 +201,12 @@ const CreateInvoice = ({ onSave, onCancel, initialInvoiceNumber = 'INV-0001' }) 
   };
 
   const handleInputChange = (field, value) => {
+    if (isViewMode) return;
     setInvoiceData(prev => ({ ...prev, [field]: value }));
   };
 
   const handleItemChange = (id, field, value) => {
+    if (isViewMode) return;
     // Prevent negative values for numeric fields
     const numericFields = ['qty', 'price', 'discount', 'gst'];
     if (numericFields.includes(field)) {
@@ -156,14 +223,15 @@ const CreateInvoice = ({ onSave, onCancel, initialInvoiceNumber = 'INV-0001' }) 
   };
 
   const addItem = () => {
+    if (isViewMode) return;
     setInvoiceData(prev => ({
       ...prev,
-      items: [...prev.items, { id: Date.now(), name: '', description: '', qty: 1, unit: 'Unit', price: 0, discount: 0, gst: 18 }]
+      items: [...prev.items, { id: Date.now(), name: '', description: '', qty: 1, unit: 'Unit', hsnprice: 0, discount: 0, gst: 18 }]
     }));
   };
 
   const removeItem = (id) => {
-    if (invoiceData.items.length === 1) return;
+    if (isViewMode || invoiceData.items.length === 1) return;
     setInvoiceData(prev => ({
       ...prev,
       items: prev.items.filter(item => item.id !== id)
@@ -234,11 +302,15 @@ const CreateInvoice = ({ onSave, onCancel, initialInvoiceNumber = 'INV-0001' }) 
 
   const handleSubmit = (e) => {
     e.preventDefault();
-    // Ensure we send all calculated totals to the backend
-    const { id: _id, ...cleanInvoiceData } = invoiceData;
-    onSave({
+    if (isViewMode) return;
+    
+    // Create copy of invoiceData without ID for mapping
+    const { id: _, ...cleanInvoiceData } = invoiceData;
+
+    const finalInvoiceData = {
       ...cleanInvoiceData,
-      invoice_number: invoiceData.invoiceNumber, // Explicit mapping for backend
+      id: isEditMode ? id : undefined,
+      invoice_number: invoiceData.invoiceNumber,
       subtotal: totals.subtotal,
       totalTaxable: totals.totalTaxable,
       totalGST: totals.totalGST,
@@ -247,27 +319,44 @@ const CreateInvoice = ({ onSave, onCancel, initialInvoiceNumber = 'INV-0001' }) 
       tdsAmt: 0, 
       balanceDue: totals.balanceDue,
       customer: invoiceData.customerName,
-      customer_id: cleanInvoiceData.customerId,
+      customer_id: invoiceData.customerId || cleanInvoiceData.customerId,
       account_id: invoiceData.accountId,
-      status: 'confirmed',
+      status: isEditMode ? invoiceData.status : 'confirmed',
       items: totals.items.map(item => ({
         ...item,
         itemId: item.itemId || null 
-      }))
-    });
+      })),
+      mode: isEditMode ? 'edit' : 'create'
+    };
+
+    console.log('Final Request Body Being Sent to Backend:', finalInvoiceData);
+    
+    onSave(finalInvoiceData);
   };
+
+  if (isLoading) {
+    return (
+      <div className="flex items-center justify-center h-full min-h-[400px]">
+        <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-primary"></div>
+      </div>
+    );
+  }
 
   return (
     <div className="relative pb-24 min-h-full">
-      {/* Top Navigation Bar - Sticky to parent scroll container */}
+      {/* Top Navigation Bar */}
       <header className="sticky top-[-24px] z-50 bg-white/80 dark:bg-slate-900/80 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 -mx-6 -mt-6 px-6 py-4 flex items-center justify-between shadow-sm transition-all duration-300">
         <div className="flex items-center gap-4">
           <div className="flex size-10 items-center justify-center rounded-xl bg-primary/10 text-primary shadow-sm border border-primary/20">
-            <span className="material-symbols-outlined font-bold">add_circle</span>
+            <span className="material-symbols-outlined font-bold">{isEditMode ? 'edit' : isViewMode ? 'visibility' : 'add_circle'}</span>
           </div>
           <div>
-            <h1 className="text-lg font-bold tracking-tight text-slate-800 dark:text-slate-100 uppercase">New Sales Invoice</h1>
-            <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mt-0.5">Drafting Mode</p>
+            <h1 className="text-lg font-bold tracking-tight text-slate-800 dark:text-slate-100 uppercase">
+               {isViewMode ? 'View Invoice' : isEditMode ? 'Edit Invoice' : isDuplicateMode ? 'Duplicate Invoice' : 'New Sales Invoice'}
+            </h1>
+            <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mt-0.5">
+               {isViewMode ? 'Read Only' : isEditMode ? 'Editing' : 'Drafting Mode'}
+            </p>
           </div>
           <div className="ml-4 px-3 py-1 bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-full text-xs font-semibold text-slate-600 dark:text-slate-400">
             {invoiceData.invoiceNumber}
@@ -296,13 +385,15 @@ const CreateInvoice = ({ onSave, onCancel, initialInvoiceNumber = 'INV-0001' }) 
                   <span className="material-symbols-outlined text-slate-400 text-lg">groups</span>
                   <h2 className="text-xs font-bold uppercase tracking-widest text-slate-600 dark:text-slate-400">Party Details</h2>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => setIsAddCustomerModalOpen(true)}
-                  className="text-[10px] font-bold text-primary flex items-center gap-1.5 hover:text-primary/80 transition-colors uppercase tracking-widest border border-primary/20 px-3 py-1.5 rounded-lg bg-primary/5"
-                >
-                  <span className="material-symbols-outlined text-sm">person_add</span> Add New Party
-                </button>
+                {!isViewMode && (
+                  <button
+                    type="button"
+                    onClick={() => setIsAddCustomerModalOpen(true)}
+                    className="text-[10px] font-bold text-primary flex items-center gap-1.5 hover:text-primary/80 transition-colors uppercase tracking-widest border border-primary/20 px-3 py-1.5 rounded-lg bg-primary/5"
+                  >
+                    <span className="material-symbols-outlined text-sm">person_add</span> Add New Party
+                  </button>
+                )}
               </div>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 <div className="relative">
@@ -310,16 +401,17 @@ const CreateInvoice = ({ onSave, onCancel, initialInvoiceNumber = 'INV-0001' }) 
                     label="Customer Name"
                     placeholder="Search or add customer"
                     icon="search"
+                    disabled={isViewMode}
                     className="bg-white dark:bg-slate-950"
                     value={invoiceData.customerName}
                     onChange={(e) => {
                       handleInputChange('customerName', e.target.value);
                       setShowCustomerDropdown(true);
                     }}
-                    onFocus={() => setShowCustomerDropdown(true)}
+                    onFocus={() => !isViewMode && setShowCustomerDropdown(true)}
                     required
                   />
-                  {showCustomerDropdown && filteredCustomers.length > 0 && (
+                  {showCustomerDropdown && filteredCustomers.length > 0 && !isViewMode && (
                     <div
                       ref={dropdownRef}
                       className="absolute z-50 w-full mt-1 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl shadow-xl overflow-hidden max-h-60 overflow-y-auto animate-in fade-in slide-in-from-top-2 duration-200"
@@ -337,27 +429,18 @@ const CreateInvoice = ({ onSave, onCancel, initialInvoiceNumber = 'INV-0001' }) 
                           </div>
                           {customer.gstin && (
                             <span className="text-[10px] font-bold text-emerald-500 bg-emerald-50 dark:bg-emerald-900/20 px-2 py-0.5 rounded border border-emerald-100 dark:border-emerald-800/50 uppercase">
-                              GST: {customer.gstin}
+                               GST: {customer.gstin}
                             </span>
                           )}
                         </button>
                       ))}
-                      <button
-                        type="button"
-                        onClick={() => setIsAddCustomerModalOpen(true)}
-                        className="w-full px-4 py-3 text-left hover:bg-primary/5 transition-colors border-t border-slate-100 dark:border-slate-800 flex items-center gap-3 group"
-                      >
-                        <div className="size-8 rounded-full bg-primary/10 flex items-center justify-center text-primary group-hover:bg-primary group-hover:text-white transition-all">
-                          <span className="material-symbols-outlined text-sm">person_add</span>
-                        </div>
-                        <span className="text-sm font-black text-primary uppercase tracking-widest">Add New Customer</span>
-                      </button>
                     </div>
                   )}
                 </div>
                 <Input
                   label="Mobile Number"
                   placeholder="Enter mobile number"
+                  disabled={isViewMode}
                   icon="phone"
                   className="bg-white dark:bg-slate-950"
                   value={invoiceData.mobile}
@@ -378,6 +461,7 @@ const CreateInvoice = ({ onSave, onCancel, initialInvoiceNumber = 'INV-0001' }) 
                     <Input
                       label="Date"
                       type="date"
+                      disabled={isViewMode}
                       className="py-2 bg-white dark:bg-slate-950"
                       value={invoiceData.date}
                       onChange={(e) => handleInputChange('date', e.target.value)}
@@ -387,6 +471,7 @@ const CreateInvoice = ({ onSave, onCancel, initialInvoiceNumber = 'INV-0001' }) 
                     <Input
                       label="Due Date"
                       type="date"
+                      disabled={isViewMode}
                       className="py-2 bg-white dark:bg-slate-950"
                       value={invoiceData.dueDate}
                       onChange={(e) => handleInputChange('dueDate', e.target.value)}
@@ -398,6 +483,7 @@ const CreateInvoice = ({ onSave, onCancel, initialInvoiceNumber = 'INV-0001' }) 
                   <div className="flex p-1 bg-slate-100 dark:bg-slate-950 rounded-xl border border-slate-200 dark:border-slate-800">
                     <button
                       type="button"
+                      disabled={isViewMode}
                       onClick={() => handleInputChange('gstType', 'EXC')}
                       className={`flex-1 py-2 text-xs font-bold rounded-lg transition-all duration-300 ${invoiceData.gstType === 'EXC' ? 'bg-white dark:bg-slate-800 shadow-sm text-primary border border-slate-200 dark:border-slate-700' : 'text-slate-400 hover:text-slate-600 dark:hover:text-slate-300'}`}
                     >
@@ -405,6 +491,7 @@ const CreateInvoice = ({ onSave, onCancel, initialInvoiceNumber = 'INV-0001' }) 
                     </button>
                     <button
                       type="button"
+                      disabled={isViewMode}
                       onClick={() => handleInputChange('gstType', 'INC')}
                       className={`flex-1 py-2 text-xs font-bold rounded-lg transition-all duration-300 ${invoiceData.gstType === 'INC' ? 'bg-white dark:bg-slate-800 shadow-sm text-primary border border-slate-200 dark:border-slate-700' : 'text-slate-400 hover:text-slate-600 dark:hover:text-slate-300'}`}
                     >
@@ -428,6 +515,7 @@ const CreateInvoice = ({ onSave, onCancel, initialInvoiceNumber = 'INV-0001' }) 
                 <label className="relative inline-flex items-center cursor-pointer scale-90">
                   <input
                     type="checkbox"
+                    disabled={isViewMode}
                     className="sr-only peer"
                     checked={invoiceData.gstType === 'INC'}
                     onChange={(e) => handleInputChange('gstType', e.target.checked ? 'INC' : 'EXC')}
@@ -462,15 +550,16 @@ const CreateInvoice = ({ onSave, onCancel, initialInvoiceNumber = 'INV-0001' }) 
                             className="w-full bg-transparent border-none p-0 focus:ring-0 text-sm font-bold text-slate-800 dark:text-white placeholder:text-slate-300"
                             placeholder="What was sold? Name item..."
                             type="text"
+                            disabled={isViewMode}
                             value={item.name}
                             onChange={(e) => {
                               handleItemChange(item.id, 'name', e.target.value);
                               setActiveSearchItemId(item.id);
                             }}
-                            onFocus={() => setActiveSearchItemId(item.id)}
+                            onFocus={() => !isViewMode && setActiveSearchItemId(item.id)}
                             required
                           />
-                          {activeSearchItemId === item.id && item.name && (
+                          {activeSearchItemId === item.id && item.name && !isViewMode && (
                             <div
                               ref={itemDropdownRef}
                               className="absolute z-50 w-full mt-1 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl shadow-xl overflow-hidden max-h-60 overflow-y-auto animate-in fade-in slide-in-from-top-2 duration-200 left-0"
@@ -497,28 +586,29 @@ const CreateInvoice = ({ onSave, onCancel, initialInvoiceNumber = 'INV-0001' }) 
                                   </button>
                                 ))
                               }
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setPendingItemRowId(item.id);
-                                  setIsAddItemModalOpen(true);
-                                }}
-                                className="w-full px-4 py-3 text-left hover:bg-primary/5 transition-colors border-t border-slate-100 dark:border-slate-800 flex items-center gap-3 group"
-                              >
-                                <div className="size-8 rounded-full bg-primary/10 flex items-center justify-center text-primary group-hover:bg-primary group-hover:text-white transition-all">
-                                  <span className="material-symbols-outlined text-sm">add_box</span>
-                                </div>
-                                <span className="text-sm font-black text-primary uppercase tracking-widest">Add New Item</span>
-                              </button>
                             </div>
                           )}
-                          <input
-                            className="w-full bg-transparent border-none p-0 focus:ring-0 text-[11px] text-slate-400 dark:text-slate-500 font-medium placeholder:text-slate-300 italic"
-                            placeholder="Add a short description (optional)"
-                            type="text"
-                            value={item.description}
-                            onChange={(e) => handleItemChange(item.id, 'description', e.target.value)}
-                          />
+                          <div className="flex items-center gap-2">
+                             <input
+                              className="w-2/3 bg-transparent border-none p-0 focus:ring-0 text-[11px] text-slate-400 dark:text-slate-500 font-medium placeholder:text-slate-300 italic"
+                              placeholder="Add a short description (optional)"
+                              type="text"
+                              disabled={isViewMode}
+                              value={item.description}
+                              onChange={(e) => handleItemChange(item.id, 'description', e.target.value)}
+                            />
+                            <div className="flex items-center gap-1 bg-slate-100/50 dark:bg-slate-800/50 px-1.5 py-0.5 rounded border border-slate-200 dark:border-slate-800">
+                                <span className="text-[9px] font-bold text-slate-400 uppercase tracking-tighter">HSN:</span>
+                                <input
+                                className="w-14 bg-transparent border-none p-0 focus:ring-0 text-[10px] text-slate-600 dark:text-slate-300 font-bold placeholder:text-slate-400"
+                                placeholder="..."
+                                type="text"
+                                disabled={isViewMode}
+                                value={item.hsn}
+                                onChange={(e) => handleItemChange(item.id, 'hsn', e.target.value)}
+                                />
+                            </div>
+                          </div>
                         </div>
                       </td>
                       <td className="px-5 py-5">
@@ -527,20 +617,10 @@ const CreateInvoice = ({ onSave, onCancel, initialInvoiceNumber = 'INV-0001' }) 
                             className="w-full bg-slate-100/50 dark:bg-slate-950/50 border border-transparent focus:border-primary/30 focus:bg-white dark:focus:bg-slate-900 rounded-md py-1 px-2 text-sm text-center font-bold text-slate-700 dark:text-slate-200 outline-none transition-all"
                             type="number"
                             min="0"
+                            disabled={isViewMode}
                             value={item.qty}
                             onChange={(e) => handleItemChange(item.id, 'qty', e.target.value)}
                           />
-                          <select
-                            className="w-full bg-transparent border-none p-0 focus:ring-0 text-[10px] text-center font-black text-slate-400 hover:text-primary transition-colors cursor-pointer uppercase tracking-tighter"
-                            value={item.unit}
-                            onChange={(e) => handleItemChange(item.id, 'unit', e.target.value)}
-                          >
-                            <option>Unit</option>
-                            <option>Month</option>
-                            <option>Hour</option>
-                            <option>Kg</option>
-                            <option>Pcs</option>
-                          </select>
                         </div>
                       </td>
                       <td className="px-5 py-5 text-right">
@@ -551,6 +631,7 @@ const CreateInvoice = ({ onSave, onCancel, initialInvoiceNumber = 'INV-0001' }) 
                               className="w-full bg-slate-100/50 dark:bg-slate-950/50 border border-transparent focus:border-primary/30 focus:bg-white dark:focus:bg-slate-900 rounded-md py-1.5 pl-5 pr-2 text-sm text-right font-bold text-slate-800 dark:text-white outline-none transition-all"
                               type="number"
                               min="0"
+                              disabled={isViewMode}
                               value={item.price}
                               onChange={(e) => handleItemChange(item.id, 'price', e.target.value)}
                             />
@@ -563,6 +644,7 @@ const CreateInvoice = ({ onSave, onCancel, initialInvoiceNumber = 'INV-0001' }) 
                           type="number"
                           min="0"
                           max="100"
+                          disabled={isViewMode}
                           value={item.discount}
                           onChange={(e) => handleItemChange(item.id, 'discount', e.target.value)}
                         />
@@ -571,6 +653,7 @@ const CreateInvoice = ({ onSave, onCancel, initialInvoiceNumber = 'INV-0001' }) 
                         <select
                           className="w-16 bg-slate-100/50 dark:bg-slate-950/50 border border-transparent focus:border-primary/30 focus:bg-white dark:focus:bg-slate-900 rounded-md py-1.5 px-1 text-sm text-center font-bold text-slate-600 dark:text-slate-400 outline-none transition-all cursor-pointer"
                           value={item.gst}
+                          disabled={isViewMode}
                           onChange={(e) => handleItemChange(item.id, 'gst', e.target.value)}
                         >
                           <option value="0">0%</option>
@@ -587,30 +670,34 @@ const CreateInvoice = ({ onSave, onCancel, initialInvoiceNumber = 'INV-0001' }) 
                         {item.total.toFixed(2)}
                       </td>
                       <td className="px-5 py-5 text-center">
-                        <button
-                          type="button"
-                          onClick={() => removeItem(item.id)}
-                          className="p-1.5 text-slate-300 hover:text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-900/20 rounded-lg transition-all opacity-0 group-hover:opacity-100"
-                          title="Remove Item"
-                        >
-                          <span className="material-symbols-outlined text-xl">delete</span>
-                        </button>
+                        {!isViewMode && (
+                          <button
+                            type="button"
+                            onClick={() => removeItem(item.id)}
+                            className="p-1.5 text-slate-300 hover:text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-900/20 rounded-lg transition-all opacity-0 group-hover:opacity-100"
+                            title="Remove Item"
+                          >
+                            <span className="material-symbols-outlined text-xl">delete</span>
+                          </button>
+                        )}
                       </td>
                     </tr>
                   ))}
                 </tbody>
               </table>
             </div>
-            <div className="p-5 bg-slate-50 dark:bg-slate-800/50 border-t border-slate-100 dark:border-slate-800">
-              <button
-                type="button"
-                onClick={addItem}
-                className="flex items-center gap-2 px-6 py-2.5 rounded-xl border-2 border-dashed border-slate-300 dark:border-slate-700 text-slate-500 hover:border-primary/50 hover:text-primary hover:bg-primary/5 transition-all w-full justify-center group"
-              >
-                <span className="material-symbols-outlined text-lg group-hover:rotate-90 transition-transform">add_circle</span>
-                <span className="text-xs font-black uppercase tracking-widest">Add New Line Item</span>
-              </button>
-            </div>
+            {!isViewMode && (
+              <div className="p-5 bg-slate-50 dark:bg-slate-800/50 border-t border-slate-100 dark:border-slate-800">
+                <button
+                  type="button"
+                  onClick={addItem}
+                  className="flex items-center gap-2 px-6 py-2.5 rounded-xl border-2 border-dashed border-slate-300 dark:border-slate-700 text-slate-500 hover:border-primary/50 hover:text-primary hover:bg-primary/5 transition-all w-full justify-center group"
+                >
+                  <span className="material-symbols-outlined text-lg group-hover:rotate-90 transition-transform">add_circle</span>
+                  <span className="text-xs font-black uppercase tracking-widest">Add New Line Item</span>
+                </button>
+              </div>
+            )}
           </div>
 
           {/* Bottom Section: Payment & Totals */}
@@ -625,6 +712,7 @@ const CreateInvoice = ({ onSave, onCancel, initialInvoiceNumber = 'INV-0001' }) 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                   <Select
                     label="Payment Mode"
+                    disabled={isViewMode}
                     value={invoiceData.paymentMode}
                     onChange={(e) => handleInputChange('paymentMode', e.target.value)}
                     options={[
@@ -637,6 +725,7 @@ const CreateInvoice = ({ onSave, onCancel, initialInvoiceNumber = 'INV-0001' }) 
                   <div className="space-y-4">
                     <Select
                       label="Select Account"
+                      disabled={isViewMode}
                       value={invoiceData.accountId}
                       onChange={(e) => handleInputChange('accountId', e.target.value)}
                       options={accountOptions}
@@ -651,6 +740,7 @@ const CreateInvoice = ({ onSave, onCancel, initialInvoiceNumber = 'INV-0001' }) 
                     <Input
                       label="Amount Collected"
                       type="number"
+                      disabled={isViewMode}
                       className="text-right font-black text-emerald-600 dark:text-emerald-400 bg-emerald-50/30 dark:bg-emerald-900/10 border-emerald-100 dark:border-emerald-800/50"
                       icon="account_balance_wallet"
                       value={invoiceData.amountPaid}
@@ -668,6 +758,7 @@ const CreateInvoice = ({ onSave, onCancel, initialInvoiceNumber = 'INV-0001' }) 
                       <label className="text-[10px] font-bold text-slate-500 uppercase tracking-widest">Internal Remarks</label>
                     </div>
                     <textarea
+                      disabled={isViewMode}
                       className="w-full bg-slate-100/50 dark:bg-slate-950/50 border border-slate-200 dark:border-slate-800 focus:border-primary/30 focus:bg-white dark:focus:bg-slate-900 rounded-xl text-sm p-4 outline-none text-slate-700 dark:text-slate-200 placeholder-slate-400 resize-none transition-all duration-300 shadow-inner"
                       placeholder="Reference notes for your team..."
                       rows="4"
@@ -681,6 +772,7 @@ const CreateInvoice = ({ onSave, onCancel, initialInvoiceNumber = 'INV-0001' }) 
                       <label className="text-[10px] font-bold text-slate-500 uppercase tracking-widest">Terms & Conditions</label>
                     </div>
                     <textarea
+                      disabled={isViewMode}
                       className="w-full bg-slate-100/50 dark:bg-slate-950/50 border border-slate-200 dark:border-slate-800 focus:border-primary/30 focus:bg-white dark:focus:bg-slate-900 rounded-xl text-sm p-4 outline-none text-slate-700 dark:text-slate-200 placeholder-slate-400 resize-none transition-all duration-300 shadow-inner"
                       placeholder="Standard payment terms..."
                       rows="4"
@@ -743,106 +835,69 @@ const CreateInvoice = ({ onSave, onCancel, initialInvoiceNumber = 'INV-0001' }) 
           {/* Fixed Footer Bar */}
           <footer className="fixed bottom-0 left-0 right-0 bg-white/90 dark:bg-slate-900/90 backdrop-blur-xl border-t border-slate-200 dark:border-slate-800 px-8 py-4 flex items-center justify-between z-50 shadow-[0_-10px_40px_-15px_rgba(0,0,0,0.1)]">
             <div className="hidden lg:flex items-center gap-8">
-              <div className="flex items-center gap-3">
-                <div className="flex items-center gap-1">
-                  <kbd className="px-2 py-1 bg-slate-100 dark:bg-slate-800 rounded border-b-2 border-slate-300 dark:border-slate-700 text-[10px] font-black text-slate-600 dark:text-slate-300">CTRL</kbd>
-                  <span className="text-slate-400 font-bold">+</span>
-                  <kbd className="px-2 py-1 bg-slate-100 dark:bg-slate-800 rounded border-b-2 border-slate-300 dark:border-slate-700 text-[10px] font-black text-slate-600 dark:text-slate-300">S</kbd>
+              {!isViewMode && (
+                <div className="flex items-center gap-3">
+                  <div className="flex items-center gap-1">
+                    <kbd className="px-2 py-1 bg-slate-100 dark:bg-slate-800 rounded border-b-2 border-slate-300 dark:border-slate-700 text-[10px] font-black text-slate-600 dark:text-slate-300">CTRL</kbd>
+                    <span className="text-slate-400 font-bold">+</span>
+                    <kbd className="px-2 py-1 bg-slate-100 dark:bg-slate-800 rounded border-b-2 border-slate-300 dark:border-slate-700 text-[10px] font-black text-slate-600 dark:text-slate-300">S</kbd>
+                  </div>
+                  <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Quick Save</span>
                 </div>
-                <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Quick Save</span>
-              </div>
+              )}
               <div className="w-px h-4 bg-slate-200 dark:bg-slate-800"></div>
               <div className="flex items-center gap-3">
                 <kbd className="px-2 py-1 bg-slate-100 dark:bg-slate-800 rounded border-b-2 border-slate-300 dark:border-slate-700 text-[10px] font-black text-slate-600 dark:text-slate-300">ESC</kbd>
-                <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Discard</span>
+                <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest">{isViewMode ? 'Exit' : 'Discard'}</span>
               </div>
             </div>
             <div className="flex items-center gap-4 w-full lg:w-auto">
-              <div className="flex items-center gap-2 flex-1 lg:flex-none">
-                <Button
-                  type="button"
-                  variant="secondary"
-                  className="flex-1 lg:flex-none uppercase tracking-widest text-[10px] h-11 px-6 rounded-xl border-slate-200 dark:border-slate-700 shadow-sm"
-                >
-                  <span className="material-symbols-outlined text-lg">share</span> Share
-                </Button>
-                <Button
-                  type="button"
-                  variant="secondary"
-                  onClick={handleDownloadPDF}
-                  disabled={isGeneratingPDF}
-                  className="flex-1 lg:flex-none uppercase tracking-widest text-[10px] h-11 px-6 rounded-xl border-slate-200 dark:border-slate-700 shadow-sm"
-                >
-                  <span className="material-symbols-outlined text-lg">{isGeneratingPDF ? 'hourglass_empty' : 'picture_as_pdf'}</span> 
-                  {isGeneratingPDF ? 'Generating...' : 'PDF'}
-                </Button>
-              </div>
+              <Button
+                type="button"
+                variant="secondary"
+                onClick={handleDownloadPDF}
+                disabled={isGeneratingPDF}
+                className="flex-1 lg:flex-none uppercase tracking-widest text-[10px] h-11 px-6 rounded-xl border-slate-200 dark:border-slate-700 shadow-sm"
+              >
+                <span className="material-symbols-outlined text-lg">{isGeneratingPDF ? 'hourglass_empty' : 'picture_as_pdf'}</span> 
+                {isGeneratingPDF ? 'Generating...' : 'PDF'}
+              </Button>
               <Button
                 type="submit"
                 variant="primary"
-                className="w-full lg:w-48 h-11 shadow-lg shadow-primary/25 uppercase tracking-[0.2em] text-[10px] font-black rounded-xl"
+                disabled={isViewMode}
+                className={`w-full lg:w-48 h-11 shadow-lg uppercase tracking-[0.2em] text-[10px] font-black rounded-xl ${isViewMode ? 'hidden' : 'shadow-primary/25'}`}
               >
-                <span className="material-symbols-outlined text-lg">check_circle</span> Save & Confirm
+                <span className="material-symbols-outlined text-lg">check_circle</span> 
+                {isEditMode ? 'Update Invoice' : 'Save & Confirm'}
               </Button>
             </div>
           </footer>
         </form>
       </div>
 
-      {/* Hidden PDF Renderer */}
-      {isGeneratingPDF && (
-        <div style={{ position: 'fixed', left: '-10000px', top: 0, zIndex: -9999 }}>
-          <div style={{ width: '800px' }}>
-            <InvoiceDocument 
-                invoiceData={{
-                    ...invoiceData,
-                    invoice_number: invoiceData.invoiceNumber,
-                    grand_total: totals.grandTotal,
-                    subtotal: totals.subtotal,
-                    tax_amount: totals.totalGST,
-                    items: totals.items.map(item => ({
-                        ...item,
-                        total: item.total
-                    }))
-                }}
-                companyData={activeCompany}
-                templateId={localStorage.getItem(`invoice_template_${activeCompany?.id || activeCompany?._id}`) || activeCompany?.settings?.invoiceTemplate || 'modern'}
-                visibility={(() => {
-                    const v = localStorage.getItem(`invoice_visibility_${activeCompany?.id || activeCompany?._id}`);
-                    return v ? JSON.parse(v) : {};
-                })()}
-            />
-          </div>
-        </div>
+      {!isViewMode && (
+        <>
+          <CreateParty
+            isOpen={isAddCustomerModalOpen}
+            onClose={() => setIsAddCustomerModalOpen(false)}
+            onSave={(customer) => selectCustomer(customer)}
+          />
+          <AddItemModal
+            isOpen={isAddItemModalOpen}
+            onClose={() => setIsAddItemModalOpen(false)}
+            onAddItem={(product) => {
+              if (pendingItemRowId) {
+                selectItem(pendingItemRowId, product);
+                setPendingItemRowId(null);
+              }
+            }}
+          />
+        </>
       )}
-      <CreateParty 
-        isOpen={isAddCustomerModalOpen}
-        onClose={() => setIsAddCustomerModalOpen(false)}
-        type="Customer"
-        onSave={(newCustomer) => {
-          selectCustomer(newCustomer);
-          setIsAddCustomerModalOpen(false);
-          toast.success('Customer added successfully!');
-        }}
-      />
-
-      <AddItemModal 
-        isOpen={isAddItemModalOpen}
-        onClose={() => setIsAddItemModalOpen(false)}
-        onSave={(newItem) => {
-          if (pendingItemRowId) {
-            selectItem(pendingItemRowId, newItem);
-          }
-          setIsAddItemModalOpen(false);
-          setPendingItemRowId(null);
-          toast.success('Item added successfully!');
-        }}
-      />
+      <InvoiceDocument invoice={invoiceData} company={activeCompany} />
     </div>
   );
 };
 
 export default CreateInvoice;
-
-
-
