@@ -100,9 +100,6 @@ export const deleteAccount = async (req, res) => {
 
 
 //<--------------ledger entries in account---->
-
-
-
 export const getAccountLedger = async (req, res) => {
     try {
         const companyId = req.currentCompanyId;

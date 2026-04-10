@@ -2,6 +2,8 @@ import express from "express";
 import cors from "cors";
 import router from "./routes/index.js";
 import errorHandler from "./middlewares/errorHandler.js";
+import swaggerUi from 'swagger-ui-express';
+import specs from "./swagger.js";
 import "./instrument.js"
 import * as Sentry from "@sentry/node";
 
@@ -21,17 +23,71 @@ app.use(cors({
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 app.use(cookieParser());
+app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(specs));
 
 // API Routes
-app.use("/api/v1", router);
+
+
 
 // Root Route
+
+/**
+ * @swagger
+ * /:
+ *   get:
+ *     summary: Check the health of server
+ *     tags: [Health]
+ *     responses:
+ *       200:
+ *         description: OK
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 message:
+ *                   type: string
+ *                   example: GST Biller API is running
+ * 
+ */
 app.get("/", (req, res) => {
     res.json({ message: "GST Biller API is running" });
 });
+app.use("/api/v1", router);
+
+/**
+ * @swagger
+ * /debug-sentry:
+ *   get:
+ *     summary: Check the sentry error logging
+ *     tags: [Health]
+ *     responses:
+ *       200:
+ *         description: OK
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 message:
+ *                   type: string
+ *                   example: My first Sentry error!
+ *       500:
+ *         description: Internal Server Error
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 message:
+ *                   type: string
+ *                   example: My first Sentry error!
+ * 
+ */
 app.get("/debug-sentry", function mainHandler(req, res) {
     throw new Error("My first Sentry error!");
 });
+
 
 // 404 Handler
 app.use((req, res, next) => {

@@ -1,17 +1,205 @@
 import express from "express";
-//import { getCompanies, getCompanyById, updateCompany, deleteCompany, createCompanyController } from "./companies.controller.js";
 import { getCustomerController, createCustomerController, getPartyByIdController, updateCustomerController } from "./customer.controller.js";
+
 export const router = express.Router();
 
+/**
+ * @swagger
+ * tags:
+ *   name: Customers
+ *   description: Customer (Party) management
+ */
 
-router.post("/create", createCustomerController)
-router.get("/get/:id", getPartyByIdController)
-router.get("/get", getCustomerController)
-router.put("/update/:id", updateCustomerController)
-// router.get("/", getCompanies);
-// router.get("/:id", getCompanyById);
-// router.put("/:id", updateCompany);
-// router.delete("/:id", deleteCompany);
+/**
+ * @swagger
+ * /api/v1/customer/create:
+ *   post:
+ *     summary: Create a new customer
+ *     tags: [Customers]
+ *     security:
+ *       - cookieAuth: []
+ *         companyId: []
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required:
+ *               - name
+ *             properties:
+ *               type:
+ *                 type: string
+ *                 example: Customer
+ *               name:
+ *                 type: string
+ *               status:
+ *                 type: string
+ *                 example: Active
+ *               mobile:
+ *                 type: string
+ *               email:
+ *                 type: string
+ *               gstType:
+ *                 type: string
+ *                 example: Unregistered
+ *               gstin:
+ *                 type: string
+ *               pan:
+ *                 type: string
+ *               placeOfSupply:
+ *                 type: string
+ *               paymentTerms:
+ *                 type: string
+ *               paymentMode:
+ *                 type: string
+ *               billingAddress:
+ *                 type: string
+ *               shippingAddress:
+ *                 type: string
+ *               openingBalance:
+ *                 type: number
+ *               balanceType:
+ *                 type: string
+ *                 example: Dr
+ *               creditLimit:
+ *                 type: number
+ *               bankName:
+ *                 type: string
+ *               accountNo:
+ *                 type: string
+ *               ifscCode:
+ *                 type: string
+ *               remarks:
+ *                 type: string
+ *     responses:
+ *       201:
+ *         description: Customer created successfully
+ *       400:
+ *         description: Invalid input
+ */
+router.post("/create", createCustomerController);
+
+/**
+ * @swagger
+ * /api/v1/customer/get/{id}:
+ *   get:
+ *     summary: Get customer by ID
+ *     tags: [Customers]
+ *     security:
+ *       - cookieAuth: []
+ *         companyId: []
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: string
+ *           format: uuid
+ *     responses:
+ *       200:
+ *         description: Customer fetched successfully
+ *       404:
+ *         description: Customer not found
+ */
+router.get("/get/:id", getPartyByIdController);
+
+/**
+ * @swagger
+ * /api/v1/customer/get:
+ *   get:
+ *     summary: Get all customers with pagination and search
+ *     tags: [Customers]
+ *     security:
+ *       - cookieAuth: []
+ *         companyId: []
+ *     parameters:
+ *       - in: query
+ *         name: page
+ *         schema:
+ *           type: integer
+ *           default: 1
+ *       - in: query
+ *         name: limit
+ *         schema:
+ *           type: integer
+ *           default: 10
+ *       - in: query
+ *         name: search
+ *         schema:
+ *           type: string
+ *     responses:
+ *       200:
+ *         description: Customers fetched successfully
+ */
+router.get("/get", getCustomerController);
+
+/**
+ * @swagger
+ * /api/v1/customer/update/{id}:
+ *   put:
+ *     summary: Update customer details
+ *     tags: [Customers]
+ *     security:
+ *       - cookieAuth: []
+ *       - companyId: []
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: string
+ *           format: uuid
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             properties:
+ *               name:
+ *                 type: string
+ *               status:
+ *                 type: string
+ *               mobile:
+ *                 type: string
+ *               email:
+ *                 type: string
+ *               gstType:
+ *                 type: string
+ *               gstin:
+ *                 type: string
+ *               pan:
+ *                 type: string
+ *               placeOfSupply:
+ *                 type: string
+ *               paymentTerms:
+ *                 type: string
+ *               paymentMode:
+ *                 type: string
+ *               billingAddress:
+ *                 type: string
+ *               shippingAddress:
+ *                 type: string
+ *               openingBalance:
+ *                 type: number
+ *               balanceType:
+ *                 type: string
+ *               creditLimit:
+ *                 type: number
+ *               bankName:
+ *                 type: string
+ *               accountNo:
+ *                 type: string
+ *               ifscCode:
+ *                 type: string
+ *               remarks:
+ *                 type: string
+ *     responses:
+ *       200:
+ *         description: Customer updated successfully
+ */
+router.put("/update/:id", updateCustomerController);
 
 export default router;
 

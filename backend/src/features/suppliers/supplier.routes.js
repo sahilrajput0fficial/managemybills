@@ -1,15 +1,86 @@
 import express from "express";
-//import { getCompanies, getCompanyById, updateCompany, deleteCompany, createCompanyController } from "./companies.controller.js";
 import { createSupplierController, getSupplierController } from "./supplier.controller.js";
+
 export const router = express.Router();
 
+/**
+ * @swagger
+ * tags:
+ *   name: Suppliers
+ *   description: Supplier (Party) management
+ */
 
-router.post("/create", createSupplierController)
-router.get("/get", getSupplierController)
-// router.get("/", getCompanies);
-// router.get("/:id", getCompanyById);
-// router.put("/:id", updateCompany);
-// router.delete("/:id", deleteCompany);
+/**
+ * @swagger
+ * /api/v1/supplier/create:
+ *   post:
+ *     summary: Create a new supplier
+ *     tags: [Suppliers]
+ *     security:
+ *       - cookieAuth: []
+ *         companyId: []
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required:
+ *               - name
+ *             properties:
+ *               name:
+ *                 type: string
+ *               mobile:
+ *                 type: string
+ *               email:
+ *                 type: string
+ *               gstType:
+ *                 type: string
+ *               gstin:
+ *                 type: string
+ *               pan:
+ *                 type: string
+ *               billingAddress:
+ *                 type: string
+ *               shippingAddress:
+ *                 type: string
+ *               openingBalance:
+ *                 type: number
+ *               balanceType:
+ *                 type: string
+ *               remarks:
+ *                 type: string
+ *     responses:
+ *       201:
+ *         description: Supplier created successfully
+ */
+router.post("/create", createSupplierController);
+
+/**
+ * @swagger
+ * /api/v1/supplier/get:
+ *   get:
+ *     summary: Get all suppliers with pagination
+ *     tags: [Suppliers]
+ *     security:
+ *       - cookieAuth: []
+ *       - companyId: []
+ *     parameters:
+ *       - in: query
+ *         name: page
+ *         schema:
+ *           type: integer
+ *           default: 1
+ *       - in: query
+ *         name: limit
+ *         schema:
+ *           type: integer
+ *           default: 10
+ *     responses:
+ *       200:
+ *         description: Suppliers fetched successfully
+ */
+router.get("/get", getSupplierController);
 
 export default router;
 
