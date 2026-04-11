@@ -14,8 +14,8 @@ import ExportOptions from '../../../components/ui/ExportOptions';
 import CreatePurchaseOrder from './CreatePurchaseOrder';
 import Loader from '../../../components/ui/Loader';
 import EmptyState from '../../../components/ui/EmptyState';
-import { toast } from 'react-hot-toast';
-
+import { toast } from '@/lib/toast';
+import formatCurrency from "../../../utils/formatCurrency"
 const PurchaseOrders = () => {
   const dispatch = useDispatch();
   const activeCompany = useSelector(selectActiveCompany);
@@ -57,11 +57,6 @@ const PurchaseOrders = () => {
     }), { amount: 0 });
   }, [formattedOrders]);
 
-  const formatCurrency = (value) => {
-    return new Intl.NumberFormat('en-IN', {
-      style: 'currency', currency: 'INR', minimumFractionDigits: 2
-    }).format(value);
-  };
 
   const handleSelection = (id) => {
     setSelectedItems(prev => prev.includes(id) ? prev.filter(p => p !== id) : [...prev, id]);

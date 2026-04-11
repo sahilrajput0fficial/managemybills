@@ -1,0 +1,24 @@
+[
+  {
+    "name": "Acme Corp",
+    "email": "contact@acme.com",
+    "phone": "9876543210",
+    "gst_number": "27AAAAA0000A1Z5",
+    "address": "123 Industrial Area",
+    "city": "Mumbai",
+    "state": "Maharashtra",
+    "pincode": "400001",
+    "type": "Customer"
+  },
+  {
+    "name": "Global Supplies",
+    "email": "info@global.com",
+    "phone": "9998887776",
+    "gst_number": "07BBBBB1111B1Z2",
+    "address": "456 Commerce Tower",
+    "city": "New Delhi",
+    "state": "Delhi",
+    "pincode": "110001",
+    "type": "Vendor"
+  }
+]

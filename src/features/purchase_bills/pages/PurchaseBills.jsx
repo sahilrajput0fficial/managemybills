@@ -10,7 +10,7 @@ import Pagination from '../../../components/ui/Pagination';
 import ExportOptions from '../../../components/ui/ExportOptions';
 import CreatePurchaseBill from './CreatePurchaseBill';
 import Loader from '../../../components/ui/Loader';
-import { toast } from 'react-hot-toast';
+import { toast } from '@/lib/toast';
 
 const PurchaseBills = () => {
   const dispatch = useDispatch();

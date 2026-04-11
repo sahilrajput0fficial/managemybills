@@ -16,7 +16,7 @@ const setAuthCookies = (res, session) => {
         httpOnly: true,
         secure: isProduction,
         sameSite: isProduction ? "None" : "Lax",
-        maxAge: session.expires_in * 1000,
+        maxAge: 6 * 60 * 60 * 1000,
     });
     // Optional: Refresh token
     if (session.refresh_token) {

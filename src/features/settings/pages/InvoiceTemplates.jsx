@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { toast } from 'react-hot-toast';
+import { toast } from '@/lib/toast';
 import { useDispatch, useSelector } from 'react-redux';
 import { selectActiveCompany, updateCompany } from '../../../store/slices/companySlice';
 import Card from '../../../components/ui/Card';

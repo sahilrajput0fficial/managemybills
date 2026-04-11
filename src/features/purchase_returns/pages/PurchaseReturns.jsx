@@ -14,8 +14,8 @@ import ExportOptions from '../../../components/ui/ExportOptions';
 import CreatePurchaseReturn from './CreatePurchaseReturn';
 import Loader from '../../../components/ui/Loader';
 import EmptyState from '../../../components/ui/EmptyState';
-import { toast } from 'react-hot-toast';
-
+import { toast } from '@/lib/toast';
+import formatCurrency from "../../../utils/formatCurrency"
 const PurchaseReturns = () => {
   const dispatch = useDispatch();
   const activeCompany = useSelector(selectActiveCompany);
@@ -57,11 +57,6 @@ const PurchaseReturns = () => {
     }), { amount: 0 });
   }, [formattedReturns]);
 
-  const formatCurrency = (value) => {
-    return new Intl.NumberFormat('en-IN', {
-      style: 'currency', currency: 'INR', minimumFractionDigits: 2
-    }).format(value);
-  };
 
   const handleSelection = (id) => {
     setSelectedItems(prev => prev.includes(id) ? prev.filter(p => p !== id) : [...prev, id]);

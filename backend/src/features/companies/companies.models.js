@@ -1,6 +1,8 @@
+import crypto from 'node:crypto';
+
 class CompanyModel {
     constructor(name, gstin, address, logo_url, type, currency, financial_year_start) {
-        this.id = gen_random_uuid();
+        this.id = crypto.randomUUID();
         this.name = name;
         this.gstin = gstin;
         this.address = address;

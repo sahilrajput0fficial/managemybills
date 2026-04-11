@@ -13,7 +13,7 @@ export const getPayments = async (req, res) => {
             });
         }
 
-        const { page, limit, search, partyId, type } = req.query;
+        const { page, limit, search, partyId, type, invoiceId, purchaseId } = req.query;
 
         const data = await paymentService.getPayments({
             companyId,
@@ -21,7 +21,9 @@ export const getPayments = async (req, res) => {
             limit: parseInt(limit) || 10,
             search: search || '',
             partyId: partyId || '',
-            type: type || ''
+            type: type || '',
+            invoiceId: invoiceId || '',
+            purchaseId: purchaseId || ''
         });
 
         console.log("getPayments: Success. Items found:", data.items.length);

@@ -5,7 +5,7 @@ const CACHE_TTL = 60 * 1000; // 60 seconds
 
 export const fetchInvoices = createAsyncThunk(
     'invoices/fetchInvoices',
-    async ({ page = 1, limit = 10, companyId, search = '', partyId = '', force = false }, { getState, rejectWithValue }) => {
+    async ({ page = 1, limit = 10, search = '', partyId = '', force = false }, { getState, rejectWithValue }) => {
         // Skip fetch if we have fresh data and haven't changed page/search
         const { lastFetched, lastSearch, lastPage } = getState().invoices;
         if (!force && lastFetched && Date.now() - lastFetched < CACHE_TTL
@@ -77,6 +77,31 @@ export const updateInvoice = createAsyncThunk(
             return { id, ...invoiceData, ...response };
         } catch (err) {
             return rejectWithValue(err.response?.data?.message || err.message || 'Failed to update invoice');
+        }
+    }
+);
+
+
+export const updateInvoiceNumber = createAsyncThunk(
+    'invoices/updateInvoiceNumber',
+    async ({ id, invoice_number }, { rejectWithValue }) => {
+        try {
+            const response = await invoiceService.updateInvoiceNumber(id, invoice_number);
+            return { id, invoice_number, ...response };
+        } catch (err) {
+            return rejectWithValue(err.response?.data?.message || err.message || 'Failed to update invoice number');
+        }
+    }
+);
+
+export const bulkAddInvoices = createAsyncThunk(
+    'invoices/bulkAddInvoices',
+    async (invoices, { rejectWithValue }) => {
+        try {
+            const response = await invoiceService.bulkAddInvoices(invoices);
+            return response;
+        } catch (err) {
+            return rejectWithValue(err.response?.data?.message || err.message || 'Failed to bulk import invoices');
         }
     }
 );
@@ -161,6 +186,33 @@ const invoiceSlice = createSlice({
                     state.invoices[idx] = { ...state.invoices[idx], ...updated };
                 }
                 state.lastFetched = null;
+            })
+            .addCase(updateInvoiceNumber.pending, (state) => {
+                state.loading = true;
+            })
+            .addCase(updateInvoiceNumber.fulfilled, (state, action) => {
+                state.loading = false;
+                const { id, invoice_number } = action.payload;
+                const idx = state.invoices.findIndex(inv => inv.id === id);
+                if (idx !== -1) {
+                    state.invoices[idx] = { ...state.invoices[idx], invoice_number };
+                }
+                state.lastFetched = null;
+            })
+            .addCase(updateInvoiceNumber.rejected, (state, action) => {
+                state.loading = false;
+                state.error = action.payload;
+            })
+            .addCase(bulkAddInvoices.pending, (state) => {
+                state.loading = true;
+            })
+            .addCase(bulkAddInvoices.fulfilled, (state, action) => {
+                state.loading = false;
+                state.lastFetched = null; // Invalidate cache
+            })
+            .addCase(bulkAddInvoices.rejected, (state, action) => {
+                state.loading = false;
+                state.error = action.payload;
             });
     },
 });

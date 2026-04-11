@@ -1,0 +1,20 @@
+[
+  {
+    "name": "Professional Laptop",
+    "description": "High performance laptop for business",
+    "hsn_sac": "84713010",
+    "sku": "LAP-001",
+    "unit": "PCS",
+    "price": 75000,
+    "gst_rate": 18
+  },
+  {
+    "name": "Wireless Mouse",
+    "description": "Ergonomic wireless mouse",
+    "hsn_sac": "84716060",
+    "sku": "MOU-002",
+    "unit": "PCS",
+    "price": 1200,
+    "gst_rate": 12
+  }
+]

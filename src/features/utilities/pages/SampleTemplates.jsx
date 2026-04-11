@@ -14,10 +14,51 @@ const SampleTemplates = () => {
       title: 'Data Import Master Templates',
       subtitle: 'Standardized structures for bulk data ingestion into the platform.',
       templates: [
-        { id: '1', name: 'Parties & Contacts', desc: 'Client and vendor database structure with GST and addressing fields.', icon: 'groups', color: 'blue' },
-        { id: '2', name: 'Item Master (HSN)', desc: 'Product and service listing with HSN/SAC codes and tax rates.', icon: 'inventory_2', color: 'emerald' },
-        { id: '3', name: 'Opening Balances', desc: 'Ledger migration template for initial account balances.', icon: 'account_balance_wallet', color: 'amber' },
-        { id: '4', name: 'Expense Categories', desc: 'Bulk setup for custom expense and indirect tax buckets.', icon: 'payments', color: 'rose' },
+        { 
+          id: '1', 
+          name: 'Parties & Contacts', 
+          desc: 'Client and vendor database structure with GST and addressing fields.', 
+          icon: 'groups', 
+          color: 'blue',
+          links: { CSV: '/templates/parties_template.csv', XLSX: '/templates/parties_template.csv', JSON: '/templates/parties_template.json' }
+        },
+        { 
+          id: '2', 
+          name: 'Item Master (HSN)', 
+          desc: 'Product and service listing with HSN/SAC codes and tax rates.', 
+          icon: 'inventory_2', 
+          color: 'emerald',
+          links: { CSV: '/templates/items_template.csv', XLSX: '/templates/items_template.csv', JSON: '/templates/items_template.json' }
+        },
+        { 
+          id: '3', 
+          name: 'Opening Balances', 
+          desc: 'Ledger migration template for initial account balances.', 
+          icon: 'account_balance_wallet', 
+          color: 'amber',
+          links: { CSV: '/templates/opening_balances_template.csv', XLSX: '/templates/opening_balances_template.csv' }
+        },
+        { 
+          id: '4', 
+          name: 'Expense Categories', 
+          desc: 'Bulk setup for custom expense and indirect tax buckets.', 
+          icon: 'payments', 
+          color: 'rose',
+          links: { CSV: '/templates/expense_categories_template.csv', XLSX: '/templates/expense_categories_template.csv' }
+        },
+        { 
+          id: '5', 
+          name: 'Invoices', 
+          desc: 'Comprehensive bulk import template supporting multi-item invoices, tax details, and payment modes.', 
+          icon: 'receipt', 
+          color: 'orange',
+          links: { 
+            CSV: '/templates/invoice_template.csv', 
+            XLSX: '/templates/invoice_template.xlsx', 
+            PDF: '/templates/sample.pdf', 
+            JSON: '/templates/invoice_template.json' 
+          }
+        },
       ]
     },
     {
@@ -109,8 +150,20 @@ const SampleTemplates = () => {
                         {formats.map((f) => (
                           <button
                             key={f.ext}
-                            title={`Download as ${f.label}`}
-                            className="flex flex-col items-center justify-center size-14 rounded-2xl border-2 border-slate-100 dark:border-slate-800 hover:border-primary hover:bg-primary/5 hover:text-primary text-slate-400 transition-all group/btn outline-none active:scale-90"
+                            title={template.links?.[f.ext] ? `Download as ${f.label}` : `${f.ext} not available`}
+                            className={`flex flex-col items-center justify-center size-14 rounded-2xl border-2 transition-all group/btn outline-none active:scale-90 ${
+                                template.links?.[f.ext] 
+                                    ? 'border-slate-100 dark:border-slate-800 hover:border-primary hover:bg-primary/5 hover:text-primary text-slate-400' 
+                                    : 'border-slate-50 dark:border-slate-900/30 opacity-40 cursor-not-allowed text-slate-300 dark:text-slate-700'
+                            }`}
+                            onClick={() => {
+                                if (template.links?.[f.ext]) {
+                                    const link = document.createElement('a');
+                                    link.href = template.links[f.ext];
+                                    link.download = `${template.name.toLowerCase().replace(/ /g, '_')}_template.${f.ext.toLowerCase()}`;
+                                    link.click();
+                                }
+                            }}
                           >
                             <span className="material-symbols-outlined text-xl mb-0.5">{f.icon}</span>
                             <span className="text-[8px] font-black tracking-widest uppercase">{f.ext}</span>
@@ -121,6 +174,7 @@ const SampleTemplates = () => {
                   </TR>
                 ))}
               </TBody>
+
             </Table>
           </Card>
         </div>

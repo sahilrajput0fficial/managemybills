@@ -1,0 +1,4 @@
+expense_name,category,date,amount,gst_rate,description
+Office Rent,Indirect Expense,2026-04-01,25000,18,Monthly office rent for Pune HQ
+Office Supplies,Direct Expense,2026-04-05,2500,12,Stationary and printing supplies
+Electricity Bill,Utilities,2026-04-10,4500,0,Monthly electricity bill

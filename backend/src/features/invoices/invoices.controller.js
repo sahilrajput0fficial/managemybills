@@ -73,3 +73,27 @@ export const softDeleteInvoiceController = async (req, res) => {
         res.status(500).json({ message: err.message || 'Error deleting invoice' });
     }
 };
+
+export const updateInvoiceNumberController = async (req, res) => {
+    try {
+        const { id } = req.params;
+        const { invoice_number } = req.body;
+        await invoiceService.updateInvoiceNumber(id, invoice_number);
+        res.json({ message: 'Invoice number updated successfully' });
+    } catch (err) {
+        res.status(500).json({ message: err.message || 'Error updating invoice number' });
+    }
+};
+
+export const bulkAddInvoicesController = async (req, res) => {
+    try {
+        const { invoices } = req.body;
+        if (!invoices || !Array.isArray(invoices)) {
+            return res.status(400).json({ message: 'Invalid invoices data' });
+        }
+        const result = await invoiceService.bulkAddInvoices(invoices, req.currentCompanyId, req.user.id);
+        res.json(result);
+    } catch (err) {
+        res.status(500).json({ message: err.message || 'Error processing bulk import' });
+    }
+};

@@ -45,7 +45,7 @@ const authMiddleware = async (req, res, next) => {
                         httpOnly: true,
                         secure: isProduction,
                         sameSite: isProduction ? "None" : "Lax",
-                        maxAge: 24 * 60 * 60 * 1000,
+                        maxAge: 6 * 60 * 60 * 1000,
                     });
 
                     if (refreshData.session.refresh_token) {

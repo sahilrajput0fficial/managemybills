@@ -5,7 +5,6 @@ export const fetchCategories = createAsyncThunk(
     'items/fetchCategories',
     async (arg, { rejectWithValue }) => {
         try {
-            const companyId = typeof arg === 'string' ? arg : arg.companyId;
             const { page = 1, limit = 10, search = '' } = typeof arg === 'object' ? arg : {};
             const response = await itemsService.getCategories(page, limit, search);
             return { ...response, currentPage: page };
@@ -31,7 +30,6 @@ export const fetchBrands = createAsyncThunk(
     'items/fetchBrands',
     async (arg, { rejectWithValue }) => {
         try {
-            const companyId = typeof arg === 'string' ? arg : arg.companyId;
             const { page = 1, limit = 10, search = '' } = typeof arg === 'object' ? arg : {};
             const response = await itemsService.getBrands(page, limit, search);
             return { ...response, currentPage: page };
@@ -57,7 +55,6 @@ export const fetchUnits = createAsyncThunk(
     'items/fetchUnits',
     async (arg, { rejectWithValue }) => {
         try {
-            const companyId = typeof arg === 'string' ? arg : arg.companyId;
             const { page = 1, limit = 10, search = '' } = typeof arg === 'object' ? arg : {};
             const response = await itemsService.getUnits(page, limit, search);
             return { ...response, currentPage: page };
@@ -83,7 +80,6 @@ export const fetchModels = createAsyncThunk(
     'items/fetchModels',
     async (arg, { rejectWithValue }) => {
         try {
-            const companyId = typeof arg === 'string' ? arg : arg.companyId;
             const { page = 1, limit = 10, search = '' } = typeof arg === 'object' ? arg : {};
             const response = await itemsService.getModels(page, limit, search);
             return { ...response, currentPage: page };
@@ -109,7 +105,6 @@ export const fetchItems = createAsyncThunk(
     'items/fetchItems',
     async (arg, { rejectWithValue }) => {
         try {
-            const companyId = typeof arg === 'string' ? arg : arg.companyId;
             const { page = 1, limit = 10, search = '' } = typeof arg === 'object' ? arg : {};
             const response = await itemsService.getItems(page, limit, search);
             return { ...response, currentPage: page };

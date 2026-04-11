@@ -9,7 +9,7 @@ import { selectActiveCompany } from '../../../store/slices/companySlice';
 import Button from '../../../components/ui/Button';
 import Input from '../../../components/ui/Input';
 import Select from '../../../components/ui/Select';
-import { toast } from 'react-hot-toast';
+import { toast } from '@/lib/toast';
 const CreateEstimate = ({ onSave, onCancel, initialEstimateNumber = 'EST-0001' }) => {
   const dispatch = useDispatch();
   const { items: customers = [] } = useSelector(state => state.customer);

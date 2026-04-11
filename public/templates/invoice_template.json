@@ -1,0 +1,65 @@
+[
+  {
+    "invoice_number": "INV-2026-001",
+    "date": "2026-04-11",
+    "due_date": "2026-04-25",
+    "customer_name": "Sample Client Ltd",
+    "mobile": "9876543210",
+    "gst_type": "EXC",
+    "payment_mode": "Cash",
+    "amount_paid": 1000,
+    "status": "confirmed",
+    "remark": "Bulk Order",
+    "terms": "Net 15 Days",
+    "items": [
+      {
+        "name": "Office Desk",
+        "hsn": "9403",
+        "qty": 1,
+        "unit": "Nos",
+        "price": 1500,
+        "discount": 0,
+        "gst": 18,
+        "taxable": 1500,
+        "total": 1770
+      },
+      {
+        "name": "Office Chair",
+        "hsn": "9401",
+        "qty": 1,
+        "unit": "Nos",
+        "price": 1000,
+        "discount": 0,
+        "gst": 18,
+        "taxable": 1000,
+        "total": 1180
+      }
+    ]
+  },
+  {
+    "invoice_number": "INV-2026-002",
+    "date": "2026-04-12",
+    "due_date": "2026-04-12",
+    "customer_name": "Global Trade Corp",
+    "mobile": "9988776655",
+    "gst_type": "INC",
+    "payment_mode": "Bank",
+    "amount_paid": 11800,
+    "status": "confirmed",
+    "remark": "Monthly Supply",
+    "terms": "Due on Receipt",
+    "items": [
+      {
+        "name": "Steel Pipes",
+        "hsn": "7304",
+        "qty": 50,
+        "unit": "Meters",
+        "price": 200,
+        "discount": 0,
+        "gst": 18,
+        "taxable": 8474.58,
+        "total": 10000
+      }
+    ]
+  }
+]

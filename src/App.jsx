@@ -13,6 +13,8 @@ import Signup from './features/auth/pages/Signup';
 import ForgotPassword from './features/auth/pages/ForgotPassword';
 import VerifyEmail from './features/auth/pages/VerifyEmail';
 import NotFound from './components/layout/NotFound.jsx';
+import Toaster from './components/ui/Toast';
+import { setToasterRef } from './lib/toast';
 
 // ──────────────────────────────────────────────────────────────────────────────
 // LAZY-LOADED page components — each import() becomes a separate JS chunk that
@@ -285,6 +287,7 @@ function AppContent() {
 function App() {
   return (
     <Provider store={store}>
+      <Toaster ref={setToasterRef} />
       <AppContent />
     </Provider>
   );

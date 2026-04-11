@@ -1,0 +1,7 @@
+invoice_number,date,due_date,customer_name,mobile,gst_type,payment_mode,amount_paid,remark,terms,item_name,item_hsn,item_qty,item_unit,item_price,item_discount,item_gst,item_taxable,item_total
+INV-2026-001,2026-04-11,2026-04-25,Sample Client Ltd,9876543210,EXC,Cash,1000,Bulk Order,Net 15 Days,Office Desk,9403,1,Nos,1500,0,18,1500,1770
+INV-2026-001,2026-04-11,2026-04-25,Sample Client Ltd,9876543210,EXC,Cash,1000,Bulk Order,Net 15 Days,Office Chair,9401,1,Nos,1000,0,18,1000,1180
+INV-2026-002,2026-04-12,2026-04-12,Global Trade Corp,9988776655,INC,Bank,11800,Monthly Supply,Due on Receipt,Steel Pipes,7304,50,Meters,200,0,18,8474.58,10000
+INV-2026-002,2026-04-12,2026-04-12,Global Trade Corp,9988776655,INC,Bank,11800,Monthly Supply,Due on Receipt,Steel Fittings,7307,10,Nos,500,0,18,5000,5900
+INV-2026-003,2026-04-15,2026-04-30,Tech Solutions,9123456789,EXC,Credit,0,Project Setup,Net 30,Laptops,8471,2,Nos,45000,5000,18,80000,94400
+INV-2026-003,2026-04-15,2026-04-30,Tech Solutions,9123456789,EXC,Credit,0,Project Setup,Net 30,Monitors,8528,2,Nos,12000,0,18,24000,28320

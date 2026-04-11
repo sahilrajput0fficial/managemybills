@@ -6,6 +6,7 @@ import "../utils/roboto-light-slab.js"
 import "../utils/roboto-regular-slab.js"
 import "../utils/roboto-thin-slab.js"
 import "../utils/CONSOLAB-bold.js"
+import formatCurrency from "./formatCurrency"
 
 // ── Color palette (matches React Tailwind classes) ────────────────────────────
 const C = {
@@ -32,9 +33,7 @@ const C = {
 };
 
 // ── Formatting helpers ────────────────────────────────────────────────────────
-export const formatCurrency = (amount) =>
-    new Intl.NumberFormat('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
-        .format(parseFloat(amount || 0));
+
 
 export const formatDate = (dateStr) => {
     if (!dateStr) return '';
@@ -523,7 +522,7 @@ const drawProfessional = (doc, data, company, visibility) => {
     doc.setLineWidth(0.15);
     doc.roundedRect(tboxX, tboxY, tboxW, tboxH, 2, 2, 'FD');
 
-    const finalTy = drawTotals(doc, data, visibility, tboxX + tboxPad, tboxX + tboxW - tboxPad, tboxY + tboxPad + 2);
+    drawTotals(doc, data, visibility, tboxX + tboxPad, tboxX + tboxW - tboxPad, tboxY + tboxPad + 2);
     y = tboxY + tboxH + 10;
 
     // ── Footer ───────────────────────────────────────────────────────────────
@@ -604,7 +603,7 @@ const drawClassic = (doc, data, company, visibility) => {
     // ── Info Row: 2/3 Client + 1/3 Meta ─────────────────────────────────────
     const clientW = cw * 0.62;
     const metaX = m + clientW + 8;
-    const metaW = cw - clientW - 8;
+    // const metaW = cw - clientW - 8;
 
     lbl(doc, 'Client', m, y);
     y += 5;
@@ -1237,6 +1236,54 @@ export const generateInvoicePDF = async (invoiceData, companyData, templateId = 
         console.error('PDF generation failed:', error);
         throw error;
     }
+};
+
+/**
+ * Same as generateInvoicePDF but returns a Blob instead of triggering a download.
+ * Used for uploading to Supabase Storage (e.g., for WhatsApp sharing).
+ */
+export const generateInvoicePDFBlob = async (invoiceData, companyData, templateId = 'modern', visibility = {}) => {
+    const doc = templateId === 'thermal'
+        ? new jsPDF({ unit: 'mm', format: [80, 220] })
+        : new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+
+    const defaultVisibility = {
+        logo: true, businessDetails: true, taxSummary: true,
+        upiQr: false, terms: true, notes: true, bankDetails: true, signature: true,
+    };
+    const cfg = { ...defaultVisibility, ...visibility };
+
+    const data = {
+        ...invoiceData,
+        customer_name: invoiceData.customer_name || invoiceData.customerName || invoiceData.customer || 'N/A',
+        invoice_number: invoiceData.invoice_number || invoiceData.invoiceNumber || 'Draft',
+        grand_total: invoiceData.grand_total || invoiceData.grandTotal || invoiceData.amount || 0,
+        tax_amount: invoiceData.tax_amount || invoiceData.totalGST || invoiceData.taxAmt || 0,
+        subtotal: invoiceData.subtotal || invoiceData.totalTaxable || 0,
+        due_date: invoiceData.due_date || invoiceData.dueDate || '',
+        items: (invoiceData.items || []).map(item => ({
+            ...item,
+            name: item.name || item.product_name || 'Item',
+            qty: parseFloat(item.qty || item.quantity || 0),
+            price: parseFloat(item.price || item.rate || 0),
+            total: parseFloat(item.total || item.amount || 0),
+            gst_rate: item.gst_rate || item.gst || 0,
+            unit: item.unit || 'NOS',
+        })),
+    };
+
+    const company = companyData || {};
+
+    switch (templateId) {
+        case 'professional': drawProfessional(doc, data, company, cfg); break;
+        case 'classic': drawClassic(doc, data, company, cfg); break;
+        case 'tally': drawTally(doc, data, company, cfg); break;
+        case 'thermal': drawThermal(doc, data, company, cfg); break;
+        case 'modern':
+        default: drawModern(doc, data, company, cfg); break;
+    }
+
+    return doc.output('blob');
 };
 
 export default generateInvoicePDF;

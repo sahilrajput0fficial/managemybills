@@ -191,64 +191,56 @@ export const getPurchaseBills = async (companyId, page = 1, limit = 10, search =
     if (!companyId) {
         throw new Error("Company ID is required for getPurchaseBills");
     }
-    try {
-        const offset = (page - 1) * limit;
-        const searchQuery = `%${search}%`;
+    const offset = (page - 1) * limit;
+    const searchQuery = `%${search}%`;
 
-        let query = `SELECT COUNT(*) FROM purchase_bills WHERE company_id = $1 AND (bill_number ILIKE $2 OR supplier_name ILIKE $2)`;
-        let values = [companyId, searchQuery];
+    let query = `SELECT COUNT(*) FROM purchase_bills WHERE company_id = $1 AND (bill_number ILIKE $2 OR supplier_name ILIKE $2)`;
+    let values = [companyId, searchQuery];
 
-        if (supplierId) {
-            values.push(supplierId);
-            query += ` AND supplier_id = $${values.length}`;
-        }
-
-        const countResult = await pool.query(query, values);
-        const totalCount = parseInt(countResult.rows[0].count);
-
-        let dataQuery = `SELECT * FROM purchase_bills WHERE company_id = $1 AND (bill_number ILIKE $2 OR supplier_name ILIKE $2)`;
-        let dataValues = [companyId, searchQuery];
-
-        if (supplierId) {
-            dataValues.push(supplierId);
-            dataQuery += ` AND supplier_id = $${dataValues.length}`;
-        }
-
-        dataQuery += ` ORDER BY created_at DESC OFFSET $${dataValues.length + 1} LIMIT $${dataValues.length + 2}`;
-        dataValues.push(offset, limit);
-
-        const result = await pool.query(dataQuery, dataValues);
-
-        return { items: result.rows, totalCount };
-    } catch (err) {
-        throw err;
+    if (supplierId) {
+        values.push(supplierId);
+        query += ` AND supplier_id = $${values.length}`;
     }
+
+    const countResult = await pool.query(query, values);
+    const totalCount = parseInt(countResult.rows[0].count);
+
+    let dataQuery = `SELECT * FROM purchase_bills WHERE company_id = $1 AND (bill_number ILIKE $2 OR supplier_name ILIKE $2)`;
+    let dataValues = [companyId, searchQuery];
+
+    if (supplierId) {
+        dataValues.push(supplierId);
+        dataQuery += ` AND supplier_id = $${dataValues.length}`;
+    }
+
+    dataQuery += ` ORDER BY created_at DESC OFFSET $${dataValues.length + 1} LIMIT $${dataValues.length + 2}`;
+    dataValues.push(offset, limit);
+
+    const result = await pool.query(dataQuery, dataValues);
+
+    return { items: result.rows, totalCount };
 };
 
 export const getPurchaseBillById = async (billId, companyId) => {
     if (!companyId) {
         throw new Error("Company ID is required for getPurchaseBillById");
     }
-    try {
-        const billResult = await pool.query(
-            'SELECT * FROM purchase_bills WHERE id = $1 AND company_id = $2',
-            [billId, companyId]
-        );
+    const billResult = await pool.query(
+        'SELECT * FROM purchase_bills WHERE id = $1 AND company_id = $2',
+        [billId, companyId]
+    );
 
-        if (billResult.rows.length === 0) return null;
+    if (billResult.rows.length === 0) return null;
 
-        const bill = billResult.rows[0];
+    const bill = billResult.rows[0];
 
-        const itemsResult = await pool.query(
-            'SELECT * FROM purchase_bill_items WHERE bill_id = $1',
-            [billId]
-        );
+    const itemsResult = await pool.query(
+        'SELECT * FROM purchase_bill_items WHERE bill_id = $1',
+        [billId]
+    );
 
-        bill.items = itemsResult.rows;
-        return bill;
-    } catch (err) {
-        throw err;
-    }
+    bill.items = itemsResult.rows;
+    return bill;
 };
 
 export const updatePurchaseBillBalance = async (client, billId, amount) => {

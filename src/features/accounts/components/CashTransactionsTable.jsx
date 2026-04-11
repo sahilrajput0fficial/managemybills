@@ -4,20 +4,13 @@ import Badge from '../../../components/ui/Badge';
 import Checkbox from '../../../components/ui/Checkbox';
 import EmptyState from '../../../components/ui/EmptyState';
 import Dropdown from '../../../components/ui/Dropdown';
+import formatCurrency from '../../../utils/formatCurrency';
 
 const CashTransactionsTable = ({ transactions, selectedTransactions, onSelectionChange, onToggleAll, totals }) => {
   const isAllSelected = transactions.length > 0 && selectedTransactions.length === transactions.length;
 
   const handleAction = (action, transId) => {
     alert(`${action} for cash log ${transId}`);
-  };
-
-  const formatCurrency = (value) => {
-    return new Intl.NumberFormat('en-IN', {
-      style: 'currency',
-      currency: 'INR',
-      minimumFractionDigits: 2
-    }).format(value);
   };
 
   return (

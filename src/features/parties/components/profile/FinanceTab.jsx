@@ -1,18 +1,19 @@
 import React from 'react';
 import { CreditCard, Landmark, ShieldCheck, Wallet, Zap, Hash, FileText } from 'lucide-react';
 
-const FinanceTab = ({ party, formatCurrency }) => {
-  const FinanceItem = ({ label, value, icon: Icon }) => (
-    <div className="flex items-center gap-4 p-4 rounded-xl border border-slate-50 dark:border-slate-800/50 hover:bg-slate-50 dark:hover:bg-slate-800/30 transition-colors">
-      <div className="size-9 rounded-lg bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-slate-400">
-        <Icon className="size-4" />
-      </div>
-      <div>
-        <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest leading-none mb-1.5">{label}</p>
-        <p className="text-sm font-semibold text-slate-900 dark:text-slate-200">{value || 'Not configured'}</p>
-      </div>
+const FinanceItem = ({ label, value, icon: Icon }) => (
+  <div className="flex items-center gap-4 p-4 rounded-xl border border-slate-50 dark:border-slate-800/50 hover:bg-slate-50 dark:hover:bg-slate-800/30 transition-colors">
+    <div className="size-9 rounded-lg bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-slate-400">
+      <Icon className="size-4" />
     </div>
-  );
+    <div>
+      <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest leading-none mb-1.5">{label}</p>
+      <p className="text-sm font-semibold text-slate-900 dark:text-slate-200">{value || 'Not configured'}</p>
+    </div>
+  </div>
+);
+
+const FinanceTab = ({ party, formatCurrency }) => {
 
   return (
     <div className="space-y-10 animate-in fade-in slide-in-from-bottom-3 duration-500">

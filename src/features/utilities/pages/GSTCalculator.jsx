@@ -1,57 +1,40 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import Card from '../../../components/ui/Card';
 import Input from '../../../components/ui/Input';
 import Select from '../../../components/ui/Select';
 import Button from '../../../components/ui/Button';
 import Badge from '../../../components/ui/Badge';
-
-
+import formatCurrency from "../../../utils/formatCurrency"
 const GSTCalculator = () => {
   const navigate = useNavigate();
   const [amount, setAmount] = useState('1000');
   const [gstRate, setGstRate] = useState('18');
   const [calcType, setCalcType] = useState('Exclusive'); // Exclusive or Inclusive
 
-  const [results, setResults] = useState({
-    base: 0,
-    gstAmount: 0,
-    cgst: 0,
-    sgst: 0,
-    total: 0
-  });
+  const amt = parseFloat(amount) || 0;
+  const rate = parseFloat(gstRate) || 0;
 
-  useEffect(() => {
-    const amt = parseFloat(amount) || 0;
-    const rate = parseFloat(gstRate) || 0;
+  let base, gstAmount, total;
 
-    let base, gstAmount, total;
+  if (calcType === 'Exclusive') {
+    base = amt;
+    gstAmount = (amt * rate) / 100;
+    total = amt + gstAmount;
+  } else {
+    total = amt;
+    base = (amt * 100) / (100 + rate);
+    gstAmount = total - base;
+  }
 
-    if (calcType === 'Exclusive') {
-      base = amt;
-      gstAmount = (amt * rate) / 100;
-      total = amt + gstAmount;
-    } else {
-      total = amt;
-      base = (amt * 100) / (100 + rate);
-      gstAmount = total - base;
-    }
-
-    setResults({
-      base: base,
-      gstAmount: gstAmount,
-      cgst: gstAmount / 2,
-      sgst: gstAmount / 2,
-      total: total
-    });
-  }, [amount, gstRate, calcType]);
-
-  const formatCurrency = (val) => {
-    return new Intl.NumberFormat('en-IN', {
-      style: 'currency',
-      currency: 'INR'
-    }).format(val);
+  const results = {
+    base: base,
+    gstAmount: gstAmount,
+    cgst: gstAmount / 2,
+    sgst: gstAmount / 2,
+    total: total
   };
+
 
   return (
     <div className="max-w-4xl mx-auto space-y-8 animate-in fade-in slide-in-from-bottom-2 duration-500 pb-20">

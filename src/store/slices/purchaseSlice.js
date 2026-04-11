@@ -5,7 +5,7 @@ const CACHE_TTL = 60 * 1000; // 60 seconds
 
 export const fetchPurchaseBills = createAsyncThunk(
   'purchase/fetchBills',
-  async ({ page, limit, search, companyId, supplierId, force = false }, { getState, rejectWithValue }) => {
+  async ({ page, limit, search, supplierId, force = false }, { getState, rejectWithValue }) => {
     const { bills } = getState().purchase;
     if (!force && bills.lastFetched && Date.now() - bills.lastFetched < CACHE_TTL
         && bills.lastSearch === (search || '') && bills.lastPage === page) {

@@ -4,20 +4,13 @@ import Badge from '../../../components/ui/Badge';
 import Checkbox from '../../../components/ui/Checkbox';
 import EmptyState from '../../../components/ui/EmptyState';
 import Dropdown from '../../../components/ui/Dropdown';
+import formatCurrency from "../../../utils/formatCurrency";
 
 const ChequeRegisterTable = ({ cheques, selectedCheques, onSelectionChange, onToggleAll, totals }) => {
   const isAllSelected = cheques.length > 0 && selectedCheques.length === cheques.length;
 
   const handleAction = (action, chqId) => {
     alert(`${action} for cheque ${chqId}`);
-  };
-
-  const formatCurrency = (value) => {
-    return new Intl.NumberFormat('en-IN', {
-      style: 'currency',
-      currency: 'INR',
-      minimumFractionDigits: 2
-    }).format(value);
   };
 
   const getStatusVariant = (status) => {

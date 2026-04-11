@@ -10,7 +10,7 @@ import salesOrderService from '../../../features/sales_orders/services/salesOrde
 import salesEstimateService from '../../../features/sales_estimates/services/salesEstimateService';
 import { useSelector } from 'react-redux';
 import { selectActiveCompany } from '../../../store/slices/companySlice';
-
+import formatCurrency from "../../../utils/formatCurrency"
 // Redesigned Modular Components
 import ProfileHeader from '../components/profile/ProfileHeader';
 import ProfileTabs from '../components/profile/ProfileTabs';
@@ -123,13 +123,6 @@ const PartyProfile = ({ isOpen, onClose, party }) => {
     }
   };
 
-  const formatCurrency = (amount) => {
-    return new Intl.NumberFormat('en-IN', {
-      style: 'currency',
-      currency: 'INR',
-      maximumFractionDigits: 2
-    }).format(amount || 0);
-  };
 
   const handleEditSave = (updatedParty) => {
     setFullParty(prev => ({ ...prev, ...updatedParty }));

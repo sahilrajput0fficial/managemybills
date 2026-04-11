@@ -2,11 +2,11 @@ import { Table, THead, TBody, TR, TH, TD } from '../../../components/ui/Table';
 import CreateBankAccountModal from '../../../features/accounts/components/modals/CreateBankAccountModal';
 import { useDispatch, useSelector } from 'react-redux';
 import { fetchAccounts, selectAllAccounts, selectAccountsLoading } from '../../../store/slices/accountSlice';
-import { selectActiveCompany } from '../../../store/slices/companySlice';
-import { formatCurrency } from '../../../utils/pdfGenerator'; // Assuming this exists or using simple formatter
+import { selectActiveCompany } from '../../../store/slices/companySlice'; // Assuming this exists or using simple formatter
 import Badge from '../../../components/ui/Badge';
 import { useState } from 'react';
 import React from 'react';
+import formatCurrency from "../../../utils/formatCurrency"
 
 const CashBankAccounts = () => {
     const dispatch = useDispatch();

@@ -1,0 +1,5 @@
+ledger_name,opening_balance,type,date
+Bank Account (HDFC),500000,Debit,2026-04-01
+Cash in Hand,25000,Debit,2026-04-01
+ABC Corp (Sundry Debtor),15000,Debit,2026-04-01
+Gupta Enterprises (Sundry Creditor),30000,Credit,2026-04-01

@@ -198,4 +198,63 @@ router.patch('/:id/cancel', invoiceController.cancelInvoiceController);
  */
 router.delete('/:id', invoiceController.softDeleteInvoiceController);
 
+/**
+ * @swagger
+ * /api/v1/invoices/{id}/invoice_number:
+ *   patch:
+ *     summary: Update invoice number
+ *     tags: [Invoices]
+ *     security:
+ *       - cookieAuth: []
+ *         companyId: []
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: string
+ *           format: uuid
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             properties:
+ *               invoice_number:
+ *                 type: string
+ *     responses:
+ *       200:
+ *         description: Invoice number updated successfully
+ */
+router.patch('/:id/invoice_number', invoiceController.updateInvoiceNumberController);
+
+/**
+ * @swagger
+ * /api/v1/invoices/bulk:
+ *   post:
+ *     summary: Bulk import sales invoices
+ *     tags: [Invoices]
+ *     security:
+ *       - cookieAuth: []
+ *         companyId: []
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required:
+ *               - invoices
+ *             properties:
+ *               invoices:
+ *                 type: array
+ *                 items:
+ *                   $ref: '#/components/schemas/Invoice'
+ *     responses:
+ *       200:
+ *         description: Bulk import completed
+ */
+router.post('/bulk', invoiceController.bulkAddInvoicesController);
+
 export default router;

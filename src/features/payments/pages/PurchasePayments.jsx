@@ -13,7 +13,7 @@ import ExportOptions from '../../../components/ui/ExportOptions';
 import EmptyState from '../../../components/ui/EmptyState';
 import { fetchPayments } from '../../../store/slices/paymentSlice';
 import { selectActiveCompany } from '../../../store/slices/companySlice';
-
+import formatCurrency from "../../../utils/formatCurrency"
 const PurchasePayments = () => {
   const dispatch = useDispatch();
   const { items, totalCount, loading } = useSelector(state => state.payments);
@@ -65,13 +65,7 @@ const PurchasePayments = () => {
     );
   };
 
-  const formatCurrency = (value) => {
-    return new Intl.NumberFormat('en-IN', {
-      style: 'currency',
-      currency: 'INR',
-      minimumFractionDigits: 2
-    }).format(value);
-  };
+
 
   const formatDate = (dateString) => {
     return new Date(dateString).toLocaleDateString('en-IN', {

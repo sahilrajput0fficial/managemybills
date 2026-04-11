@@ -15,7 +15,7 @@ import ExportOptions from '../../../components/ui/ExportOptions';
 import Skeleton from '../../../components/ui/Skeleton';
 import Loader from '../../../components/ui/Loader';
 import EmptyState from '../../../components/ui/EmptyState';
-
+import formatCurrency from "../../../utils/formatCurrency"
 const SalesOrders = () => {
   const dispatch = useDispatch();
   const { orders = [], loading, error, pagination } = useSelector(state => state.salesOrders);
@@ -100,13 +100,6 @@ const SalesOrders = () => {
     { label: 'Bulk Cancel', icon: 'cancel', variant: 'danger', onClick: () => console.log('Bulk Cancel', selectedItems) },
   ];
 
-  const formatCurrency = (value) => {
-    return new Intl.NumberFormat('en-IN', {
-      style: 'currency',
-      currency: 'INR',
-      minimumFractionDigits: 2
-    }).format(value);
-  };
 
   if (isCreating) {
     const lastOrderNum = orders.length > 0 ? orders.reduce((max, order) => {

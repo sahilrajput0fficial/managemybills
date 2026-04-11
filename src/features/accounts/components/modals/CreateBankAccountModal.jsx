@@ -5,7 +5,7 @@ import Select from "../../../../components/ui/Select";
 import { useDispatch, useSelector } from 'react-redux';
 import { createAccount } from '../../../../store/slices/accountSlice.js'
 import { selectActiveCompany } from '../../../../store/slices/companySlice';
-import { toast } from 'react-hot-toast';
+import { toast } from '@/lib/toast';
 import { useState } from 'react';
 
 
@@ -58,7 +58,7 @@ const CreateBankAccountModal = ({ isOpen, onClose }) => {
       } else {
         toast.error(resultAction.payload || 'Failed to create account');
       }
-    } catch (error) {
+    } catch {
       toast.error('An unexpected error occurred');
     } finally {
       setLoading(false);

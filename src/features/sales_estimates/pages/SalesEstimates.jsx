@@ -13,7 +13,7 @@ import Pagination from '../../../components/ui/Pagination';
 import CreateEstimate from './CreateEstimate';
 import ExportOptions from '../../../components/ui/ExportOptions';
 import Skeleton from '../../../components/ui/Skeleton';
-
+import formatCurrency from "../../../utils/formatCurrency"
 const SalesEstimates = () => {
   const dispatch = useDispatch();
   const { estimates = [], loading, error, pagination } = useSelector(state => state.salesEstimates);
@@ -87,14 +87,6 @@ const SalesEstimates = () => {
     { label: 'Bulk Print', icon: 'picture_as_pdf', onClick: () => console.log('Bulk Print', selectedItems) },
     { label: 'Bulk Delete', icon: 'delete', variant: 'danger', onClick: () => console.log('Bulk Delete', selectedItems) },
   ];
-
-  const formatCurrency = (value) => {
-    return new Intl.NumberFormat('en-IN', {
-      style: 'currency',
-      currency: 'INR',
-      minimumFractionDigits: 2
-    }).format(value);
-  };
 
   if (isCreating) {
     const lastEstNum = estimates.length > 0 ? estimates.reduce((max, est) => {

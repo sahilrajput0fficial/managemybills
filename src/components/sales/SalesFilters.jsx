@@ -1,13 +1,14 @@
 import React from 'react';
 import Input from '../ui/Input';
+import DateRangePicker from '../ui/DateRangePicker';
 
 const SalesFilters = ({ 
   search, 
   onSearchChange, 
   status, 
   onStatusChange, 
-  dateRange, 
-  onDateRangeChange,
+  dateRange = { start: '', end: '' }, 
+  onDateRangeChange = () => {},
   onReset,
   statuses = ['All', 'Draft', 'Partial', 'Paid', 'Cancelled'],
   placeholder = "Search by number or customer...",
@@ -43,24 +44,10 @@ const SalesFilters = ({
           ))}
         </div>
         
-        <div className="flex items-center gap-2 border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-2 bg-white dark:bg-slate-800 transition-colors">
-          <span className="material-symbols-outlined text-sm text-slate-400">calendar_today</span>
-          <div className="flex items-center gap-1">
-            <input 
-              type="date" 
-              className="text-[10px] bg-transparent border-none focus:ring-0 p-0 w-24 text-slate-600 dark:text-slate-400 font-bold uppercase"
-              value={dateRange?.start || ''}
-              onChange={(e) => onDateRangeChange({ ...dateRange, start: e.target.value })}
-            />
-            <span className="text-slate-300">-</span>
-            <input 
-              type="date" 
-              className="text-[10px] bg-transparent border-none focus:ring-0 p-0 w-24 text-slate-600 dark:text-slate-400 font-bold uppercase"
-              value={dateRange?.end || ''}
-              onChange={(e) => onDateRangeChange({ ...dateRange, end: e.target.value })}
-            />
-          </div>
-        </div>
+        <DateRangePicker 
+          value={dateRange} 
+          onChange={onDateRangeChange} 
+        />
 
         {children}
         

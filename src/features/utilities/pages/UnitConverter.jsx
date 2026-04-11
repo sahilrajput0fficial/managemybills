@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import Card from '../../../components/ui/Card';
 import Input from '../../../components/ui/Input';
@@ -6,49 +6,44 @@ import Select from '../../../components/ui/Select';
 import Button from '../../../components/ui/Button';
 import Badge from '../../../components/ui/Badge';
 
+const units = {
+  Weight: {
+    kilogram: 1,
+    gram: 1000,
+    milligram: 1000000,
+    pound: 2.20462,
+    ounce: 35.274,
+    quintal: 0.01,
+    ton: 0.001
+  },
+  Volume: {
+    liter: 1,
+    milliliter: 1000,
+    cubic_meter: 0.001,
+    gallon: 0.264172,
+    pint: 2.11338
+  },
+  Length: {
+    meter: 1,
+    kilometer: 0.001,
+    centimeter: 100,
+    millimeter: 1000,
+    inch: 39.3701,
+    foot: 3.28084,
+    yard: 1.09361
+  }
+};
+
 const UnitConverter = () => {
   const navigate = useNavigate();
   const [category, setCategory] = useState('Weight');
   const [fromUnit, setFromUnit] = useState('kilogram');
   const [toUnit, setToUnit] = useState('gram');
   const [value, setValue] = useState('1');
-  const [result, setResult] = useState(0);
-
-  const units = {
-    Weight: {
-      kilogram: 1,
-      gram: 1000,
-      milligram: 1000000,
-      pound: 2.20462,
-      ounce: 35.274,
-      quintal: 0.01,
-      ton: 0.001
-    },
-    Volume: {
-      liter: 1,
-      milliliter: 1000,
-      cubic_meter: 0.001,
-      gallon: 0.264172,
-      pint: 2.11338
-    },
-    Length: {
-      meter: 1,
-      kilometer: 0.001,
-      centimeter: 100,
-      millimeter: 1000,
-      inch: 39.3701,
-      foot: 3.28084,
-      yard: 1.09361
-    }
-  };
-
-  useEffect(() => {
-    const val = parseFloat(value) || 0;
-    const categoryUnits = units[category];
-    const baseValue = val / categoryUnits[fromUnit];
-    const convertedValue = baseValue * categoryUnits[toUnit];
-    setResult(convertedValue);
-  }, [value, fromUnit, toUnit, category]);
+  const val = parseFloat(value) || 0;
+  const categoryUnits = units[category];
+  const baseValue = val / categoryUnits[fromUnit];
+  const result = baseValue * categoryUnits[toUnit];
 
   const handleCategoryChange = (cat) => {
     setCategory(cat);

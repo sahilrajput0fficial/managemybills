@@ -93,7 +93,9 @@ const Dropdown = ({ trigger, items, align = 'right' }) => {
                 ? 'text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-900/20' 
                 : item.variant === 'warning'
                   ? 'text-orange-500 hover:bg-orange-50 dark:hover:bg-orange-900/20'
-                  : 'text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700/50'
+                  : item.variant === 'success'
+                    ? 'text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-900/20'
+                    : 'text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700/50'
             }`}
           >
             {item.icon && (

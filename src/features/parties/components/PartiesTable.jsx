@@ -6,6 +6,8 @@ import EmptyState from "../../../components/ui/EmptyState";
 import Button from "../../../components/ui/Button";
 import Dropdown from "../../../components/ui/Dropdown";
 
+
+import formatCurrency from "../../../utils/formatCurrency"
 const PartiesTable = ({ 
   columns, 
   data, 
@@ -20,14 +22,6 @@ const PartiesTable = ({
   loading = false
 }) => {
   const isAllSelected = !loading && data.length > 0 && selectedItems.length === data.length;
-
-  const formatCurrency = (value) => {
-    return new Intl.NumberFormat('en-IN', {
-      style: 'currency',
-      currency: 'INR',
-      minimumFractionDigits: 2
-    }).format(value);
-  };
 
   return (
     <div className="overflow-x-auto relative min-h-[200px]">

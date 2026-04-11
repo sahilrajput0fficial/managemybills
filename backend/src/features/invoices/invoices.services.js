@@ -1,6 +1,6 @@
 import pool from "../../config/db.js";
 import { addLedgerEntry } from "../ledger/ledger.services.js";
-import { updateAccountBalance, updateAccountBalance as updateAccBal } from "../accounts/accounts.services.js";
+import { updateAccountBalance } from "../accounts/accounts.services.js";
 import { EntryPayment } from "../payments/payment.services.js";
 import { addLedgerAccountEntry } from "../ledger/ledger_account.services.js";
 import { recordStockTransaction } from "../inventory/inventory.services.js";
@@ -23,7 +23,6 @@ export const addInvoice = async (invoiceData) => {
             paymentMode,
             amountPaid,
             subtotal,
-            totalTaxable,
             totalGST,
             grandTotal,
             status,
@@ -31,7 +30,12 @@ export const addInvoice = async (invoiceData) => {
             terms,
             items,
             created_by,
-            account_id
+            account_id,
+            cgst,
+            sgst,
+            igst,
+            cess,
+            place_of_supply
         } = invoiceData;
 
 
@@ -54,8 +58,9 @@ export const addInvoice = async (invoiceData) => {
             `INSERT INTO invoices (
                 company_id, invoice_number, customer_id, date, due_date, customer_name, mobile, 
                 gst_type, payment_mode, amount_paid, subtotal, tax_amount, 
-                grand_total, tds_amount, balance_due, status, remark, terms, created_by, account_id
-            ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20) 
+                grand_total, tds_amount, balance_due, status, remark, terms, created_by, account_id,
+                cgst, sgst, igst, cess, place_of_supply
+            ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25) 
             RETURNING *`,
             [
                 company_id,
@@ -77,7 +82,12 @@ export const addInvoice = async (invoiceData) => {
                 remark || invoiceData.remark,
                 terms || invoiceData.terms,
                 created_by,
-                mappedAccountId
+                mappedAccountId,
+                cgst || 0,
+                sgst || 0,
+                igst || 0,
+                cess || 0,
+                place_of_supply || invoiceData.placeOfSupply
             ]
         );
 
@@ -92,8 +102,9 @@ export const addInvoice = async (invoiceData) => {
                 await client.query(
                     `INSERT INTO invoice_items (
                         invoice_id, item_id, name, description, hsn, qty, unit, 
-                        price, discount, gst, taxable_amount, total_amount
-                    ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`,
+                        price, discount, gst, taxable_amount, total_amount,
+                        cgst, sgst, igst, cess
+                    ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)`,
                     [
                         newInvoice.id,
                         item.item_id || item.itemId || null,
@@ -106,7 +117,11 @@ export const addInvoice = async (invoiceData) => {
                         item.discount,
                         item.gst,
                         itemTaxable,
-                        itemTotal
+                        itemTotal,
+                        item.cgst || 0,
+                        item.sgst || 0,
+                        item.igst || 0,
+                        item.cess || 0
                     ]
                 );
 
@@ -214,53 +229,45 @@ export const updateInvoiceBalance = async (client, invoiceId, amount) => {
 };
 
 export const getInvoices = async (company_id, page = 1, limit = 10, search = '', partyId = '') => {
-    try {
-        const offset = (page - 1) * limit;
-        const searchQuery = `%${search}%`;
+    const offset = (page - 1) * limit;
+    const searchQuery = `%${search}%`;
 
-        let query = `SELECT COUNT(*) FROM invoices WHERE company_id = $1 AND (invoice_number ILIKE $2 OR customer_name ILIKE $2)`;
-        let values = [company_id, searchQuery];
+    let query = `SELECT COUNT(*) FROM invoices WHERE company_id = $1 AND (invoice_number ILIKE $2 OR customer_name ILIKE $2)`;
+    let values = [company_id, searchQuery];
 
-        if (partyId) {
-            query += ` AND customer_id = $3`;
-            values.push(partyId);
-        }
-
-        const countResult = await pool.query(query, values);
-        const totalCount = parseInt(countResult.rows[0].count);
-
-        let dataQuery = `SELECT * FROM invoices WHERE company_id = $1 AND (invoice_number ILIKE $2 OR customer_name ILIKE $2)`;
-        let dataValues = [company_id, searchQuery];
-
-        if (partyId) {
-            dataQuery += ` AND customer_id = $3`;
-            dataValues.push(partyId);
-        }
-
-        dataQuery += ` ORDER BY created_at DESC OFFSET $${dataValues.length + 1} LIMIT $${dataValues.length + 2}`;
-        dataValues.push(offset, limit);
-
-        const result = await pool.query(dataQuery, dataValues);
-
-        return { items: result.rows, totalCount };
-    } catch (err) {
-        throw err;
+    if (partyId) {
+        query += ` AND customer_id = $3`;
+        values.push(partyId);
     }
+
+    const countResult = await pool.query(query, values);
+    const totalCount = parseInt(countResult.rows[0].count);
+
+    let dataQuery = `SELECT * FROM invoices WHERE company_id = $1 AND (invoice_number ILIKE $2 OR customer_name ILIKE $2)`;
+    let dataValues = [company_id, searchQuery];
+
+    if (partyId) {
+        dataQuery += ` AND customer_id = $3`;
+        dataValues.push(partyId);
+    }
+
+    dataQuery += ` ORDER BY created_at DESC OFFSET $${dataValues.length + 1} LIMIT $${dataValues.length + 2}`;
+    dataValues.push(offset, limit);
+
+    const result = await pool.query(dataQuery, dataValues);
+
+    return { items: result.rows, totalCount };
 };
 
 export const getInvoiceById = async (invoiceId) => {
-    try {
-        const result = await pool.query('SELECT * FROM invoices WHERE id = $1', [invoiceId]);
-        if (result.rows.length === 0) return null;
+    const result = await pool.query('SELECT * FROM invoices WHERE id = $1', [invoiceId]);
+    if (result.rows.length === 0) return null;
 
-        const invoice = result.rows[0];
-        const itemsResult = await pool.query('SELECT * FROM invoice_items WHERE invoice_id = $1', [invoiceId]);
-        invoice.items = itemsResult.rows;
+    const invoice = result.rows[0];
+    const itemsResult = await pool.query('SELECT * FROM invoice_items WHERE invoice_id = $1', [invoiceId]);
+    invoice.items = itemsResult.rows;
 
-        return invoice;
-    } catch (err) {
-        throw err;
-    }
+    return invoice;
 };
 
 export const cancelInvoice = async (invoiceId, userId) => {
@@ -360,7 +367,7 @@ export const softDeleteInvoice = async (invoiceId, companyId, userId) => {
         await client.query(
             `INSERT INTO recycle_bin (company_id, entity_type, entity_id, original_data, deleted_by) 
              VALUES ($1, $2, $3, $4, $5)`,
-            [company_id, 'invoice', invoiceId, JSON.stringify(invoice), userId]
+            [companyId, 'invoice', invoiceId, JSON.stringify(invoice), userId]
         );
 
         // 3. Reverse logic (same as cancel)
@@ -497,7 +504,8 @@ export const updateInvoice = async (invoiceId, invoiceData) => {
         const {
             company_id, invoice_number, customer_id, date, due_date, customer_name, mobile, 
             gst_type, payment_mode, amount_paid, subtotal, tax_amount, 
-            grand_total, tds_amount, balance_due, status, remark, terms, created_by, account_id, items
+            grand_total, tds_amount, balance_due, status, remark, terms, created_by, account_id, items,
+            cgst, sgst, igst, cess, place_of_supply
         } = invoiceData;
 
         await client.query(
@@ -505,8 +513,9 @@ export const updateInvoice = async (invoiceId, invoiceData) => {
                 customer_id = $1, date = $2, due_date = $3, customer_name = $4, mobile = $5, 
                 gst_type = $6, payment_mode = $7, amount_paid = $8, subtotal = $9, tax_amount = $10, 
                 grand_total = $11, tds_amount = $12, balance_due = $13, status = $14, remark = $15, 
-                terms = $16, account_id = $17
-            WHERE id = $18`,
+                terms = $16, account_id = $17, 
+                cgst = $18, sgst = $19, igst = $20, cess = $21, place_of_supply = $22
+            WHERE id = $23`,
             [
                 customer_id || oldInvoice.customer_id,
                 date || oldInvoice.date,
@@ -525,6 +534,11 @@ export const updateInvoice = async (invoiceId, invoiceData) => {
                 remark,
                 terms,
                 account_id,
+                cgst || 0,
+                sgst || 0,
+                igst || 0,
+                cess || 0,
+                place_of_supply || invoiceData.placeOfSupply || oldInvoice.place_of_supply,
                 invoiceId
             ]
         );
@@ -537,8 +551,9 @@ export const updateInvoice = async (invoiceId, invoiceData) => {
                 await client.query(
                     `INSERT INTO invoice_items (
                         invoice_id, item_id, name, description, hsn, qty, unit, 
-                        price, discount, gst, taxable_amount, total_amount
-                    ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`,
+                        price, discount, gst, taxable_amount, total_amount,
+                        cgst, sgst, igst, cess
+                    ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)`,
                     [
                         invoiceId,
                         item.item_id || item.itemId || null,
@@ -551,7 +566,11 @@ export const updateInvoice = async (invoiceId, invoiceData) => {
                         item.discount,
                         item.gst,
                         item.taxable_amount || 0,
-                        item.total_amount || 0
+                        item.total_amount || 0,
+                        item.cgst || 0,
+                        item.sgst || 0,
+                        item.igst || 0,
+                        item.cess || 0
                     ]
                 );
 
@@ -600,4 +619,71 @@ export const updateInvoice = async (invoiceId, invoiceData) => {
     } finally {
         client.release();
     }
+};
+
+export const updateInvoiceNumber = async (invoiceId, invoice_number) => {
+    const client = await pool.connect();
+    try {
+        await client.query('BEGIN');
+
+        // Update Invoice Number
+        await client.query(
+            `UPDATE invoices SET invoice_number = $1 WHERE id = $2`,
+            [invoice_number, invoiceId]
+        );
+
+        await client.query('COMMIT');
+        return true;
+    } catch (err) {
+        await client.query('ROLLBACK');
+        throw err;
+    } finally {
+        client.release();
+    }
+};
+
+export const bulkAddInvoices = async (invoices, companyId, userId) => {
+    const results = {
+        success: [],
+        errors: []
+    };
+
+    for (const invoice of invoices) {
+        const client = await pool.connect();
+        try {
+            // 1. Check if invoice_number exists for this company
+            const checkResult = await client.query(
+                'SELECT id FROM invoices WHERE company_id = $1 AND invoice_number = $2',
+                [companyId, invoice.invoice_number]
+            );
+
+            let res;
+            const invoiceData = {
+                ...invoice,
+                company_id: companyId,
+                created_by: userId
+            };
+
+            if (checkResult.rows.length > 0) {
+                // 2. EXIST: Overwrite (Update)
+                const existingId = checkResult.rows[0].id;
+                await updateInvoice(existingId, invoiceData);
+                res = { id: existingId, invoice_number: invoice.invoice_number, action: 'updated' };
+            } else {
+                // 3. NEW: Add
+                const newInvoice = await addInvoice(invoiceData);
+                res = { id: newInvoice.id, invoice_number: invoice.invoice_number, action: 'created' };
+            }
+            results.success.push(res);
+        } catch (err) {
+            results.errors.push({
+                invoice_number: invoice.invoice_number,
+                message: err.message || 'Error processing invoice'
+            });
+        } finally {
+            client.release();
+        }
+    }
+
+    return results;
 };

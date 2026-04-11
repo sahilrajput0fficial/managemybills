@@ -8,7 +8,7 @@ import { createPurchaseBill } from '../../../store/slices/purchaseSlice';
 import Button from '../../../components/ui/Button';
 import Input from '../../../components/ui/Input';
 import Select from '../../../components/ui/Select';
-import { toast } from 'react-hot-toast';
+import { toast } from '@/lib/toast';
 import CreateParty from '../../parties/components/CreateParty';
 import AddItemModal from '../../../features/inventory/components/AddItemModal';
 

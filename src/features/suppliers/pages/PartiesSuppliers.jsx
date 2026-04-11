@@ -155,9 +155,10 @@ const PartiesSuppliers = () => {
         onSearchChange={setSearch}
         status={statusFilter}
         statuses={['All', 'Active', 'Inactive']}
-
         onStatusChange={setStatusFilter}
-        onReset={() => { setSearch(''); setStatusFilter('All'); }}
+        dateRange={dateRange}
+        onDateRangeChange={setDateRange}
+        onReset={() => { setSearch(''); setStatusFilter('All'); setDateRange({ start: '', end: '' }); }}
         placeholder="Search suppliers by name, mobile or GSTIN..."
       />
 

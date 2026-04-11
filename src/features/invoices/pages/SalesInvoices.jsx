@@ -1,6 +1,6 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
-import { fetchInvoices, fetchInvoiceById, addInvoice, updateInvoice, cancelInvoice, deleteInvoice, setCurrentPage as setInvoicePage } from '../../../store/slices/invoiceSlice';
+import { fetchInvoices, fetchInvoiceById, addInvoice, updateInvoice, cancelInvoice, updateInvoiceNumber, deleteInvoice } from '../../../store/slices/invoiceSlice';
 import { selectActiveCompany } from '../../../store/slices/companySlice';
 import CreateInvoice from './CreateInvoice';
 import Button from '../../../components/ui/Button';
@@ -9,18 +9,27 @@ import InvoiceTable from '../../../features/invoices/components/InvoiceTable';
 import BulkActionBar from '../../../components/ui/BulkActionBar';
 import Pagination from '../../../components/ui/Pagination';
 import ExportOptions from '../../../components/ui/ExportOptions';
-import { toast } from 'react-hot-toast';
+import { toast } from '@/lib/toast';
 import { generateInvoicePDF } from '../../../utils/pdfGenerator';
+import ImportInvoicesModal from '../components/ImportInvoicesModal';
+import RecordPaymentInModal from '../components/RecordPaymentInModal';
+import PaymentRecordsModal from '../components/PaymentRecordsModal';
+
 const SalesInvoices = () => {
   const dispatch = useDispatch();
-  const { invoices = [], totalInvoices = 0, currentPage: reduxPage = 1, loading } = useSelector(state => state.invoices);
+  const { invoices = [], loading } = useSelector(state => state.invoices);
   const activeCompany = useSelector(selectActiveCompany);
 
   const [invoiceMode, setInvoiceMode] = useState(null); // null, 'create', 'edit', 'view', 'duplicate'
   const [activeInvoiceId, setActiveInvoiceId] = useState(null);
   const [selectedInvoices, setSelectedInvoices] = useState([]);
+  const [isImportModalOpen, setIsImportModalOpen] = useState(false);
   const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 10;
+
+  const [isPaymentInModalOpen, setIsPaymentInModalOpen] = useState(false);
+  const [isPaymentHistoryModalOpen, setIsPaymentHistoryModalOpen] = useState(false);
+  const [selectedInvoiceForPayment, setSelectedInvoiceForPayment] = useState(null);
 
   // Filtering state
   const [search, setSearch] = useState('');
@@ -108,7 +117,7 @@ const SalesInvoices = () => {
           .unwrap()
           .then(fullInv => {
             console.log(fullInv);
-            
+
             toast.dismiss(toastId);
             generateInvoicePDF(
               fullInv,
@@ -137,6 +146,25 @@ const SalesInvoices = () => {
             .catch(err => toast.error(err || 'Failed to delete invoice'));
         }
         break;
+      case 'UpdateInvoiceNo': {
+        const { id, invoice_number } = invoiceId; // payload is {id, invoice_number}
+        dispatch(updateInvoiceNumber({ id, invoice_number })).unwrap()
+          .then(() => toast.success('Invoice number updated'))
+          .catch(err => toast.error(err || 'Failed to update invoice number'));
+        break;
+      }
+      case 'Payment In': {
+        const invoice = invoices.find(inv => inv.id === invoiceId);
+        setSelectedInvoiceForPayment(invoice);
+        setIsPaymentInModalOpen(true);
+        break;
+      }
+      case 'Payment History': {
+        const invoice = invoices.find(inv => inv.id === invoiceId);
+        setSelectedInvoiceForPayment(invoice);
+        setIsPaymentHistoryModalOpen(true);
+        break;
+      }
       default:
         console.log('Action not implemented:', action);
     }
@@ -159,7 +187,7 @@ const SalesInvoices = () => {
   };
 
   const handleImport = () => {
-    alert('Import feature coming soon! You can upload CSV or JSON data.');
+    setIsImportModalOpen(true);
   };
 
   const handleExport = (format = 'csv') => {
@@ -283,11 +311,40 @@ const SalesInvoices = () => {
           onPageChange={setCurrentPage}
         />
       </div>
+
+      <ImportInvoicesModal 
+        isOpen={isImportModalOpen} 
+        onClose={() => setIsImportModalOpen(false)} 
+        companyId={activeCompany?.id || activeCompany?._id}
+      />
+
+      <RecordPaymentInModal
+        isOpen={isPaymentInModalOpen}
+        onClose={() => {
+            setIsPaymentInModalOpen(false);
+            setSelectedInvoiceForPayment(null);
+        }}
+        invoice={selectedInvoiceForPayment}
+        onSave={() => {
+            const companyId = activeCompany.id || activeCompany._id;
+            dispatch(fetchInvoices({ page: currentPage, limit: itemsPerPage, companyId, search }));
+        }}
+      />
+
+      <PaymentRecordsModal
+        isOpen={isPaymentHistoryModalOpen}
+        onClose={() => {
+            setIsPaymentHistoryModalOpen(false);
+            setSelectedInvoiceForPayment(null);
+        }}
+        invoice={selectedInvoiceForPayment}
+        onAddPayment={(inv) => {
+            setSelectedInvoiceForPayment(inv);
+            setIsPaymentInModalOpen(true);
+        }}
+      />
     </div>
   );
 };
 
 export default SalesInvoices;
-
-
-

@@ -4,22 +4,25 @@ import { fetchCustomers } from '../../../store/slices/customerSlice';
 import { fetchItems } from '../../../store/slices/itemsSlice';
 import { selectActiveCompany } from '../../../store/slices/companySlice';
 import { fetchAccounts, selectAllAccounts } from '../../../store/slices/accountSlice';
-import { formatCurrency } from '../../../utils/pdfGenerator';
+import formatCurrency from "../../../utils/formatCurrency"
 import Button from '../../../components/ui/Button';
 import Input from '../../../components/ui/Input';
 import Select from '../../../components/ui/Select';
-import { toast } from 'react-hot-toast';
+import { toast } from '@/lib/toast';
 import { generateInvoicePDF } from '../../../utils/pdfGenerator';
 import InvoiceDocument from '../../../features/invoices/components/InvoiceDocument';
 import CreateParty from "../../parties/components/CreateParty";
 import AddItemModal from '../../../features/inventory/components/AddItemModal';
+import Loader from '../../../components/ui/Loader';
+import { isIntraState, STATE_GST_CODES } from '../../../utils/gstUtils';
+import { INDIAN_STATES } from '../../../constants/parties';
 
-const CreateInvoice = ({ 
-  mode = 'create', 
-  id = null, 
-  onSave, 
-  onCancel, 
-  initialInvoiceNumber = 'INV-0001' 
+const CreateInvoice = ({
+  mode = 'create',
+  id = null,
+  onSave,
+  onCancel,
+  initialInvoiceNumber = 'INV-0001'
 }) => {
   const isViewMode = mode === 'view';
   const isEditMode = mode === 'edit';
@@ -38,8 +41,9 @@ const CreateInvoice = ({
     remark: '',
     terms: '',
     customerId: null,
+    placeOfSupply: '', // Selection of state
     items: [
-      { id: Date.now(), name: '', description: '', qty: 1, unit: 'Unit', price: 0, discount: 0, gst: 18 }
+      { id: Date.now(), name: '', description: '', qty: 1, unit: 'Unit', price: 0, discount: 0, gst: 18, cgst: 0, sgst: 0, igst: 0, cess: 0 }
     ]
   });
 
@@ -56,7 +60,7 @@ const CreateInvoice = ({
   const [isGeneratingPDF, setIsGeneratingPDF] = useState(false);
   const dropdownRef = useRef(null);
   const itemDropdownRef = useRef(null);
-  
+
   const [isAddCustomerModalOpen, setIsAddCustomerModalOpen] = useState(false);
   const [isAddItemModalOpen, setIsAddItemModalOpen] = useState(false);
   const [pendingItemRowId, setPendingItemRowId] = useState(null);
@@ -80,7 +84,7 @@ const CreateInvoice = ({
             bankDetails: true,
             signature: true
           };
-          
+
           await generateInvoicePDF(invoiceData, activeCompany, templateId, visibility);
           toast.success('Draft PDF generated!');
         } catch (error) {
@@ -112,8 +116,9 @@ const CreateInvoice = ({
           setIsLoading(true);
           const { fetchInvoiceById } = await import('../../../store/slices/invoiceSlice');
           const result = await dispatch(fetchInvoiceById(id)).unwrap();
-          
+
           if (result) {
+            console.log(result);
             setInvoiceData({
               ...result,
               invoiceNumber: isDuplicateMode ? `COPY-${result.invoice_number}` : result.invoice_number,
@@ -124,6 +129,7 @@ const CreateInvoice = ({
               paymentMode: result.payment_mode,
               accountId: result.account_id,
               amountPaid: isDuplicateMode ? 0 : result.amount_paid,
+              placeOfSupply: result.place_of_supply || '',
               items: result.items.map(item => ({
                 ...item,
                 id: item.id || Date.now() + Math.random(),
@@ -174,7 +180,8 @@ const CreateInvoice = ({
       ...prev,
       customerName: customer.name,
       mobile: customer.mobile || '',
-      customerId: customer.id || customer._id
+      customerId: customer.id || customer._id,
+      placeOfSupply: customer.place_of_supply|| prev.placeOfSupply
     }));
     setShowCustomerDropdown(false);
   };
@@ -183,17 +190,17 @@ const CreateInvoice = ({
     if (isViewMode) return;
     setInvoiceData(prev => ({
       ...prev,
-      items: prev.items.map(item => 
-        item.id === itemId 
-          ? { 
-              ...item, 
-              name: product.name, 
-              price: product.sale_price, 
-              unit: product.unit_short_name || 'Unit',
-              gst: (product.gst !== undefined && product.gst !== null) ? parseFloat(product.gst) : 18,
-              hsn: product.hsn || '',
-              itemId: product.id // Store the actual inventory item ID
-            } 
+      items: prev.items.map(item =>
+        item.id === itemId
+          ? {
+            ...item,
+            name: product.name,
+            price: product.sale_price,
+            unit: product.unit_short_name || 'Unit',
+            gst: (product.gst !== undefined && product.gst !== null) ? parseFloat(product.gst) : 18,
+            hsn: product.hsn || '',
+            itemId: product.id // Store the actual inventory item ID
+          }
           : item
       )
     }));
@@ -239,6 +246,11 @@ const CreateInvoice = ({
   };
 
   const totals = useMemo(() => {
+    const companyState = activeCompany?.state;
+    const supplyState = invoiceData.placeOfSupply;
+    const isIntra = isIntraState(companyState, supplyState);
+    const isInclusive = invoiceData.gstType === 'INC';
+
     const calculatedItems = invoiceData.items.map(item => {
       const price = parseFloat(item.price) || 0;
       const qty = parseFloat(item.qty) || 0;
@@ -246,48 +258,80 @@ const CreateInvoice = ({
       const gstPercent = parseFloat(item.gst) || 0;
 
       const subtotal = price * qty;
-      const discountAmt = subtotal * (discountPercent / 100);
-      const taxable = subtotal - discountAmt;
+      const discountAmount = subtotal * (discountPercent / 100);
+      const amountAfterDiscount = subtotal - discountAmount;
 
-      let total;
-      let taxAmt;
+      let taxableAmount, totalGST, lineTotal;
 
-      if (invoiceData.gstType === 'EXC') {
-        taxAmt = taxable * (gstPercent / 100);
-        total = taxable + taxAmt;
+      if (isInclusive) {
+        // Amount already includes GST
+        lineTotal = amountAfterDiscount;
+        taxableAmount = lineTotal / (1 + (gstPercent / 100));
+        totalGST = lineTotal - taxableAmount;
       } else {
-        total = taxable;
-        taxAmt = total - (total / (1 + gstPercent / 100));
-        // Note: For INC, taxable is actually total - taxAmt
+        // Amount is base price, GST is extra
+        taxableAmount = amountAfterDiscount;
+        totalGST = taxableAmount * (gstPercent / 100);
+        lineTotal = taxableAmount + totalGST;
       }
 
-      return { ...item, taxable, taxAmt, total };
+      // Granular Tax Split
+      let cgst = 0, sgst = 0, igst = 0;
+      if (isIntra) {
+        cgst = totalGST / 2;
+        sgst = totalGST / 2;
+        igst = 0;
+      } else {
+        cgst = 0;
+        sgst = 0;
+        igst = totalGST;
+      }
+
+      return {
+        ...item,
+        taxable_amount: taxableAmount,
+        total_amount: lineTotal,
+        cgst,
+        sgst,
+        igst,
+        cess: 0 // Placeholder for now
+      };
     });
 
-    const subtotal = calculatedItems.reduce((acc, item) => acc + (parseFloat(item.price) * parseFloat(item.qty) || 0), 0);
-    const totalTaxable = calculatedItems.reduce((acc, item) => acc + item.taxable, 0);
-    const totalGST = calculatedItems.reduce((acc, item) => acc + item.taxAmt, 0);
-    const grandTotal = totalTaxable + (invoiceData.gstType === 'EXC' ? totalGST : 0);
+    const totalTaxable = calculatedItems.reduce((sum, item) => sum + item.taxable_amount, 0);
+    const totalGST = calculatedItems.reduce((sum, item) => sum + (item.total_amount - item.taxable_amount), 0);
+    const cgst = calculatedItems.reduce((sum, item) => sum + item.cgst, 0);
+    const sgst = calculatedItems.reduce((sum, item) => sum + item.sgst, 0);
+    const igst = calculatedItems.reduce((sum, item) => sum + item.igst, 0);
+    const cess = calculatedItems.reduce((sum, item) => sum + item.cess, 0);
+    const grandTotal = calculatedItems.reduce((sum, item) => sum + item.total_amount, 0);
+    const amountPaid = parseFloat(invoiceData.amountPaid) || 0;
+    const balanceDue = grandTotal - amountPaid;
 
     return {
       items: calculatedItems,
-      subtotal,
+      subtotal: totalTaxable,
       totalTaxable,
       totalGST,
+      cgst,
+      sgst,
+      igst,
+      cess,
       grandTotal,
-      balanceDue: grandTotal - (parseFloat(invoiceData.amountPaid) || 0)
+      balanceDue,
+      isIntra
     };
-  }, [invoiceData.items, invoiceData.gstType, invoiceData.amountPaid]);
+  }, [invoiceData.items, invoiceData.amountPaid, invoiceData.placeOfSupply, invoiceData.gstType, activeCompany?.state]);
 
   const accountOptions = useMemo(() => {
     const isCashMode = invoiceData.paymentMode === 'Cash';
-    const filtered = accounts.filter(acc => 
-        isCashMode ? (acc.type === 'Cash' || acc.type === 'Digital Wallet') : acc.type === 'Bank'
+    const filtered = accounts.filter(acc =>
+      isCashMode ? (acc.type === 'Cash' || acc.type === 'Digital Wallet') : acc.type === 'Bank'
     );
 
     const options = filtered.map(acc => ({
-        label: `${acc.name} (${formatCurrency(acc.current_balance)})`,
-        value: acc.id
+      label: `${acc.name} (${formatCurrency(acc.current_balance)})`,
+      value: acc.id
     }));
 
     return [
@@ -303,7 +347,7 @@ const CreateInvoice = ({
   const handleSubmit = (e) => {
     e.preventDefault();
     if (isViewMode) return;
-    
+
     // Create copy of invoiceData without ID for mapping
     const { id: _, ...cleanInvoiceData } = invoiceData;
 
@@ -312,11 +356,15 @@ const CreateInvoice = ({
       id: isEditMode ? id : undefined,
       invoice_number: invoiceData.invoiceNumber,
       subtotal: totals.subtotal,
-      totalTaxable: totals.totalTaxable,
       totalGST: totals.totalGST,
+      cgst: totals.cgst,
+      sgst: totals.sgst,
+      igst: totals.igst,
+      cess: totals.cess,
+      place_of_supply: invoiceData.placeOfSupply,
       grandTotal: totals.grandTotal,
-      amount: totals.grandTotal, 
-      tdsAmt: 0, 
+      amount: totals.grandTotal,
+      tdsAmt: 0,
       balanceDue: totals.balanceDue,
       customer: invoiceData.customerName,
       customer_id: invoiceData.customerId || cleanInvoiceData.customerId,
@@ -324,21 +372,24 @@ const CreateInvoice = ({
       status: isEditMode ? invoiceData.status : 'confirmed',
       items: totals.items.map(item => ({
         ...item,
-        itemId: item.itemId || null 
+        itemId: item.itemId || null
       })),
       mode: isEditMode ? 'edit' : 'create'
     };
 
     console.log('Final Request Body Being Sent to Backend:', finalInvoiceData);
-    
+
     onSave(finalInvoiceData);
   };
 
   if (isLoading) {
     return (
-      <div className="flex items-center justify-center h-full min-h-[400px]">
-        <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-primary"></div>
-      </div>
+      // <div className="flex items-center justify-center h-full min-h-[400px]">
+      //   <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-primary"></div>
+      // </div>
+      <Loader text="Loading..." fullScreen={true} />
+
+
     );
   }
 
@@ -352,10 +403,10 @@ const CreateInvoice = ({
           </div>
           <div>
             <h1 className="text-lg font-bold tracking-tight text-slate-800 dark:text-slate-100 uppercase">
-               {isViewMode ? 'View Invoice' : isEditMode ? 'Edit Invoice' : isDuplicateMode ? 'Duplicate Invoice' : 'New Sales Invoice'}
+              {isViewMode ? 'View Invoice' : isEditMode ? 'Edit Invoice' : isDuplicateMode ? 'Duplicate Invoice' : 'New Sales Invoice'}
             </h1>
             <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mt-0.5">
-               {isViewMode ? 'Read Only' : isEditMode ? 'Editing' : 'Drafting Mode'}
+              {isViewMode ? 'Read Only' : isEditMode ? 'Editing' : 'Drafting Mode'}
             </p>
           </div>
           <div className="ml-4 px-3 py-1 bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-full text-xs font-semibold text-slate-600 dark:text-slate-400">
@@ -429,7 +480,7 @@ const CreateInvoice = ({
                           </div>
                           {customer.gstin && (
                             <span className="text-[10px] font-bold text-emerald-500 bg-emerald-50 dark:bg-emerald-900/20 px-2 py-0.5 rounded border border-emerald-100 dark:border-emerald-800/50 uppercase">
-                               GST: {customer.gstin}
+                              GST: {customer.gstin}
                             </span>
                           )}
                         </button>
@@ -446,6 +497,19 @@ const CreateInvoice = ({
                   value={invoiceData.mobile}
                   onChange={(e) => handleInputChange('mobile', e.target.value)}
                 />
+                <div className="md:col-span-2">
+                  <Select
+                    label="Place of Supply"
+                    placeholder="Select State"
+                    disabled={isViewMode}
+                    icon="location_on"
+                    className="bg-white dark:bg-slate-950"
+                    value={invoiceData.placeOfSupply}
+                    onChange={(e) => handleInputChange('placeOfSupply', e.target.value)}
+                    options={INDIAN_STATES.map(state => ({ label: state, value: state }))}
+                    required
+                  />
+                </div>
               </div>
             </div>
 
@@ -589,7 +653,7 @@ const CreateInvoice = ({
                             </div>
                           )}
                           <div className="flex items-center gap-2">
-                             <input
+                            <input
                               className="w-2/3 bg-transparent border-none p-0 focus:ring-0 text-[11px] text-slate-400 dark:text-slate-500 font-medium placeholder:text-slate-300 italic"
                               placeholder="Add a short description (optional)"
                               type="text"
@@ -598,15 +662,15 @@ const CreateInvoice = ({
                               onChange={(e) => handleItemChange(item.id, 'description', e.target.value)}
                             />
                             <div className="flex items-center gap-1 bg-slate-100/50 dark:bg-slate-800/50 px-1.5 py-0.5 rounded border border-slate-200 dark:border-slate-800">
-                                <span className="text-[9px] font-bold text-slate-400 uppercase tracking-tighter">HSN:</span>
-                                <input
+                              <span className="text-[9px] font-bold text-slate-400 uppercase tracking-tighter">HSN:</span>
+                              <input
                                 className="w-14 bg-transparent border-none p-0 focus:ring-0 text-[10px] text-slate-600 dark:text-slate-300 font-bold placeholder:text-slate-400"
                                 placeholder="..."
                                 type="text"
                                 disabled={isViewMode}
                                 value={item.hsn}
                                 onChange={(e) => handleItemChange(item.id, 'hsn', e.target.value)}
-                                />
+                              />
                             </div>
                           </div>
                         </div>
@@ -664,10 +728,10 @@ const CreateInvoice = ({
                         </select>
                       </td>
                       <td className="px-5 py-5 text-right font-medium text-slate-500 dark:text-slate-400 text-xs tabular-nums">
-                        {item.taxable.toFixed(2)}
+                        {(item.taxable_amount || 0)?.toFixed(2)}
                       </td>
                       <td className="px-5 py-5 text-right font-bold text-slate-900 dark:text-white tabular-nums">
-                        {item.total.toFixed(2)}
+                        {(item.total_amount || 0)?.toFixed(2)}
                       </td>
                       <td className="px-5 py-5 text-center">
                         {!isViewMode && (
@@ -789,17 +853,26 @@ const CreateInvoice = ({
               <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xl overflow-hidden transition-all duration-300 ring-1 ring-slate-200/50 dark:ring-slate-800/50">
                 <div className="p-6 space-y-5">
                   <div className="flex justify-between items-center text-[10px] font-bold text-slate-500 uppercase tracking-[0.2em]">
-                    <span>Subtotal Amount</span>
-                    <span className="text-slate-900 dark:text-white tabular-nums">₹ {totals.subtotal.toFixed(2)}</span>
-                  </div>
-                  <div className="flex justify-between items-center text-[10px] font-bold text-slate-500 uppercase tracking-[0.2em]">
                     <span>Taxable Value</span>
-                    <span className="text-slate-900 dark:text-white tabular-nums">₹ {totals.totalTaxable.toFixed(2)}</span>
+                    <span className="text-slate-900 dark:text-white tabular-nums">₹ {(totals.totalTaxable || 0)?.toFixed(2)}</span>
                   </div>
-                  <div className="flex justify-between items-center text-[10px] font-bold text-slate-500 uppercase tracking-[0.2em]">
-                    <span>Total Tax ({invoiceData.gstType})</span>
-                    <span className="text-slate-900 dark:text-white tabular-nums">+ ₹ {totals.totalGST.toFixed(2)}</span>
-                  </div>
+                  {totals.isIntra ? (
+                    <>
+                      <div className="flex justify-between items-center text-[10px] font-bold text-slate-500 uppercase tracking-[0.2em]">
+                        <span>CGST (Central Tax)</span>
+                        <span className="text-slate-900 dark:text-white tabular-nums">+ ₹ {(totals.cgst || 0)?.toFixed(2)}</span>
+                      </div>
+                      <div className="flex justify-between items-center text-[10px] font-bold text-slate-500 uppercase tracking-[0.2em]">
+                        <span>SGST (State Tax)</span>
+                        <span className="text-slate-900 dark:text-white tabular-nums">+ ₹ {(totals.sgst || 0)?.toFixed(2)}</span>
+                      </div>
+                    </>
+                  ) : (
+                    <div className="flex justify-between items-center text-[10px] font-bold text-slate-500 uppercase tracking-[0.2em]">
+                      <span>IGST (Integrated Tax)</span>
+                      <span className="text-slate-900 dark:text-white tabular-nums">+ ₹ {(totals.igst || 0)?.toFixed(2)}</span>
+                    </div>
+                  )}
                   <div className="pt-6 border-t border-slate-100 dark:border-slate-800 flex justify-between items-end">
                     <div className="space-y-1">
                       <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Payable Amount</p>
@@ -859,7 +932,7 @@ const CreateInvoice = ({
                 disabled={isGeneratingPDF}
                 className="flex-1 lg:flex-none uppercase tracking-widest text-[10px] h-11 px-6 rounded-xl border-slate-200 dark:border-slate-700 shadow-sm"
               >
-                <span className="material-symbols-outlined text-lg">{isGeneratingPDF ? 'hourglass_empty' : 'picture_as_pdf'}</span> 
+                <span className="material-symbols-outlined text-lg">{isGeneratingPDF ? 'hourglass_empty' : 'picture_as_pdf'}</span>
                 {isGeneratingPDF ? 'Generating...' : 'PDF'}
               </Button>
               <Button
@@ -868,7 +941,7 @@ const CreateInvoice = ({
                 disabled={isViewMode}
                 className={`w-full lg:w-48 h-11 shadow-lg uppercase tracking-[0.2em] text-[10px] font-black rounded-xl ${isViewMode ? 'hidden' : 'shadow-primary/25'}`}
               >
-                <span className="material-symbols-outlined text-lg">check_circle</span> 
+                <span className="material-symbols-outlined text-lg">check_circle</span>
                 {isEditMode ? 'Update Invoice' : 'Save & Confirm'}
               </Button>
             </div>
@@ -895,7 +968,7 @@ const CreateInvoice = ({
           />
         </>
       )}
-      <InvoiceDocument invoice={invoiceData} company={activeCompany} />
+      <InvoiceDocument invoiceData={invoiceData} companyData={activeCompany} templateId={activeCompany?.invoice_settings?.templateId} />
     </div>
   );
 };

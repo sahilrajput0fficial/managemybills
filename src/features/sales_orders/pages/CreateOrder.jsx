@@ -6,7 +6,7 @@ import { selectActiveCompany } from '../../../store/slices/companySlice';
 import Button from '../../../components/ui/Button';
 import Input from '../../../components/ui/Input';
 import Select from '../../../components/ui/Select';
-import { toast } from 'react-hot-toast';
+import { toast } from '@/lib/toast';
 import { useState, useEffect, useMemo, useRef } from "react"
 import CreateParty from "../../parties/components/CreateParty";
 import AddItemModal from '../../../features/inventory/components/AddItemModal';

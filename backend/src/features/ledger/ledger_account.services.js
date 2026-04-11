@@ -48,46 +48,42 @@ export const addLedgerAccountEntry = async (client, entry) => {
  * Get ledger entries for a specific account.
  */
 export const getLedgerAccountEntries = async ({ companyId, accountId, startDate, endDate, search = '' }) => {
-    try {
-        let query = `
-            SELECT l.*, p.name as party_name, a.name as account_name
-            FROM ledger_transactions_account l
-            JOIN accounts a ON l.cash_bank_account_id = a.id
-            LEFT JOIN parties p ON l.party_id = p.id
-            WHERE l.company_id = $1
-        `;
-        const params = [companyId];
-        let paramCount = 1;
+    let query = `
+        SELECT l.*, p.name as party_name, a.name as account_name
+        FROM ledger_transactions_account l
+        JOIN accounts a ON l.cash_bank_account_id = a.id
+        LEFT JOIN parties p ON l.party_id = p.id
+        WHERE l.company_id = $1
+    `;
+    const params = [companyId];
+    let paramCount = 1;
 
-        if (accountId && accountId !== 'All') {
-            paramCount++;
-            query += ` AND l.cash_bank_account_id = $${paramCount}`;
-            params.push(accountId);
-        }
-
-        if (startDate) {
-            paramCount++;
-            query += ` AND l.date >= $${paramCount}`;
-            params.push(startDate);
-        }
-
-        if (endDate) {
-            paramCount++;
-            query += ` AND l.date <= $${paramCount}`;
-            params.push(endDate);
-        }
-
-        if (search) {
-            paramCount++;
-            query += ` AND (l.reference ILIKE $${paramCount} OR l.remarks ILIKE $${paramCount} OR p.name ILIKE $${paramCount})`;
-            params.push(`%${search}%`);
-        }
-
-        query += ` ORDER BY l.date ASC, l.created_at ASC`;
-
-        const result = await pool.query(query, params);
-        return result.rows;
-    } catch (err) {
-        throw err;
+    if (accountId && accountId !== 'All') {
+        paramCount++;
+        query += ` AND l.cash_bank_account_id = $${paramCount}`;
+        params.push(accountId);
     }
+
+    if (startDate) {
+        paramCount++;
+        query += ` AND l.date >= $${paramCount}`;
+        params.push(startDate);
+    }
+
+    if (endDate) {
+        paramCount++;
+        query += ` AND l.date <= $${paramCount}`;
+        params.push(endDate);
+    }
+
+    if (search) {
+        paramCount++;
+        query += ` AND (l.reference ILIKE $${paramCount} OR l.remarks ILIKE $${paramCount} OR p.name ILIKE $${paramCount})`;
+        params.push(`%${search}%`);
+    }
+
+    query += ` ORDER BY l.date ASC, l.created_at ASC`;
+
+    const result = await pool.query(query, params);
+    return result.rows;
 };

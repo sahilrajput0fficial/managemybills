@@ -113,7 +113,16 @@ export async function EntryPayment(client, paymentData) {
 /**
  * Get payments with pagination and search
  */
-export async function getPayments({ companyId, page = 1, limit = 10, search = '', partyId = '', type = '' }) {
+export async function getPayments({ 
+    companyId, 
+    page = 1, 
+    limit = 10, 
+    search = '', 
+    partyId = '', 
+    type = '',
+    invoiceId = '',
+    purchaseId = ''
+}) {
     const offset = (page - 1) * limit;
     
     let totalQuery = 'SELECT COUNT(*) FROM payments WHERE company_id = $1 AND (reference_number ILIKE $2 OR notes ILIKE $2)';
@@ -147,6 +156,20 @@ export async function getPayments({ companyId, page = 1, limit = 10, search = ''
         totalQuery += ` AND type = $${paramCount}`;
         dataQuery += ` AND p.type = $${paramCount}`;
         params.push(type);
+    }
+    
+    if (invoiceId) {
+        paramCount++;
+        totalQuery += ` AND invoice_id = $${paramCount}`;
+        dataQuery += ` AND p.invoice_id = $${paramCount}`;
+        params.push(invoiceId);
+    }
+
+    if (purchaseId) {
+        paramCount++;
+        totalQuery += ` AND purchase_invoice = $${paramCount}`;
+        dataQuery += ` AND p.purchase_invoice = $${paramCount}`;
+        params.push(purchaseId);
     }
 
     dataQuery += ` ORDER BY p.date DESC, p.created_at DESC LIMIT $${paramCount + 1} OFFSET $${paramCount + 2}`;

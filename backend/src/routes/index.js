@@ -49,6 +49,6 @@ router.use("/sales-estimates", authMiddleware, companyAuthMiddleware, salesEstim
 router.use("/categories", authMiddleware, companyAuthMiddleware, categoriesRouter);
 router.use("/income-expenses", authMiddleware, companyAuthMiddleware, incomeExpensesRouter);
 router.use("/inventory", authMiddleware, companyAuthMiddleware, inventoryRouter);
-
+router.use(errorHandler);
 
 export default router;

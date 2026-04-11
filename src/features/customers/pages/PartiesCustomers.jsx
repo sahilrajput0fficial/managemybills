@@ -162,7 +162,9 @@ const PartiesCustomers = () => {
         status={statusFilter}
         statuses={['All', 'Active', 'Inactive']}
         onStatusChange={setStatusFilter}
-        onReset={() => { setSearch(''); setStatusFilter('All'); }}
+        dateRange={dateRange}
+        onDateRangeChange={setDateRange}
+        onReset={() => { setSearch(''); setStatusFilter('All'); setDateRange({ start: '', end: '' }); }}
         placeholder="Search customers by name, mobile or GSTIN..."
       />
 

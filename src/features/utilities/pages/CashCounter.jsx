@@ -3,7 +3,7 @@ import Card from '../../../components/ui/Card';
 import Button from '../../../components/ui/Button';
 import Badge from '../../../components/ui/Badge';
 import { useNavigate } from 'react-router-dom';
-
+import formatCurrency from "../../../utils/formatCurrency"
 const CashCounter = () => {
   const navigate = useNavigate();
   const denominations = [2000, 500, 200, 100, 50, 20, 10, 5, 2, 1];
@@ -27,14 +27,6 @@ const CashCounter = () => {
     if (window.confirm('Clear all counts?')) {
       setCounts(denominations.reduce((acc, d) => ({ ...acc, [d]: '' }), {}));
     }
-  };
-
-  const formatCurrency = (val) => {
-    return new Intl.NumberFormat('en-IN', {
-      style: 'currency',
-      currency: 'INR',
-      maximumFractionDigits: 0
-    }).format(val);
   };
 
   return (

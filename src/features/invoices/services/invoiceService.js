@@ -24,12 +24,20 @@ export const invoiceService = {
         const response = await apiClient.put(`/invoices/${id}`, invoiceData);
         return response.data;
     },
+    updateInvoiceNumber: async (id, invoice_number) => {
+        const response = await apiClient.patch(`/invoices/${id}/invoice_number`, { invoice_number });
+        return response.data;
+    },
     cancelInvoice: async (id) => {
         const response = await apiClient.patch(`/invoices/${id}/cancel`);
         return response.data;
     },
     deleteInvoice: async (id) => {
         const response = await apiClient.delete(`/invoices/${id}`);
+        return response.data;
+    },
+    bulkAddInvoices: async (invoices) => {
+        const response = await apiClient.post('/invoices/bulk', { invoices });
         return response.data;
     }
 };

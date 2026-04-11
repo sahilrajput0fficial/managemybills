@@ -72,23 +72,19 @@ export const getSalesEstimates = async (company_id, page = 1, limit = 10, search
     if (!company_id) {
         throw new Error("Company ID is required for getSalesEstimates");
     }
-    try {
-        const offset = (page - 1) * limit;
-        const searchQuery = `%${search}%`;
-        
-        const countResult = await pool.query(
-            'SELECT COUNT(*) FROM sales_estimates WHERE company_id = $1 AND (estimate_number ILIKE $2 OR customer_name ILIKE $2)',
-            [company_id, searchQuery]
-        );
-        const totalCount = parseInt(countResult.rows[0].count);
+    const offset = (page - 1) * limit;
+    const searchQuery = `%${search}%`;
+    
+    const countResult = await pool.query(
+        'SELECT COUNT(*) FROM sales_estimates WHERE company_id = $1 AND (estimate_number ILIKE $2 OR customer_name ILIKE $2)',
+        [company_id, searchQuery]
+    );
+    const totalCount = parseInt(countResult.rows[0].count);
 
-        const result = await pool.query(
-            'SELECT * FROM sales_estimates WHERE company_id = $1 AND (estimate_number ILIKE $2 OR customer_name ILIKE $2) ORDER BY created_at DESC OFFSET $3 LIMIT $4',
-            [company_id, searchQuery, offset, limit]
-        );
+    const result = await pool.query(
+        'SELECT * FROM sales_estimates WHERE company_id = $1 AND (estimate_number ILIKE $2 OR customer_name ILIKE $2) ORDER BY created_at DESC OFFSET $3 LIMIT $4',
+        [company_id, searchQuery, offset, limit]
+    );
 
-        return { items: result.rows, totalCount };
-    } catch (err) {
-        throw err;
-    }
+    return { items: result.rows, totalCount };
 };
