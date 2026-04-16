@@ -115,4 +115,20 @@
     background-image: radial-gradient(circle, #e5e7eb 1px, transparent 1px);
     background-size: 24px 24px;
   }
+
+  .text-gradient-price {
+    background: linear-gradient(110deg, #7c3aed 0%, #a855f7 50%, #d946ef 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+
+  .animate-marquee {
+    animation: marquee-scroll 35s linear infinite;
+  }
+}
+
+@keyframes marquee-scroll {
+  from { transform: translateX(0); }
+  to   { transform: translateX(-50%); }
 }

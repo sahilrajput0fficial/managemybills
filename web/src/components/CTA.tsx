@@ -29,21 +29,24 @@ const CTA = () => {
             </h2>
             
             <p className="text-lg md:text-xl text-gray-400 mb-12 max-w-2xl leading-relaxed font-semibold">
-              Everything before the audit is ready, all in one place. Experience high-fidelity financial clarity with The GST Biller.
+              Join 12,000+ businesses that run their GST billing on autopilot. No spreadsheets, no CA calls, no missed deadlines.
             </p>
             
             <div className="flex flex-col sm:flex-row items-center gap-6">
               <a
-                href="/signup"
+                href={`${import.meta.env.VITE_APP_URL}/`}
                 className="h-16 px-12 bg-white text-black rounded-2xl font-bold text-xl hover:bg-gray-100 transition-all flex items-center justify-center gap-2 shadow-2xl shadow-white/5"
               >
                 Get started
                 <ArrowUpRight size={24} />
               </a>
-              <button className="text-white/60 hover:text-white font-bold text-xl transition-colors flex items-center gap-2">
+              <a 
+                href={`${import.meta.env.VITE_APP_URL}/`}
+                className="text-white/60 hover:text-white font-bold text-xl transition-colors flex items-center gap-2"
+              >
                 Try free
                 <ArrowUpRight size={20} className="text-white/20" />
-              </button>
+              </a>
             </div>
             
             <p className="mt-8 text-sm font-bold text-gray-600">No credit card required</p>

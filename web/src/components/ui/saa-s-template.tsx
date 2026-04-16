@@ -3,6 +3,7 @@ import { ArrowRight, Menu, X, ChevronRight } from "lucide-react";
 import { motion } from "framer-motion";
 import { clsx, type ClassValue } from "clsx";
 import { twMerge } from "tailwind-merge";
+import { Stats } from "../Stats";
 
 // Utility for tailwind classes
 function cn(...inputs: ClassValue[]) {
@@ -218,12 +219,14 @@ const Hero = React.memo(() => {
 
 Hero.displayName = "Hero";
 
+
 // Main Component
 export default function Component() {
   return (
     <main className="min-h-screen bg-bg-stone selection:bg-accent-purple selection:text-white">
       <Navigation />
       <Hero />
+      <Stats />
     </main>
   );
 }
