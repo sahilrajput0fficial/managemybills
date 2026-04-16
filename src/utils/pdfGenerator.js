@@ -89,9 +89,13 @@ const itemTableStyles = () => ({
     },
 
     columnStyles: {
+        0: { font: 'RobotoSlab', fontStyle: 'bold', textColor: C.SLATE_900 }, // Name/Description
+        1: { font: 'CONSOLA' }, // HSN code
+        2: { font: 'CONSOLA', halign: 'center' }, // Qty
+        3: { font: 'CONSOLA' }, // Unit price
         4: {
             halign: 'left',
-            font: 'RobotoSlab',
+            font: 'CONSOLAB',
             fontStyle: 'bold',
             textColor: C.SLATE_900,
             cellWidth: 32
@@ -108,13 +112,13 @@ const itemTableStyles = () => ({
 const itemRows = (items) =>
     items.map(i => [
         { content: i.name + (i.description ? `\n${i.description}` : ''), styles: { fontStyle: 'bold' } },
-        i.hsn || '—',
+        i.hsn_code || '—',
         `${i.qty} ${i.unit || ''}`.trim(),
         `₹${formatCurrency(i.price)}`,
         `₹${formatCurrency(i.total)}`,
     ]);
 
-// Draw a simple totals stack, returns finaly
+// Draw a simple totals stack, returns final y
 const drawTotals = (doc, data, visibility, startX, endX, startY) => {
     let y = startY;
     doc.setFont('RobotoSlab-Regular', 'normal');
@@ -125,12 +129,31 @@ const drawTotals = (doc, data, visibility, startX, endX, startY) => {
     doc.text(`₹${formatCurrency(data.subtotal)}`, endX, y, { align: 'right' });
 
     if (visibility.taxSummary) {
-        y += 5;
-        doc.setFont('RobotoSlab-Regular', 'normal');
-        doc.setTextColor(...C.SLATE_500);
-        doc.text('Tax', startX, y);
-        doc.setFont('CONSOLA', 'normal');
-        doc.text(`₹${formatCurrency(data.tax_amount)}`, endX, y, { align: 'right' });
+        if (data.total_igst > 0) {
+            y += 5;
+            doc.setFont('RobotoSlab-Regular', 'normal');
+            doc.text('IGST', startX, y);
+            doc.setFont('CONSOLA', 'normal');
+            doc.text(`₹${formatCurrency(data.total_igst)}`, endX, y, { align: 'right' });
+        } else if (data.total_cgst > 0 || data.total_sgst > 0) {
+            y += 5;
+            doc.setFont('RobotoSlab-Regular', 'normal');
+            doc.text('CGST', startX, y);
+            doc.setFont('CONSOLA', 'normal');
+            doc.text(`₹${formatCurrency(data.total_cgst)}`, endX, y, { align: 'right' });
+
+            y += 5;
+            doc.setFont('RobotoSlab-Regular', 'normal');
+            doc.text('SGST', startX, y);
+            doc.setFont('CONSOLA', 'normal');
+            doc.text(`₹${formatCurrency(data.total_sgst)}`, endX, y, { align: 'right' });
+        } else if (data.tax_amount > 0) {
+            y += 5;
+            doc.setFont('RobotoSlab-Regular', 'normal');
+            doc.text('Tax', startX, y);
+            doc.setFont('CONSOLA', 'normal');
+            doc.text(`₹${formatCurrency(data.tax_amount)}`, endX, y, { align: 'right' });
+        }
     }
 
     y += 5;
@@ -144,11 +167,78 @@ const drawTotals = (doc, data, visibility, startX, endX, startY) => {
     doc.setTextColor(...C.SLATE_600);
     doc.text('Total Due', startX, y);
     doc.setFont('CONSOLAB', 'bold');
-    doc.setFontSize(14);
+    doc.setFontSize(10);
     doc.setTextColor(...C.SLATE_900);
     doc.text(`₹${formatCurrency(data.grand_total)}`, endX, y, { align: 'right' });
 
     return y;
+};
+
+/**
+ * Draws the HSN Wise Tax Summary Table
+ */
+const drawHsnTable = (doc, data, m, y, W) => {
+    // Group items by HSN
+    const hsnGroups = {};
+    (data.items || []).forEach(item => {
+        const hsn = item.hsn_code || '—';
+        if (!hsnGroups[hsn]) {
+            hsnGroups[hsn] = { taxable: 0, cgst: 0, sgst: 0, igst: 0, total: 0 };
+        }
+        hsnGroups[hsn].taxable += item.taxable_amount || (item.total - (item.cgst + item.sgst + item.igst));
+        hsnGroups[hsn].cgst += item.cgst || 0;
+        hsnGroups[hsn].sgst += item.sgst || 0;
+        hsnGroups[hsn].igst += item.igst || 0;
+        hsnGroups[hsn].total += (item.cgst || 0) + (item.sgst || 0) + (item.igst || 0);
+    });
+
+    const body = Object.entries(hsnGroups).map(([hsn, g]) => [
+        hsn,
+        formatCurrency(g.taxable),
+        g.cgst > 0 ? formatCurrency(g.cgst) : '—',
+        g.sgst > 0 ? formatCurrency(g.sgst) : '—',
+        g.igst > 0 ? formatCurrency(g.igst) : '—',
+        formatCurrency(g.total)
+    ]);
+
+    if (body.length === 0) return y;
+
+    lbl(doc, 'HSN Wise Tax Summary', m, y);
+    y += 4;
+
+    autoTable(doc, {
+        startY: y,
+        margin: { left: m, right: m },
+        head: [['HSN', 'Taxable Value', 'CGST', 'SGST', 'IGST', 'Total Tax']],
+        body: body,
+        theme: 'grid',
+        styles: { fontSize: 7, cellPadding: 2, textColor: C.SLATE_600, font: 'CONSOLA' },
+        headStyles: { fillColor: C.SLATE_50, textColor: C.SLATE_800, fontStyle: 'bold', font: 'RobotoSlab-Bold' },
+        columnStyles: {
+            0: { cellWidth: 30, font: 'CONSOLA' },
+            1: { halign: 'right' },
+            2: { halign: 'right' },
+            3: { halign: 'right' },
+            4: { halign: 'right' },
+            5: { halign: 'right' }
+        }
+    });
+
+    return doc.lastAutoTable.finalY;
+};
+
+/**
+ * Draws the Total Amount in Words
+ */
+const drawAmountInWords = (doc, data, m, y, cw) => {
+    lbl(doc, 'Total Amount in Words', m, y);
+    y += 5;
+    doc.setFont('CONSOLAB', 'bold');
+    doc.setFontSize(8);
+    doc.setTextColor(...C.SLATE_700);
+    const words = doc.splitTextToSize(data.amount_in_words || '—', cw);
+    doc.text(words, m, y);
+    return y + (words.length * 4);
 };
 
 // Draw bank + terms footer block, returns final y
@@ -161,12 +251,26 @@ const drawFooterBlocks = (doc, data, company, visibility, m, W, startY, cols = 2
         const bank = company.bank_details || {};
         lbl(doc, 'Bank Details', m, y);
         y += 5;
+
+        // Custom Bank row for Account Holder (if exists)
+        const accountHolder = data.account_holder || bank.account_holder || '';
+        if (accountHolder) {
+            doc.setFontSize(7);
+            doc.setFont('CONSOLA', 'normal');
+            doc.setTextColor(...C.SLATE_400);
+            doc.text('A/C Holder', m, y);
+            doc.setFont('CONSOLAB', 'bold');
+            doc.setTextColor(...C.SLATE_700);
+            doc.text(accountHolder, m + 20, y);
+            y += 4;
+        }
+
         [['Bank', bank.bank_name || '—', false], ['IFSC', bank.ifsc || '—', true], ['A/C No', bank.account_number || '—', true]].forEach(([l, v, mono]) => {
             doc.setFontSize(7);
-            doc.setFont('RobotoSlab-Regular', 'normal');
+            doc.setFont('CONSOLA', 'normal');
             doc.setTextColor(...C.SLATE_400);
             doc.text(l, m, y);
-            doc.setFont(mono ? 'courier' : 'RobotoSlab-Regular', 'normal');
+            doc.setFont('CONSOLA', mono ? 'normal' : 'normal');
             doc.setTextColor(...C.SLATE_700);
             doc.text(v, m + 20, y);
             y += 4;
@@ -178,7 +282,7 @@ const drawFooterBlocks = (doc, data, company, visibility, m, W, startY, cols = 2
         let ty = startY;
         lbl(doc, 'Terms & Notes', tx, ty);
         ty += 5;
-        doc.setFont('RobotoSlab-Regular', 'normal');
+        doc.setFont('CONSOLA', 'normal');
         doc.setFontSize(7);
         doc.setTextColor(...C.SLATE_500);
         const tlines = doc.splitTextToSize(data.terms, colW - 8);
@@ -195,14 +299,14 @@ const drawSignature = (doc, company, W, m, H) => {
     doc.setLineWidth(0.1);
     doc.line(m, sy - 6, W - m, sy - 6);
     doc.setFontSize(6);
-    doc.setFont('RobotoSlab-Regular', 'normal');
+    doc.setFont('CONSOLA', 'normal');
     doc.setTextColor(...C.SLATE_300);
     doc.text('SYSTEM GENERATED · ORIGINAL FOR RECIPIENT', m, sy);
     doc.setDrawColor(...C.SLATE_300);
     doc.line(W - m - 45, sy - 3, W - m, sy - 3);
     lbl(doc, 'Authorized Signatory', W - m - 22.5, sy + 4, { align: 'center' });
     doc.setFontSize(7);
-    doc.setFont('RobotoSlab-Regular', 'normal');
+    doc.setFont('CONSOLA', 'normal');
     doc.setTextColor(...C.SLATE_600);
     doc.text(`For ${company.name || ''}`, W - m - 22.5, sy + 8.5, { align: 'center' });
 };
@@ -238,7 +342,7 @@ const drawModern = (doc, data, company, visibility) => {
     if (visibility.businessDetails) {
         if (company.address) {
             leftBottom += 4.5;
-            doc.setFont('RobotoSlab-Regular', 'normal');
+            doc.setFont('CONSOLA', 'normal');
             doc.setFontSize(7);
             doc.setTextColor(...C.SLATE_500);
             const al = doc.splitTextToSize(company.address, 75);
@@ -247,14 +351,14 @@ const drawModern = (doc, data, company, visibility) => {
         }
         if (company.gstin) {
             doc.setFontSize(6.5);
-            doc.setFont('courier', 'normal');
+            doc.setFont('CONSOLA', 'normal');
             doc.setTextColor(...C.SLATE_400);
             doc.text(`GSTIN · ${company.gstin}`, m, leftBottom);
             leftBottom += 3.5;
         }
         if (company.mobile) {
             doc.setFontSize(7);
-            doc.setFont('RobotoSlab-Regular', 'normal');
+            doc.setFont('CONSOLA', 'normal');
             doc.setTextColor(...C.SLATE_400);
             doc.text(company.mobile, m, leftBottom);
             leftBottom += 3;
@@ -270,14 +374,14 @@ const drawModern = (doc, data, company, visibility) => {
 
     ry += 5;
     doc.setFontSize(7.5);
-    doc.setFont('courier', 'normal');
+    doc.setFont('CONSOLA', 'normal');
     doc.setTextColor(...C.SLATE_400);
     doc.text(`#${data.invoice_number}`, W - m, ry, { align: 'right' });
 
     ry += 7;
     lbl(doc, 'Issue Date', W - m, ry, { align: 'right' });
     ry += 3.5;
-    doc.setFont('RobotoSlab-Regular', 'normal');
+    doc.setFont('CONSOLA', 'normal');
     doc.setFontSize(8);
     doc.setTextColor(...C.SLATE_700);
     doc.text(formatDate(data.date), W - m, ry, { align: 'right' });
@@ -285,7 +389,7 @@ const drawModern = (doc, data, company, visibility) => {
     ry += 5;
     lbl(doc, 'Due Date', W - m, ry, { align: 'right' });
     ry += 3.5;
-    doc.setFont('RobotoSlab-Regular', 'normal');
+    doc.setFont('CONSOLA', 'normal');
     doc.setFontSize(8);
     doc.setTextColor(...C.SLATE_700);
     doc.text(formatDate(data.due_date), W - m, ry, { align: 'right' });
@@ -327,19 +431,26 @@ const drawModern = (doc, data, company, visibility) => {
     y += 4.5;
 
     if (data.address) {
-        doc.setFont('RobotoSlab-Regular', 'normal');
+        doc.setFont('CONSOLA', 'normal');
         doc.setFontSize(7.5);
         doc.setTextColor(...C.SLATE_500);
         const al = doc.splitTextToSize(data.address, 90);
         doc.text(al, m, y);
         y += al.length * 3.5;
     }
+    if (data.customer_mobile) {
+        doc.setFontSize(7);
+        doc.setFont('CONSOLA', 'normal');
+        doc.setTextColor(...C.SLATE_400);
+        doc.text(`Ph: ${data.customer_mobile}`, m, y);
+        y += 3.5;
+    }
     if (data.gstin) {
         doc.setFontSize(6.5);
-        doc.setFont('courier', 'normal');
+        doc.setFont('CONSOLA', 'normal');
         doc.setTextColor(...C.SLATE_400);
         doc.text(`GSTIN · ${data.gstin}`, m, y);
-        y += 3;
+        y += 3.5;
     }
     y += 7;
 
@@ -358,6 +469,13 @@ const drawModern = (doc, data, company, visibility) => {
     const totalsEndX = W - m;
     const totalsStartX = totalsEndX - 65;
     y = drawTotals(doc, data, visibility, totalsStartX, totalsEndX, y);
+
+    y += 10;
+    if (visibility.taxSummary) {
+        y = drawHsnTable(doc, data, m, y, W);
+        y += 8;
+    }
+    y = drawAmountInWords(doc, data, m, y, W - m * 2);
 
     // ── Footer ───────────────────────────────────────────────────────────────
     const footerY = Math.max(y + 14, H - 74);
@@ -390,12 +508,12 @@ const drawProfessional = (doc, data, company, visibility) => {
     doc.text('Invoice', m, 28);
 
     doc.setFontSize(7.5);
-    doc.setFont('courier', 'bold');
+    doc.setFont('CONSOLAB', 'bold');
     doc.setTextColor(...C.ON_DARK_40);
     doc.text(`#${data.invoice_number}`, m, 35);
 
     doc.setFontSize(6.5);
-    doc.setFont('RobotoSlab-Regular', 'normal');
+    doc.setFont('CONSOLA', 'normal');
     doc.setTextColor(...C.ON_DARK_30);
     doc.text(formatDate(data.date).toUpperCase(), m, 40);
 
@@ -435,7 +553,7 @@ const drawProfessional = (doc, data, company, visibility) => {
     doc.text(`₹${formatCurrency(data.grand_total)}`, m + cardPad, cardY + 16);
 
     lbl(doc, 'Due Date', W - m - cardPad, cardY + 7, { align: 'right' });
-    doc.setFont('RobotoSlab-Regular', 'normal');
+    doc.setFont('CONSOLA', 'normal');
     doc.setFontSize(8.5);
     doc.setTextColor(...C.SLATE_700);
     doc.text(formatDate(data.due_date), W - m - cardPad, cardY + 14.5, { align: 'right' });
@@ -464,7 +582,7 @@ const drawProfessional = (doc, data, company, visibility) => {
     }
     if (data.gstin) {
         doc.setFontSize(6.5);
-        doc.setFont('courier', 'normal');
+        doc.setFont('CONSOLA', 'normal');
         doc.setTextColor(...C.SLATE_400);
         doc.text(`GSTIN · ${data.gstin}`, m, leftEnd);
         leftEnd += 3.5;
@@ -523,7 +641,14 @@ const drawProfessional = (doc, data, company, visibility) => {
     doc.roundedRect(tboxX, tboxY, tboxW, tboxH, 2, 2, 'FD');
 
     drawTotals(doc, data, visibility, tboxX + tboxPad, tboxX + tboxW - tboxPad, tboxY + tboxPad + 2);
-    y = tboxY + tboxH + 10;
+    y = tboxY + tboxH + 5;
+
+    if (visibility.taxSummary) {
+        y = drawHsnTable(doc, data, m, y, W);
+        y += 8;
+    }
+    y = drawAmountInWords(doc, data, m, y, W - m * 2);
+    y += 10;
 
     // ── Footer ───────────────────────────────────────────────────────────────
     const footerY = Math.max(y + 4, H - 72);
@@ -564,7 +689,7 @@ const drawClassic = (doc, data, company, visibility) => {
     if (visibility.businessDetails) {
         if (company.address) {
             y += 4.5;
-            doc.setFont('RobotoSlab-Regular', 'normal');
+            doc.setFont('CONSOLA', 'normal');
             doc.setFontSize(7);
             doc.setTextColor(...C.SLATE_500);
             const al = doc.splitTextToSize(company.address, 75);
@@ -573,7 +698,7 @@ const drawClassic = (doc, data, company, visibility) => {
         }
         if (company.gstin) {
             doc.setFontSize(6.5);
-            doc.setFont('courier', 'normal');
+            doc.setFont('CONSOLA', 'normal');
             doc.setTextColor(...C.SLATE_400);
             doc.text(`GSTIN · ${company.gstin}`, m, y);
             y += 3.5;
@@ -589,7 +714,7 @@ const drawClassic = (doc, data, company, visibility) => {
     doc.text('TAX  INVOICE', W - m, headerRightBase, { align: 'right' });
 
     doc.setFontSize(18);
-    doc.setFont('RobotoSlab-Bold', 'bold');
+    doc.setFont('CONSOLAB', 'bold');
     doc.setTextColor(...C.SLATE_900);
     doc.text(`#${data.invoice_number}`, W - m, headerRightBase + 9, { align: 'right' });
 
@@ -615,16 +740,23 @@ const drawClassic = (doc, data, company, visibility) => {
 
     let leftEnd = y;
     if (data.address) {
-        doc.setFont('RobotoSlab-Regular', 'normal');
+        doc.setFont('CONSOLA', 'normal');
         doc.setFontSize(7.5);
         doc.setTextColor(...C.SLATE_500);
         const al = doc.splitTextToSize(data.address || 'Address not provided', clientW - 8);
         doc.text(al, m, leftEnd);
         leftEnd += al.length * 3.5;
     }
+    if (data.customer_mobile) {
+        doc.setFontSize(7);
+        doc.setFont('CONSOLA', 'normal');
+        doc.setTextColor(...C.SLATE_400);
+        doc.text(`Ph: ${data.customer_mobile}`, m, leftEnd);
+        leftEnd += 3.5;
+    }
     if (data.gstin) {
         doc.setFontSize(6.5);
-        doc.setFont('courier', 'normal');
+        doc.setFont('CONSOLA', 'normal');
         doc.setTextColor(...C.SLATE_400);
         doc.text(`GSTIN · ${data.gstin}`, m, leftEnd);
         leftEnd += 4;
@@ -643,7 +775,7 @@ const drawClassic = (doc, data, company, visibility) => {
     ].forEach(([label, val, fs]) => {
         lbl(doc, label, metaX, ry);
         ry += 4;
-        doc.setFont('RobotoSlab-Bold', 'bold');
+        doc.setFont('CONSOLA', 'normal');
         doc.setFontSize(fs);
         doc.setTextColor(...C.SLATE_800);
         doc.text(val, metaX, ry);
@@ -689,11 +821,11 @@ const drawClassic = (doc, data, company, visibility) => {
         },
         columnStyles: {
             0: { cellWidth: 'auto' },
-            1: { halign: 'center', cellWidth: 18, font: 'courier' },
-            2: { halign: 'center', cellWidth: 18 },
-            3: { halign: 'right', cellWidth: 26, font: 'courier' },
-            4: { halign: 'center', cellWidth: 18 },
-            5: { halign: 'right', fontStyle: 'bold', cellWidth: 28, font: 'courier' },
+            1: { halign: 'center', cellWidth: 18, font: 'CONSOLA' },
+            2: { halign: 'center', cellWidth: 18, font: 'CONSOLA' },
+            3: { halign: 'right', cellWidth: 26, font: 'CONSOLA' },
+            4: { halign: 'center', cellWidth: 18, font: 'CONSOLA' },
+            5: { halign: 'right', fontStyle: 'bold', cellWidth: 28, font: 'CONSOLAB' },
         },
     });
 
@@ -709,6 +841,13 @@ const drawClassic = (doc, data, company, visibility) => {
     y += 5;
 
     y = drawTotals(doc, data, visibility, totalsStartX, W - m, y);
+
+    y += 10;
+    if (visibility.taxSummary) {
+        y = drawHsnTable(doc, data, m, y, W);
+        y += 8;
+    }
+    y = drawAmountInWords(doc, data, m, y, cw);
 
     // ── Footer: 3 cols ───────────────────────────────────────────────────────
     const colW3 = cw / 3;
@@ -835,9 +974,17 @@ const drawTally = (doc, data, company, visibility) => {
     }
     if (data.gstin) {
         doc.setFontSize(6.5);
-        doc.setFont('courier', 'normal');
+        doc.setFont('CONSOLA', 'normal');
         doc.setTextColor(...C.SLATE_400);
         doc.text(`GSTIN · ${data.gstin}`, m, ly);
+        ly += 3.5;
+    }
+    if (data.customer_mobile) {
+        doc.setFontSize(6.5);
+        doc.setFont('CONSOLA', 'normal');
+        doc.setTextColor(...C.SLATE_400);
+        doc.text(`Mobile · ${data.customer_mobile}`, m, ly);
+        ly += 3.5;
     }
 
     // Dark right panel (slate-900)
@@ -848,16 +995,16 @@ const drawTally = (doc, data, company, visibility) => {
     let py = rowY + 8;
 
     [
-        ['Invoice No', data.invoice_number, 'courier', 9],
-        ['Date', formatDate(data.date), 'RobotoSlab-Bold', 8],
-        ['Due', formatDate(data.due_date), 'RobotoSlab-Bold', 8],
+        ['Invoice No', data.invoice_number, 'CONSOLAB', 9],
+        ['Date', formatDate(data.date), 'CONSOLA', 8],
+        ['Due', formatDate(data.due_date), 'CONSOLA', 8],
     ].forEach(([labelText, val, fontFam, fs]) => {
         doc.setFontSize(6.5);
         doc.setFont('RobotoSlab-Bold', 'bold');
         doc.setTextColor(...C.ON_DARK_40);
         doc.text(labelText.toUpperCase(), px, py);
         py += 3.5;
-        doc.setFont(fontFam, fontFam === 'courier' ? 'bold' : 'normal');
+        doc.setFont(fontFam, fontFam === 'CONSOLAB' ? 'bold' : 'normal');
         doc.setFontSize(fs);
         doc.setTextColor(...C.ON_DARK_FULL);
         doc.text(val, px, py);
@@ -873,7 +1020,7 @@ const drawTally = (doc, data, company, visibility) => {
     doc.setFont('RobotoSlab-Bold', 'bold');
     doc.setTextColor(...C.ON_DARK_40);
     doc.text('PAYABLE', px, payY + 2);
-    doc.setFont('courier', 'bold');
+    doc.setFont('CONSOLAB', 'bold');
     doc.setFontSize(12);
     doc.setTextColor(...C.ON_DARK_FULL);
     doc.text(`₹${formatCurrency(data.grand_total)}`, px, payY + 9);
@@ -903,7 +1050,14 @@ const drawTally = (doc, data, company, visibility) => {
     doc.roundedRect(tboxX, y, tboxW, tboxH, 2, 2, 'FD');
 
     drawTotals(doc, data, visibility, tboxX + tboxPad, tboxX + tboxW - tboxPad, y + tboxPad + 2);
-    y += tboxH + 10;
+    y += tboxH + 5;
+
+    if (visibility.taxSummary) {
+        y = drawHsnTable(doc, data, m, y, W);
+        y += 8;
+    }
+    y = drawAmountInWords(doc, data, m, y, cw);
+    y += 10;
 
     // ── Footer: 3 cols ───────────────────────────────────────────────────────
     const colW3 = cw / 3;
@@ -918,12 +1072,17 @@ const drawTally = (doc, data, company, visibility) => {
         const bank = company.bank_details || {};
         lbl(doc, 'Bank Details', m, by);
         by += 5;
-        [['Bank', bank.bank_name || '—', false], ['A/C', bank.account_number || '—', true], ['IFSC', bank.ifsc || '—', true]].forEach(([l, v, mono]) => {
+        [
+            ['Holder', bank.account_holder || '—', false],
+            ['Bank', bank.bank_name || '—', false], 
+            ['A/C', bank.account_number || '—', true], 
+            ['IFSC', bank.ifsc || '—', true]
+        ].forEach(([l, v, mono]) => {
             doc.setFontSize(7);
             doc.setFont('RobotoSlab-Regular', 'normal');
             doc.setTextColor(...C.SLATE_400);
             doc.text(l, m, by);
-            doc.setFont(mono ? 'courier' : 'RobotoSlab-Regular', 'normal');
+            doc.setFont(mono ? 'CONSOLA' : 'RobotoSlab-Regular', 'normal');
             doc.setTextColor(...C.SLATE_700);
             doc.text(v, m + 12, by);
             by += 4;
@@ -1021,7 +1180,7 @@ const drawThermal = (doc, data, company, visibility) => {
         doc.setFontSize(7);
         doc.setTextColor(...C.SLATE_400);
         doc.text(l, m, y);
-        doc.setFont('RobotoSlab-Bold', 'bold');
+        doc.setFont(l === 'Invoice' ? 'CONSOLAB' : 'CONSOLA', 'bold');
         doc.setTextColor(...C.SLATE_700);
         doc.text(v, W - m, y, { align: 'right' });
         y += 4;
@@ -1076,48 +1235,74 @@ const drawThermal = (doc, data, company, visibility) => {
         doc.setFont('RobotoSlab-Bold', 'bold');
         doc.setFontSize(7.5);
         doc.setTextColor(...C.SLATE_800);
-        doc.text(item.name, m, y);
+        // Name + HSN
+        const itemName = item.hsn_code ? `${item.name} (${item.hsn_code})` : item.name;
+        doc.text(itemName, m, y);
+        doc.setFont('CONSOLAB', 'bold');
         doc.text(`₹${formatCurrency(item.total)}`, W - m, y, { align: 'right' });
         y += 3.5;
-        doc.setFont('RobotoSlab-Regular', 'normal');
+
+        doc.setFont('CONSOLA', 'normal');
         doc.setFontSize(6.5);
         doc.setTextColor(...C.SLATE_400);
-        doc.text(`${formatCurrency(item.price)} × ${item.qty}`, m, y);
-        doc.text(`${item.qty}`, W / 2, y, { align: 'center' });
+        doc.text(`${formatCurrency(item.price)} × ${item.qty} ${item.unit || ''}`, m, y);
+        doc.text(`GST: ${item.gst_rate}%`, W / 2, y, { align: 'center' });
+        
         y += 4.5;
         doc.setLineDashPattern([0.5, 0.8], 0);
         doc.setDrawColor(...C.SLATE_200);
         doc.line(m, y, W - m, y);
         doc.setLineDashPattern([], 0);
-        y += 3;
+        y += 3.5;
     });
 
     // ── Totals ────────────────────────────────────────────────────────────────
     y += 2;
-    [['Subtotal', formatCurrency(data.subtotal)]].concat(
-        visibility.taxSummary ? [['Tax', formatCurrency(data.tax_amount)]] : []
-    ).forEach(([l, v]) => {
+    const totals = [
+        ['Subtotal', data.subtotal],
+    ];
+    if (visibility.taxSummary) {
+        if (data.total_igst > 0) totals.push(['IGST', data.total_igst]);
+        else {
+            if (data.total_cgst > 0) totals.push(['CGST', data.total_cgst]);
+            if (data.total_sgst > 0) totals.push(['SGST', data.total_sgst]);
+        }
+        if (data.tax_amount > 0 && totals.length === 1) totals.push(['Tax', data.tax_amount]);
+    }
+
+    totals.forEach(([l, v]) => {
         doc.setFont('RobotoSlab-Regular', 'normal');
         doc.setFontSize(7);
         doc.setTextColor(...C.SLATE_400);
         doc.text(l, m, y);
-        doc.setFont('RobotoSlab-Regular', 'normal');
+        doc.setFont('CONSOLA', 'normal');
         doc.setTextColor(...C.SLATE_700);
-        doc.text(`₹${v}`, W - m, y, { align: 'right' });
+        doc.text(`₹${formatCurrency(v)}`, W - m, y, { align: 'right' });
         y += 4;
     });
 
     // Grand total row
     doc.setFont('RobotoSlab-Bold', 'bold');
-    doc.setFontSize(7.5);
+    doc.setFontSize(9);
     doc.setTextColor(...C.SLATE_900);
     doc.setDrawColor(...C.SLATE_300);
     doc.line(m, y - 1, W - m, y - 1);
-    y += 2;
-    doc.text('Total', m, y);
-    doc.setFont('courier', 'bold');
+    y += 3;
+    doc.text('TOTAL DUE', m, y);
+    doc.setFont('CONSOLAB', 'bold');
     doc.text(`₹${formatCurrency(data.grand_total)}`, W - m, y, { align: 'right' });
     y += 6;
+
+    // Amount in words (compact)
+    if (data.amount_in_words) {
+        doc.setFont('RobotoSlab-Regular', 'normal');
+        doc.setFontSize(6.5);
+        doc.setTextColor(...C.SLATE_500);
+        const words = doc.splitTextToSize(`Amount in words: ${data.amount_in_words}`, cw);
+        doc.text(words, W / 2, y, { align: 'center' });
+        y += words.length * 3 + 4;
+    }
+
 
     // ── Bank ──────────────────────────────────────────────────────────────────
     if (visibility.bankDetails !== false) {
@@ -1135,7 +1320,7 @@ const drawThermal = (doc, data, company, visibility) => {
             doc.setFont('RobotoSlab-Regular', 'normal');
             doc.setTextColor(...C.SLATE_400);
             doc.text(l, m, y);
-            doc.setFont('courier', 'normal');
+            doc.setFont('CONSOLA', 'normal');
             doc.setTextColor(...C.SLATE_700);
             doc.text(v, W - m, y, { align: 'right' });
             y += 3.8;
@@ -1179,6 +1364,45 @@ const drawThermal = (doc, data, company, visibility) => {
 };
 
 // ════════════════════════════════════════════════════════════════════════════
+// DATA NORMALIZATION
+// ════════════════════════════════════════════════════════════════════════════
+const normalizeInvoiceData = (invoiceData) => {
+    const rawItems = invoiceData.items || invoiceData.products || [];
+    return {
+        ...invoiceData,
+        customer_name: invoiceData.customer_name || invoiceData.customerName || invoiceData.customer || 'N/A',
+        customer_mobile: invoiceData.customer_mobile || invoiceData.customerMobile || invoiceData.mobile || '',
+        invoice_number: invoiceData.invoice_number || invoiceData.invoiceNumber || 'Draft',
+        invoice_date: invoiceData.invoice_date || invoiceData.invoiceDate || invoiceData.date || new Date().toISOString(),
+        grand_total: parseFloat(invoiceData.grand_total || invoiceData.grandTotal || invoiceData.amount || 0),
+        tax_amount: parseFloat(invoiceData.tax_amount || invoiceData.totalGST || invoiceData.taxAmt || 0),
+        subtotal: parseFloat(invoiceData.subtotal || invoiceData.totalTaxable || 0),
+        total_cgst: parseFloat(invoiceData.total_cgst || invoiceData.totalCGST || 0),
+        total_sgst: parseFloat(invoiceData.total_sgst || invoiceData.totalSGST || 0),
+        total_igst: parseFloat(invoiceData.total_igst || invoiceData.totalIGST || 0),
+        amount_in_words: invoiceData.amount_in_words || invoiceData.amountInWords || '',
+        place_of_supply: invoiceData.place_of_supply || invoiceData.placeOfSupply || '',
+        due_date: invoiceData.due_date || invoiceData.dueDate || '',
+        account_holder: (invoiceData.bank_details && (invoiceData.bank_details.account_holder || invoiceData.bank_details.accountHolder)) || 
+                        (invoiceData.account_holder || invoiceData.accountHolder || ''),
+        items: rawItems.map(item => ({
+            ...item,
+            name: item.name || item.product_name || 'Item',
+            hsn_code: item.hsn_code || item.hsnCode || item.hsn || '',
+            qty: parseFloat(item.qty || item.quantity || 0),
+            price: parseFloat(item.price || item.rate || 0),
+            total: parseFloat(item.total || item.amount || 0),
+            gst_rate: parseFloat(item.gst_rate || item.gst || 0),
+            cgst: parseFloat(item.cgst || 0),
+            sgst: parseFloat(item.sgst || 0),
+            igst: parseFloat(item.igst || 0),
+            taxable_amount: parseFloat(item.taxable_amount || item.taxableAmount || 0),
+            unit: item.unit || 'NOS',
+        })),
+    };
+};
+
+// ════════════════════════════════════════════════════════════════════════════
 // MAIN EXPORT
 // ════════════════════════════════════════════════════════════════════════════
 export const generateInvoicePDF = async (invoiceData, companyData, templateId = 'modern', visibility = {}) => {
@@ -1200,24 +1424,7 @@ export const generateInvoicePDF = async (invoiceData, companyData, templateId = 
         const cfg = { ...defaultVisibility, ...visibility };
 
         // Normalize data (handles both camelCase and snake_case inputs)
-        const data = {
-            ...invoiceData,
-            customer_name: invoiceData.customer_name || invoiceData.customerName || invoiceData.customer || 'N/A',
-            invoice_number: invoiceData.invoice_number || invoiceData.invoiceNumber || 'Draft',
-            grand_total: invoiceData.grand_total || invoiceData.grandTotal || invoiceData.amount || 0,
-            tax_amount: invoiceData.tax_amount || invoiceData.totalGST || invoiceData.taxAmt || 0,
-            subtotal: invoiceData.subtotal || invoiceData.totalTaxable || 0,
-            due_date: invoiceData.due_date || invoiceData.dueDate || '',
-            items: (invoiceData.items || []).map(item => ({
-                ...item,
-                name: item.name || item.product_name || 'Item',
-                qty: parseFloat(item.qty || item.quantity || 0),
-                price: parseFloat(item.price || item.rate || 0),
-                total: parseFloat(item.total || item.amount || 0),
-                gst_rate: item.gst_rate || item.gst || 0,
-                unit: item.unit || 'NOS',
-            })),
-        };
+        const data = normalizeInvoiceData(invoiceData);
 
         const company = companyData || {};
 
@@ -1253,24 +1460,7 @@ export const generateInvoicePDFBlob = async (invoiceData, companyData, templateI
     };
     const cfg = { ...defaultVisibility, ...visibility };
 
-    const data = {
-        ...invoiceData,
-        customer_name: invoiceData.customer_name || invoiceData.customerName || invoiceData.customer || 'N/A',
-        invoice_number: invoiceData.invoice_number || invoiceData.invoiceNumber || 'Draft',
-        grand_total: invoiceData.grand_total || invoiceData.grandTotal || invoiceData.amount || 0,
-        tax_amount: invoiceData.tax_amount || invoiceData.totalGST || invoiceData.taxAmt || 0,
-        subtotal: invoiceData.subtotal || invoiceData.totalTaxable || 0,
-        due_date: invoiceData.due_date || invoiceData.dueDate || '',
-        items: (invoiceData.items || []).map(item => ({
-            ...item,
-            name: item.name || item.product_name || 'Item',
-            qty: parseFloat(item.qty || item.quantity || 0),
-            price: parseFloat(item.price || item.rate || 0),
-            total: parseFloat(item.total || item.amount || 0),
-            gst_rate: item.gst_rate || item.gst || 0,
-            unit: item.unit || 'NOS',
-        })),
-    };
+    const data = normalizeInvoiceData(invoiceData);
 
     const company = companyData || {};
 

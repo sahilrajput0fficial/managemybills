@@ -56,3 +56,17 @@ export const isIntraState = (state1, state2) => {
   if (!code1 || !code2) return true; // Fallback to intra-state if codes can't be found
   return code1 === code2;
 };
+
+/**
+ * Formats an address block with the State and State Code.
+ * @param {string} address - Base address
+ * @param {string} state - State name
+ * @returns {string} - Formatted address string
+ */
+export const formatAddressWithStateCode = (address, state) => {
+  const code = getGSTCode(state);
+  const stateInfo = state ? `${state}${code ? ` (${code})` : ''}` : '';
+  
+  if (!address) return stateInfo;
+  return `${address}\n${stateInfo}`;
+};

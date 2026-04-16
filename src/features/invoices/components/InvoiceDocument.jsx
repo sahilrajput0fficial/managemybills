@@ -1,5 +1,7 @@
 import React from 'react';
 import formatCurrency from '../../../utils/formatCurrency';
+import numberToWords from '../../../utils/numberToWords';
+import { formatAddressWithStateCode } from '../../../utils/gstUtils';
 
 // ─── Shared sub-components (Moved outside to prevent re-creation during render) ────────────────
 
@@ -42,31 +44,31 @@ const TotalsStack = ({ data, visibility, dark = false }) => (
         </div>
         {visibility?.taxSummary && (
             <div className="space-y-2">
-                {data.igst > 0 && (
+                {data.total_igst > 0 && (
                     <div className={`flex justify-between text-[11px] ${dark ? 'text-white/50' : 'text-slate-500'}`}>
                         <span>IGST</span>
-                        <span className="font-mono font-medium"> {formatCurrency(data.igst)}</span>
+                        <span className="font-mono font-medium"> {formatCurrency(data.total_igst)}</span>
                     </div>
                 )}
-                {data.cgst > 0 && (
-                    <div className={`flex justify-between text-[11px] ${dark ? 'text-white/50' : 'text-slate-500'}`}>
-                        <span>CGST</span>
-                        <span className="font-mono font-medium"> {formatCurrency(data.cgst)}</span>
-                    </div>
+                {(data.total_cgst > 0 || data.total_sgst > 0) && (
+                    <>
+                        <div className={`flex justify-between text-[11px] ${dark ? 'text-white/50' : 'text-slate-500'}`}>
+                            <span>CGST</span>
+                            <span className="font-mono font-medium"> {formatCurrency(data.total_cgst)}</span>
+                        </div>
+                        <div className={`flex justify-between text-[11px] ${dark ? 'text-white/50' : 'text-slate-500'}`}>
+                            <span>SGST</span>
+                            <span className="font-mono font-medium"> {formatCurrency(data.total_sgst)}</span>
+                        </div>
+                    </>
                 )}
-                {data.sgst > 0 && (
-                    <div className={`flex justify-between text-[11px] ${dark ? 'text-white/50' : 'text-slate-500'}`}>
-                        <span>SGST</span>
-                        <span className="font-mono font-medium"> {formatCurrency(data.sgst)}</span>
-                    </div>
-                )}
-                {data.cess > 0 && (
+                {data.total_cess > 0 && (
                     <div className={`flex justify-between text-[11px] ${dark ? 'text-white/50' : 'text-slate-500'}`}>
                         <span>CESS</span>
-                        <span className="font-mono font-medium"> {formatCurrency(data.cess)}</span>
+                        <span className="font-mono font-medium"> {formatCurrency(data.total_cess)}</span>
                     </div>
                 )}
-                {!data.igst && !data.cgst && !data.sgst && !data.cess && data.tax_amount > 0 && (
+                {!data.total_igst && !data.total_cgst && !data.total_sgst && !data.total_cess && data.tax_amount > 0 && (
                     <div className={`flex justify-between text-[11px] ${dark ? 'text-white/50' : 'text-slate-500'}`}>
                         <span>Tax</span>
                         <span className="font-mono font-medium"> {formatCurrency(data.tax_amount)}</span>
@@ -77,36 +79,101 @@ const TotalsStack = ({ data, visibility, dark = false }) => (
         <div className={`border-t pt-3 flex justify-between items-baseline ${dark ? 'border-white/10' : 'border-slate-200'}`}>
             <span className={`text-xs font-semibold ${dark ? 'text-white/70' : 'text-slate-600'}`}>Total Due</span>
             <span className={`text-xl font-bold font-mono ${dark ? 'text-white' : 'text-slate-900'}`}>
-                 {formatCurrency( data?.grand_total || 0)}
+                {formatCurrency(data?.grand_total || 0)}
             </span>
         </div>
     </div>
 );
 
-const ItemTable = ({ data,  compact = false }) => (
+const HsnSummaryTable = ({ items, dark = false }) => {
+    // Group items by HSN
+    const hsnGroups = {};
+    (items || []).forEach(item => {
+        const hsn = item.hsn_code || item.hsn || '—';
+        if (!hsnGroups[hsn]) {
+            hsnGroups[hsn] = { taxable: 0, cgst: 0, sgst: 0, igst: 0, total: 0 };
+        }
+        // Approximate taxable by subtracting taxes from total if taxable_amount is missing
+        const taxable = item.taxable_amount || (item.total - (item.cgst || 0) - (item.sgst || 0) - (item.igst || 0));
+        hsnGroups[hsn].taxable += taxable;
+        hsnGroups[hsn].cgst += item.cgst || 0;
+        hsnGroups[hsn].sgst += item.sgst || 0;
+        hsnGroups[hsn].igst += item.igst || 0;
+        hsnGroups[hsn].total += (item.cgst || 0) + (item.sgst || 0) + (item.igst || 0);
+    });
+
+    const entries = Object.entries(hsnGroups);
+    if (entries.length === 0) return null;
+
+    return (
+        <div className="mt-8 border rounded-lg overflow-hidden border-slate-200">
+            <div className={`bg-slate-50 px-4 py-2 border-b border-slate-200`}>
+                <p className="text-[10px] font-bold text-slate-800 uppercase tracking-wider">HSN Wise Tax Summary</p>
+            </div>
+            <table className="w-full text-[10px]">
+                <thead>
+                    <tr className="bg-white border-b border-slate-100">
+                        <th className="px-4 py-2 text-left font-semibold text-slate-400">HSN</th>
+                        <th className="px-4 py-2 text-right font-semibold text-slate-400">Taxable Value</th>
+                        <th className="px-4 py-2 text-right font-semibold text-slate-400">CGST</th>
+                        <th className="px-4 py-2 text-right font-semibold text-slate-400">SGST</th>
+                        <th className="px-4 py-2 text-right font-semibold text-slate-400">IGST</th>
+                        <th className="px-4 py-2 text-right font-semibold text-slate-400">Total Tax</th>
+                    </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-50">
+                    {entries.map(([hsn, g]) => (
+                        <tr key={hsn}>
+                            <td className="px-4 py-2 font-mono text-slate-600">{hsn}</td>
+                            <td className="px-4 py-2 text-right font-mono text-slate-600">{formatCurrency(g.taxable)}</td>
+                            <td className="px-4 py-2 text-right font-mono text-slate-600">{g.cgst > 0 ? formatCurrency(g.cgst) : '—'}</td>
+                            <td className="px-4 py-2 text-right font-mono text-slate-600">{g.sgst > 0 ? formatCurrency(g.sgst) : '—'}</td>
+                            <td className="px-4 py-2 text-right font-mono text-slate-600">{g.igst > 0 ? formatCurrency(g.igst) : '—'}</td>
+                            <td className="px-4 py-2 text-right font-mono text-slate-900 font-semibold">{formatCurrency(g.total)}</td>
+                        </tr>
+                    ))}
+                </tbody>
+            </table>
+        </div>
+    );
+};
+
+const AmountInWords = ({ amount, dark = false }) => {
+    if (!amount) return null;
+    return (
+        <div className="mt-6">
+            <p className={`text-[9px] uppercase tracking-widest font-semibold ${dark ? 'text-white/40' : 'text-slate-400'}`}>Amount in Words</p>
+            <p className={`text-xs mt-1.5 leading-relaxed font-medium ${dark ? 'text-white/70' : 'text-slate-700'}`}>
+                {numberToWords(amount)}
+            </p>
+        </div>
+    );
+};
+
+const ItemTable = ({ items, compact = false }) => (
     <table className="w-full">
         <thead>
             <tr className="border-y border-slate-200 bg-black text-white px-2 ">
-                <th className={`${compact ? 'py-2' : 'py-3'} px-2 text-white text-left text-[9px] font-semibold uppercase tracking-widest text-slate-400 pr-4`}>Description</th>
-                <th className={`${compact ? 'py-2' : 'py-3'} text-white text-center text-[9px] font-semibold uppercase tracking-widest text-slate-400 w-14`}>HSN</th>
-                <th className={`${compact ? 'py-2' : 'py-3'} text-white text-center text-[9px] font-semibold uppercase tracking-widest text-slate-400 w-20`}>Qty</th>
-                <th className={`${compact ? 'py-2' : 'py-3'} text-white text-right  text-[9px] font-semibold uppercase tracking-widest text-slate-400 w-24`}>Rate</th>
-                <th className={`${compact ? 'py-2' : 'py-3'} text-white text-right  text-[9px] font-semibold uppercase tracking-widest text-slate-400 w-24`}>GST</th>
-                <th className={`${compact ? 'py-2' : 'py-3'} px-2 text-white text-right  text-[9px] font-semibold uppercase tracking-widest text-slate-400 w-28`}>Amount</th>
+                <th className={`${compact ? 'py-2' : 'py-3'} px-2 text-white text-left text-[9px] font-semibold uppercase tracking-widest pr-4`}>Description</th>
+                <th className={`${compact ? 'py-2' : 'py-3'} text-white text-center text-[9px] font-semibold uppercase tracking-widest w-16`}>HSN</th>
+                <th className={`${compact ? 'py-2' : 'py-3'} text-white text-center text-[9px] font-semibold uppercase tracking-widest w-20`}>Qty</th>
+                <th className={`${compact ? 'py-2' : 'py-3'} text-white text-right  text-[9px] font-semibold uppercase tracking-widest w-24`}>Price</th>
+                <th className={`${compact ? 'py-2' : 'py-3'} text-white text-right  text-[9px] font-semibold uppercase tracking-widest w-24`}>Tax</th>
+                <th className={`${compact ? 'py-2' : 'py-3'} px-2 text-white text-right  text-[9px] font-semibold uppercase tracking-widest w-28`}>Amount</th>
             </tr>
         </thead>
         <tbody className="divide-y divide-slate-100">
-            {data?.items?.map((item, idx) => (
+            {(items || []).map((item, idx) => (
                 <tr key={idx}>
                     <td className={`${compact ? 'py-2.5' : 'py-4'} pr-4 align-top`}>
                         <p className="text-sm font-medium text-slate-900">{item.name}</p>
                         {item.description && <p className="text-xs text-slate-400 mt-0.5">{item.description}</p>}
                     </td>
-                    <td className={`${compact ? 'py-2.5' : 'py-4'} text-center text-xs font-mono text-slate-400`}>{item.hsn || '—'}</td>
+                    <td className={`${compact ? 'py-2.5' : 'py-4'} text-center text-xs font-mono text-slate-400`}>{item.hsn_code || item.hsn || '—'}</td>
                     <td className={`${compact ? 'py-2.5' : 'py-4'} text-center text-xs text-slate-600`}>{item.qty} {item.unit}</td>
                     <td className={`${compact ? 'py-2.5' : 'py-4'} text-right  text-xs font-mono text-slate-500`}>{formatCurrency(item.price)}</td>
-                    <td className={`${compact ? 'py-2.5' : 'py-4'} text-right  text-xs font-mono text-slate-500`}>{item.gst}%</td>
-                    <td className={`${compact ? 'py-2.5' : 'py-4'} text-right  text-sm font-mono font-semibold text-slate-900`}> {formatCurrency(item.total_amount)}</td>
+                    <td className={`${compact ? 'py-2.5' : 'py-4'} text-right  text-xs font-mono text-slate-500`}>{item.gst_rate || item.gst || 0}%</td>
+                    <td className={`${compact ? 'py-2.5' : 'py-4'} text-right  text-sm font-mono font-semibold text-slate-900`}> {formatCurrency(item.total || item.total_amount)}</td>
                 </tr>
             ))}
         </tbody>
@@ -128,7 +195,6 @@ const InvoiceDocument = ({
         signature: true,
     }
 }) => {
-    console.log({ ...invoiceData });
     const defaultData = {
         invoice_number: 'INV-2024-001',
         date: '2026-03-15',
@@ -156,16 +222,15 @@ const InvoiceDocument = ({
         grand_total: invoiceData.grand_total || invoiceData.grandTotal || invoiceData.amount || defaultData.grand_total,
         tax_amount: invoiceData.tax_amount || invoiceData.totalGST || invoiceData.taxAmt || defaultData.tax_amount,
         subtotal: invoiceData?.subtotal || invoiceData.totalTaxable || defaultData.subtotal,
-        cgst: invoiceData.cgst || 0,
-        sgst: invoiceData.sgst || 0,
-        igst: invoiceData.igst || 0,
-        cess: invoiceData.cess || 0,
+        total_cgst: invoiceData.total_cgst || invoiceData.totalCGST || 0,
+        total_sgst: invoiceData.total_sgst || invoiceData.totalSGST || 0,
+        total_igst: invoiceData.total_igst || invoiceData.totalIGST || 0,
+        total_cess: invoiceData.total_cess || invoiceData.totalCESS || 0,
         place_of_supply: invoiceData.place_of_supply || invoiceData.placeOfSupply || '',
         date: invoiceData.date || defaultData.date,
         due_date: invoiceData.due_date || invoiceData.dueDate || defaultData.due_date,
     };
     const company = companyData || {};
-    console.log({ company });
 
     const bankDetails = company.bank_details || {
         bank_name: 'State Bank of India',
@@ -210,7 +275,9 @@ const InvoiceDocument = ({
                         <p className="text-base font-semibold text-slate-900">{company.name}</p>
                         {visibility?.businessDetails && (
                             <>
-                                <p className="text-xs text-slate-500 max-w-[220px] leading-relaxed mt-1">{company.address}</p>
+                                <p className="text-xs text-slate-500 max-w-[220px] leading-pre-wrap whitespace-pre-wrap mt-1">
+                                    {formatAddressWithStateCode(company.address, company.state)}
+                                </p>
                                 {company.gstin && <p className="text-[10px] font-mono text-slate-400 mt-1">GSTIN · {company.gstin}</p>}
                                 {company.mobile && <p className="text-[10px] text-slate-400 mt-0.5">{company.mobile}</p>}
                             </>
@@ -237,7 +304,7 @@ const InvoiceDocument = ({
                     <div>
                         <Label>Amount Due</Label>
                         <p className="text-3xl font-bold font-mono text-slate-900 mt-1.5 tracking-tight">
-                             {formatCurrency( data?.grand_total || 0)}
+                            {formatCurrency(data?.grand_total || 0)}
                         </p>
                     </div>
                     <div className="text-right">
@@ -253,21 +320,25 @@ const InvoiceDocument = ({
                 <div className="mx-12 mb-10">
                     <Label className="mb-2">Billed To</Label>
                     <p className="text-sm font-semibold text-slate-900 mt-2">{data.customer_name}</p>
-                    <p className="text-xs text-slate-500 mt-1 leading-relaxed max-w-xs">{data.address}</p>
+                    <p className="text-xs text-slate-500 mt-1 leading-relaxed max-w-xs whitespace-pre-wrap">
+                        {formatAddressWithStateCode(data.address, data.place_of_supply || data.state)}
+                    </p>
                     {data.gstin && <p className="text-[10px] font-mono text-slate-400 mt-1.5">GSTIN · {data.gstin}</p>}
                     {data.mobile && <p className="text-[10px] text-slate-400 mt-0.5">{data.mobile}</p>}
-                    {data.place_of_supply && <p className="text-[10px] text-slate-400 mt-0.5 italic">Place of Supply: {data.place_of_supply}</p>}
+                    {data.place_of_supply && <p className="text-[10px] text-slate-400 mt-1.5 italic">Place of Supply: {data.place_of_supply}</p>}
                 </div>
 
                 {/* Items */}
                 <div className="mx-12 flex-1">
-                    <ItemTable />
+                    <ItemTable items={data.items} />
+                    {visibility.taxSummary && <HsnSummaryTable items={data.items} />}
                 </div>
 
                 {/* Totals */}
-                <div className="mx-12 mt-6 flex justify-end">
+                <div className="mx-12 mt-6 flex justify-between items-start">
+                    <AmountInWords amount={data.grand_total} />
                     <div className="w-64">
-                        <TotalsStack />
+                        <TotalsStack data={data} visibility={visibility} />
                     </div>
                 </div>
 
@@ -326,7 +397,7 @@ const InvoiceDocument = ({
                     <div className="bg-white rounded-xl border border-slate-200 shadow-sm px-7 py-5 flex justify-between items-center">
                         <div>
                             <Label>Total Receivable</Label>
-                            <p className="text-2xl font-bold font-mono text-slate-900 mt-1.5"> {formatCurrency( data?.grand_total || 0)}</p>
+                            <p className="text-2xl font-bold font-mono text-slate-900 mt-1.5"> {formatCurrency(data?.grand_total || 0)}</p>
                         </div>
                         <div className="text-right">
                             <Label>Due Date</Label>
@@ -340,14 +411,19 @@ const InvoiceDocument = ({
                     <div>
                         <Label className="mb-2">Bill To</Label>
                         <p className="text-sm font-semibold text-slate-900 mt-2">{data.customer_name}</p>
-                        <p className="text-xs text-slate-500 mt-1 leading-relaxed max-w-xs">{data.address}</p>
+                        <p className="text-xs text-slate-500 mt-1 leading-relaxed max-w-xs whitespace-pre-wrap">
+                            {formatAddressWithStateCode(data.address, data.place_of_supply || data.state)}
+                        </p>
                         {data.gstin && <p className="text-[10px] font-mono text-slate-400 mt-1.5">GSTIN · {data.gstin}</p>}
+                        {data.place_of_supply && <p className="text-[10px] text-slate-400 mt-1.5 italic">POS: {data.place_of_supply}</p>}
                     </div>
                     {visibility?.businessDetails && (
                         <div>
                             <Label className="mb-2">From</Label>
                             <p className="text-sm font-semibold text-slate-900 mt-2">{company.name}</p>
-                            <p className="text-xs text-slate-500 mt-1 leading-relaxed max-w-xs">{company.address}</p>
+                            <p className="text-xs text-slate-500 mt-1 leading-relaxed max-w-xs whitespace-pre-wrap">
+                                {formatAddressWithStateCode(company.address, company.state)}
+                            </p>
                             {company.gstin && <p className="text-[10px] font-mono text-slate-400 mt-1.5">GSTIN · {company.gstin}</p>}
                         </div>
                     )}
@@ -355,13 +431,17 @@ const InvoiceDocument = ({
 
                 {/* Items */}
                 <div className="mx-12 flex-1">
-                    <ItemTable />
+                    <ItemTable items={data.items} />
+                    {visibility.taxSummary && <HsnSummaryTable items={data.items} />}
                 </div>
 
                 {/* Totals */}
-                <div className="mx-12 mt-6 flex justify-end">
+                <div className="mx-12 mt-6 flex justify-between items-start">
+                    <div className="flex-1 pr-12">
+                        <AmountInWords amount={data.grand_total} />
+                    </div>
                     <div className="w-72 bg-slate-50 border border-slate-100 rounded-xl p-5">
-                        <TotalsStack />
+                        <TotalsStack data={data} visibility={visibility} />
                     </div>
                 </div>
 
@@ -406,7 +486,9 @@ const InvoiceDocument = ({
                         <p className="text-xl font-bold text-slate-900">{company.name}</p>
                         {visibility?.businessDetails && (
                             <>
-                                <p className="text-xs text-slate-500 mt-1.5 max-w-xs leading-relaxed">{company.address}</p>
+                                <p className="text-xs text-slate-500 mt-1.5 max-w-xs leading-relaxed whitespace-pre-wrap">
+                                    {formatAddressWithStateCode(company.address, company.state)}
+                                </p>
                                 {company.gstin && <p className="text-[10px] font-mono text-slate-400 mt-1">GSTIN · {company.gstin}</p>}
                             </>
                         )}
@@ -422,8 +504,11 @@ const InvoiceDocument = ({
                     <div className="col-span-2 border-r border-slate-100 pr-10">
                         <Label className="mb-2">Client</Label>
                         <p className="text-xl font-bold text-slate-900 mt-2 leading-tight">{data.customer_name}</p>
-                        <p className="text-xs text-slate-500 mt-2 leading-relaxed max-w-xs">{data.address || 'Address not provided'}</p>
+                        <p className="text-xs text-slate-500 mt-2 leading-relaxed max-w-xs whitespace-pre-wrap">
+                            {formatAddressWithStateCode(data.address, data.place_of_supply || data.state)}
+                        </p>
                         {data.gstin && <p className="text-[10px] font-mono text-slate-400 mt-2">GSTIN · {data.gstin}</p>}
+                        {data.place_of_supply && <p className="text-[10px] text-slate-400 mt-1 italic">POS: {data.place_of_supply}</p>}
                     </div>
                     <div className="space-y-5">
                         <div>
@@ -436,20 +521,24 @@ const InvoiceDocument = ({
                         </div>
                         <div>
                             <Label>Invoice Amount</Label>
-                            <p className="text-xl font-bold font-mono text-slate-900 mt-1"> {formatCurrency( data?.grand_total || 0)}</p>
+                            <p className="text-xl font-bold font-mono text-slate-900 mt-1"> {formatCurrency(data?.grand_total || 0)}</p>
+                            <div className="mt-2">
+                                <AmountInWords amount={data.grand_total} />
+                            </div>
                         </div>
                     </div>
                 </div>
 
                 {/* Items */}
                 <div className="mx-12 flex-1">
-                    <ItemTable />
+                    <ItemTable items={data.items} />
+                    {visibility.taxSummary && <HsnSummaryTable items={data.items} />}
                 </div>
 
                 {/* Totals */}
                 <div className="mx-12 mt-6 flex justify-end">
                     <div className="w-64 border-t-2 border-slate-900 pt-4">
-                        <TotalsStack />
+                        <TotalsStack data={data} visibility={visibility} />
                     </div>
                 </div>
 
@@ -479,7 +568,10 @@ const InvoiceDocument = ({
                 <div className="px-10 py-5 bg-slate-50 border-b border-slate-200 text-center">
                     <p className="text-lg font-bold text-slate-900 tracking-tight">{company.name}</p>
                     {visibility?.businessDetails && (
-                        <p className="text-[10px] text-slate-400 mt-1">{company.address} · GSTIN: {company.gstin}</p>
+                        <p className="text-[10px] text-slate-400 mt-1 whitespace-pre-line">
+                            {formatAddressWithStateCode(company.address, company.state).replace('\n', ' · ')}
+                            {company.gstin && ` · GSTIN: ${company.gstin}`}
+                        </p>
                     )}
                     <p className="text-[9px] font-semibold uppercase tracking-[0.3em] text-slate-400 mt-2 border-t border-slate-200 pt-2">
                         Tax Invoice
@@ -491,8 +583,11 @@ const InvoiceDocument = ({
                     <div className="flex-1 px-10 py-6 border-r border-slate-200">
                         <Label className="mb-2">Billing Entity</Label>
                         <p className="text-base font-bold text-slate-900 mt-2">{data.customer_name}</p>
-                        <p className="text-xs text-slate-500 mt-1 leading-relaxed max-w-xs">{data.address || 'No address provided'}</p>
+                        <p className="text-xs text-slate-500 mt-1 leading-relaxed max-w-xs whitespace-pre-wrap">
+                            {formatAddressWithStateCode(data.address, data.place_of_supply || data.state)}
+                        </p>
                         {data.gstin && <p className="text-[10px] font-mono text-slate-400 mt-1.5">GSTIN · {data.gstin}</p>}
+                        {data.place_of_supply && <p className="text-[10px] text-slate-400 mt-1.5 italic">Place of Supply: {data.place_of_supply}</p>}
                     </div>
                     <div className="w-52 bg-slate-900 px-7 py-6 flex flex-col justify-between">
                         <div className="space-y-4">
@@ -511,20 +606,22 @@ const InvoiceDocument = ({
                         </div>
                         <div className="border-t border-white/10 pt-4 mt-4">
                             <p className="text-[9px] font-semibold uppercase tracking-widest text-white/30">Payable</p>
-                            <p className="text-xl font-bold font-mono text-white mt-1"> {formatCurrency( data?.grand_total || 0)}</p>
+                            <p className="text-xl font-bold font-mono text-white mt-1"> {formatCurrency(data?.grand_total || 0)}</p>
                         </div>
                     </div>
                 </div>
 
                 {/* Items */}
                 <div className="px-10 py-6 flex-1">
-                    <ItemTable compact />
+                    <ItemTable items={data.items} compact />
+                    {visibility.taxSummary && <HsnSummaryTable items={data.items} />}
                 </div>
 
                 {/* Totals */}
-                <div className="px-10 pb-6 flex justify-end">
+                <div className="px-10 pb-6 flex justify-between items-start">
+                    <AmountInWords amount={data.grand_total} />
                     <div className="w-60 bg-slate-50 border border-slate-100 rounded-lg p-5">
-                        <TotalsStack />
+                        <TotalsStack data={data} visibility={visibility} />
                     </div>
                 </div>
 
@@ -563,7 +660,9 @@ const InvoiceDocument = ({
                         <p className="text-sm font-bold text-slate-900 uppercase tracking-wide">{company.name}</p>
                         {visibility.businessDetails && (
                             <>
-                                <p className="text-[10px] text-slate-400 mt-1 leading-relaxed px-4">{company.address}</p>
+                                <p className="text-[10px] text-slate-400 mt-1 leading-relaxed px-4 whitespace-pre-wrap">
+                                    {formatAddressWithStateCode(company.address, company.state)}
+                                </p>
                                 {company.gstin && <p className="text-[9px] text-slate-400 mt-0.5">GSTIN: {company.gstin}</p>}
                             </>
                         )}
@@ -585,10 +684,13 @@ const InvoiceDocument = ({
                     </div>
 
                     {/* Customer */}
-                    <div className="py-4 border-b border-dashed border-slate-300">
+                    <div className="py-4 border-b border-dashed border-slate-300 text-[10px]">
                         <p className="text-[9px] uppercase tracking-widest text-slate-400 mb-1.5">Billed To</p>
                         <p className="text-xs font-semibold text-slate-800">{data.customer_name}</p>
-                        <p className="text-[10px] text-slate-400 mt-0.5 leading-relaxed">{data.address}</p>
+                        <p className="text-slate-400 mt-0.5 leading-relaxed whitespace-pre-wrap">
+                            {formatAddressWithStateCode(data.address, data.place_of_supply || data.state)}
+                        </p>
+                        {data.place_of_supply && <p className="mt-1 italic opacity-70">POS: {data.place_of_supply}</p>}
                     </div>
 
                     {/* Items */}
@@ -607,9 +709,10 @@ const InvoiceDocument = ({
                                         <td className="py-2">
                                             <p className="text-[10px] font-medium text-slate-800">{item?.name}</p>
                                             <p className="text-[9px] text-slate-400">{formatCurrency(item?.price)} × {item?.qty}</p>
+                                            {item.hsn_code && <p className="text-[8px] text-slate-400">HSN: {item.hsn_code}</p>}
                                         </td>
                                         <td className="py-2 text-center text-[10px] text-slate-600">{item?.qty}</td>
-                                        <td className="py-2 text-right  text-[10px] font-semibold text-slate-800"> {formatCurrency(item?.total)}</td>
+                                        <td className="py-2 text-right  text-[10px] font-semibold text-slate-800"> {formatCurrency(item?.total || item.total_amount)}</td>
                                     </tr>
                                 ))}
                             </tbody>
@@ -618,20 +721,11 @@ const InvoiceDocument = ({
 
                     {/* Totals */}
                     <div className="py-4 border-b border-dashed border-slate-300 space-y-1.5">
-                        <div className="flex justify-between text-[10px]">
-                            <span className="text-slate-400">Subtotal</span>
-                            <span className="text-slate-700"> {formatCurrency(data?.subtotal)}</span>
+                        <TotalsStack data={data} visibility={visibility} />
+                        <div className="pt-2">
+                            <AmountInWords amount={data.grand_total} />
                         </div>
-                        {visibility?.taxSummary && (
-                            <div className="flex justify-between text-[10px]">
-                                <span className="text-slate-400">Tax</span>
-                                <span className="text-slate-700"> {formatCurrency(data?.tax_amount)}</span>
-                            </div>
-                        )}
-                        <div className="flex justify-between text-xs font-bold text-slate-900 pt-2 border-t border-slate-300">
-                            <span>Total</span>
-                            <span> {formatCurrency(data?.grand_total) || 0}</span>
-                        </div>
+                        {visibility.taxSummary && <HsnSummaryTable items={data.items} />}
                     </div>
 
                     {/* Bank Details */}

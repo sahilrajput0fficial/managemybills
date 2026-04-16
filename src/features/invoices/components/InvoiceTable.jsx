@@ -8,10 +8,7 @@ import EmptyState from "../../../components/ui/EmptyState";
 import Button from "../../../components/ui/Button";
 import Dropdown from "../../../components/ui/Dropdown";
 import { selectActiveCompany } from '../../../store/slices/companySlice';
-import { generateInvoicePDF, generateInvoicePDFBlob } from '../../../utils/pdfGenerator';
-import InvoiceDocument from './InvoiceDocument';
 import formatCurrency from "../../../utils/formatCurrency";
-import { supabase } from '../../../lib/supabase';
 
 const InvoiceTable = ({
   invoices,
@@ -28,9 +25,6 @@ const InvoiceTable = ({
 }) => {
   const isAllSelected = invoices.length > 0 && selectedInvoices.length === invoices.length;
   const activeCompany = useSelector(selectActiveCompany);
-  const [isGeneratingPDF, setIsGeneratingPDF] = useState(false);
-  const [invoiceForPDF, setInvoiceForPDF] = useState(null);
-  const [sharingInvoiceId, setSharingInvoiceId] = useState(null);
 
   // Inline Editing State
   const [editingId, setEditingId] = useState(null);
@@ -56,114 +50,11 @@ const InvoiceTable = ({
     setEditInvoiceNo('');
   };
 
-  const handleDownloadPDF = async (invoice) => {
-    try {
-      setInvoiceForPDF(invoice);
-      setIsGeneratingPDF(true);
-
-      // Small timeout to allow React to render the hidden component (if needed for font loading)
-      setTimeout(async () => {
-        try {
-          // Use settings from company model, fall back to modern
-          const settings = activeCompany?.invoice_settings || {};
-          const templateId = settings.templateId || 'modern';
-          const visibility = settings.visibility || {
-            logo: true,
-            businessDetails: true,
-            taxSummary: true,
-            upiQr: false,
-            terms: true,
-            notes: true,
-            bankDetails: true,
-            signature: true
-          };
-
-          await generateInvoicePDF(invoice, activeCompany, templateId, visibility);
-          toast.success('Invoice PDF generated!');
-        } catch (error) {
-          console.error(error);
-          toast.error('Failed to generate PDF');
-        } finally {
-          setIsGeneratingPDF(false);
-          setInvoiceForPDF(null);
-        }
-      }, 500);
-    } catch (error) {
-      toast.error('Error preparing PDF');
-    }
-  };
-
-  const handleShareWhatsApp = async (invoice) => {
-    if (sharingInvoiceId) return; // prevent double-click
-    setSharingInvoiceId(invoice.id);
-    const toastId = toast.loading('Preparing invoice for WhatsApp…');
-
-    try {
-      const settings = activeCompany?.invoice_settings || {};
-      const templateId = settings.templateId || 'modern';
-      const visibility = settings.visibility || {
-        logo: true, businessDetails: true, taxSummary: true,
-        upiQr: false, terms: true, notes: true, bankDetails: true, signature: true,
-      };
-
-      // 1. Generate PDF as Blob (no browser download triggered)
-      const pdfBlob = await generateInvoicePDFBlob(invoice, activeCompany, templateId, visibility);
-
-      // 2. Upload to Supabase Storage (deterministic filename = same invoice always overwrites the same file)
-      const fileName = `invoice_${invoice.id}.pdf`;
-      const { error: uploadError } = await supabase.storage
-        .from('invoice-pdfs')
-        .upload(fileName, pdfBlob, {
-          contentType: 'application/pdf',
-          upsert: true,
-        });
-
-      if (uploadError) throw uploadError;
-
-      // 3. Get public URL
-      const { data: urlData } = supabase.storage
-        .from('invoice-pdfs')
-        .getPublicUrl(fileName);
-
-      const publicUrl = urlData?.publicUrl;
-      if (!publicUrl) throw new Error('Could not get public URL');
-
-      // 4. Open WhatsApp — send directly to customer's mobile number
-      const rawMobile = invoice.mobile || '';
-      const message = encodeURIComponent(
-        `Hi ${invoice.customer_name},\n\nPlease find your invoice *${invoice.invoice_number}* here:\n${publicUrl}\n\nThank you for your business! 🙏`
-      );
-
-      let whatsappUrl;
-      if (rawMobile) {
-        // Sanitize: remove spaces, dashes, brackets, +
-        let phone = rawMobile.replace(/\D/g, '');
-        // Prepend India country code if not already present
-        if (phone.length === 10) phone = `91${phone}`;
-        whatsappUrl = `https://wa.me/${phone}?text=${message}`;
-      } else {
-        // No mobile on record — open generic share so user can pick a contact
-        whatsappUrl = `https://wa.me/?text=${message}`;
-        toast.warning('No mobile number found — opening WhatsApp for manual selection.');
-      }
-
-      window.open(whatsappUrl, '_blank');
-      toast.dismiss(toastId);
-      toast.success('Invoice link ready to share on WhatsApp!');
-    } catch (error) {
-      console.error('WhatsApp share failed:', error);
-      toast.dismiss(toastId);
-      toast.error('Failed to prepare WhatsApp share. Please try again.');
-    } finally {
-      setSharingInvoiceId(null);
-    }
-  };
-
   const handleAction = (action, invoiceId) => {
     if (onAction) {
       onAction(action, invoiceId);
     } else {
-      alert(`${action} for invoice ${invoiceId}`);
+      console.log(`${action} for invoice ${invoiceId}`);
     }
   };
 
@@ -301,12 +192,8 @@ const InvoiceTable = ({
                         items={[
                           { label: 'View Details', icon: 'visibility', onClick: () => handleAction('View', invoice.id) },
                           { label: 'Edit Invoice', icon: 'edit', onClick: () => handleAction('Edit', invoice.id) },
-                          { label: 'Download PDF', icon: 'download', onClick: () => handleDownloadPDF(invoice) },
-                          {
-                            label: sharingInvoiceId === invoice.id ? 'Sharing…' : 'Share on WhatsApp',
-                            icon: 'share',
-                            onClick: () => handleShareWhatsApp(invoice),
-                          },
+                          { label: 'Download PDF', icon: 'download', onClick: () => handleAction('Download PDF', invoice.id) },
+                          { label: 'Share on WhatsApp', icon: 'share', onClick: () => handleAction('Share WhatsApp', invoice.id) },
                           { divider: true },
                           { label: 'Payment In', icon: 'currency_rupee', variant: 'success', onClick: () => handleAction('Payment In', invoice.id) },
                           { label: 'Payment History', icon: 'history', onClick: () => handleAction('Payment History', invoice.id) },
@@ -335,34 +222,8 @@ const InvoiceTable = ({
           </TBody>
         </Table>
       )}
-
-      {/* Hidden PDF Renderer */}
-      {isGeneratingPDF && invoiceForPDF && (
-        <div style={{ position: 'fixed', left: '-10000px', top: 0, zIndex: -9999 }}>
-          <div style={{ width: '800px' }}>
-            <InvoiceDocument
-              invoiceData={invoiceForPDF}
-              companyData={activeCompany}
-              templateId={activeCompany?.invoice_settings?.templateId || 'modern'}
-              visibility={activeCompany?.invoice_settings?.visibility || {
-                logo: true,
-                businessDetails: true,
-                taxSummary: true,
-                upiQr: false,
-                terms: true,
-                notes: true,
-                bankDetails: true,
-                signature: true
-              }}
-            />
-          </div>
-        </div>
-      )}
     </div>
   );
 };
 
 export default InvoiceTable;
-
-
-

@@ -233,7 +233,7 @@ const CreateInvoice = ({
     if (isViewMode) return;
     setInvoiceData(prev => ({
       ...prev,
-      items: [...prev.items, { id: Date.now(), name: '', description: '', qty: 1, unit: 'Unit', hsnprice: 0, discount: 0, gst: 18 }]
+      items: [...prev.items, { id: Date.now(), name: '', description: '', qty: 1, unit: 'Unit', hsn: '', price: 0, discount: 0, gst: 18 }]
     }));
   };
 
@@ -347,6 +347,13 @@ const CreateInvoice = ({
   const handleSubmit = (e) => {
     e.preventDefault();
     if (isViewMode) return;
+    
+    // Mandatory HSN Validation for GST items
+    const missingHsn = invoiceData.items.find(item => parseFloat(item.gst) > 0 && !item.hsn);
+    if (missingHsn) {
+      toast.error(`HSN Code is mandatory for item: ${missingHsn.name || 'Untitled Item'}`);
+      return;
+    }
 
     // Create copy of invoiceData without ID for mapping
     const { id: _, ...cleanInvoiceData } = invoiceData;
@@ -509,6 +516,13 @@ const CreateInvoice = ({
                     options={INDIAN_STATES.map(state => ({ label: state, value: state }))}
                     required
                   />
+                  {invoiceData.placeOfSupply && (
+                    <div className="absolute right-3 -bottom-5">
+                      <span className={`text-[9px] font-black px-1.5 py-0.5 rounded uppercase tracking-tighter border ${totals.isIntra ? 'bg-emerald-50 text-emerald-600 border-emerald-200' : 'bg-blue-50 text-blue-600 border-blue-200'}`}>
+                        {totals.isIntra ? 'Intra-state (CGST + SGST)' : 'Inter-state (IGST)'}
+                      </span>
+                    </div>
+                  )}
                 </div>
               </div>
             </div>

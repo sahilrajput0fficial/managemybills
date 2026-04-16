@@ -127,21 +127,21 @@ interface VariantConfig {
 const VARIANTS: Record<string, VariantConfig> = {
   default: {
     activeColor: null,
-    gap: 5,
+    gap: 20,
     speed: 35,
     colors: '#f8fafc,#f1f5f9,#cbd5e1',
     noFocus: false
   },
   blue: {
     activeColor: '#e0f2fe',
-    gap: 10,
+    gap: 6,
     speed: 25,
     colors: '#e0f2fe,#7dd3fc,#0ea5e9',
     noFocus: false
   },
   yellow: {
     activeColor: '#fef08a',
-    gap: 3,
+    gap: 6,
     speed: 20,
     colors: '#fef08a,#fde047,#eab308',
     noFocus: false
@@ -152,11 +152,25 @@ const VARIANTS: Record<string, VariantConfig> = {
     speed: 80,
     colors: '#fecdd3,#fda4af,#e11d48',
     noFocus: true
+  },
+  green:{
+    activeColor: '#dcfce7',
+    gap: 6,
+    speed: 25,
+    colors: '#dcfce7,#bbf7d0,#22c55e',
+    noFocus: false
+  },
+  purple: {
+    activeColor: '#e9d5ff',
+    gap: 6,
+    speed: 25,
+    colors: '#e9d5ff,#d8b4fe,#9333ea',
+    noFocus: false
   }
 };
 
 interface PixelCardProps {
-  variant?: 'default' | 'blue' | 'yellow' | 'pink';
+  variant?: 'default' | 'blue' | 'yellow' | 'pink' | 'green' | 'purple';
   gap?: number;
   speed?: number;
   colors?: string;

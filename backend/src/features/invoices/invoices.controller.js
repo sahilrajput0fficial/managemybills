@@ -1,4 +1,7 @@
 import * as invoiceService from './invoices.services.js';
+import { getCompanyById } from '../companies/companies.services.js';
+import { generateInvoiceHtml } from './invoiceHtmlTemplate.js';
+import puppeteer from 'puppeteer';
 
 export const addInvoiceController = async (req, res) => {
     try {
@@ -95,5 +98,101 @@ export const bulkAddInvoicesController = async (req, res) => {
         res.json(result);
     } catch (err) {
         res.status(500).json({ message: err.message || 'Error processing bulk import' });
+    }
+};
+
+export const bulkCancelInvoicesController = async (req, res) => {
+    try {
+        const { ids } = req.body;
+        if (!ids || !Array.isArray(ids)) {
+            return res.status(400).json({ message: 'Invalid IDs data' });
+        }
+        const result = await invoiceService.bulkCancelInvoices(ids, req.user.id);
+        res.json(result);
+    } catch (err) {
+        res.status(500).json({ message: err.message || 'Error processing bulk cancellation' });
+    }
+};
+
+export const bulkSoftDeleteInvoicesController = async (req, res) => {
+    try {
+        const { ids } = req.body;
+        if (!ids || !Array.isArray(ids)) {
+            return res.status(400).json({ message: 'Invalid IDs data' });
+        }
+        const result = await invoiceService.bulkSoftDeleteInvoices(ids, req.currentCompanyId, req.user.id);
+        res.json(result);
+    } catch (err) {
+        res.status(500).json({ message: err.message || 'Error processing bulk deletion' });
+    }
+};
+
+// Reusable Puppeteer browser instance (lazy-initialized)
+let _browser = null;
+const getBrowser = async () => {
+    if (!_browser || !_browser.connected) {
+        _browser = await puppeteer.launch({
+            headless: true,
+            args: ['--no-sandbox', '--disable-setuid-sandbox', '--disable-dev-shm-usage'],
+        });
+    }
+    return _browser;
+};
+
+/**
+ * GET /api/v1/invoices/:id/pdf
+ * Generates a PDF for the given invoice and streams it back.
+ * Reads templateId and visibility from the company's invoice_settings.
+ */
+export const generateInvoicePDFController = async (req, res) => {
+    let page = null;
+    try {
+        const { id } = req.params;
+        const companyId = req.currentCompanyId;
+
+        // 1. Fetch invoice (with items)
+        const invoice = await invoiceService.getInvoiceById(id);
+        if (!invoice) return res.status(404).json({ message: 'Invoice not found' });
+
+        // 2. Fetch company
+        const company = await getCompanyById(companyId);
+        if (!company) return res.status(404).json({ message: 'Company not found' });
+
+        // 3. Resolve template settings
+        const settings = company.invoice_settings || {};
+        const templateId = settings.templateId || 'modern';
+        const visibility = settings.visibility || {
+            logo: true, businessDetails: true, taxSummary: true,
+            upiQr: false, terms: true, notes: true, bankDetails: true, signature: true,
+        };
+
+        // 4. Render HTML
+        const html = generateInvoiceHtml(invoice, company, templateId, visibility);
+
+        // 5. Launch Puppeteer and generate PDF
+        const browser = await getBrowser();
+        page = await browser.newPage();
+
+        await page.setContent(html, { waitUntil: 'networkidle0', timeout: 30000 });
+
+        const pdfOptions = templateId === 'thermal'
+            ? { width: '80mm', printBackground: true, margin: { top: '0', bottom: '0', left: '0', right: '0' } }
+            : { format: 'A4', printBackground: true, margin: { top: '0', bottom: '0', left: '0', right: '0' } };
+
+        const pdfBuffer = await page.pdf(pdfOptions);
+
+        // 6. Stream PDF back
+        const filename = `Invoice_${invoice.invoice_number || id}.pdf`;
+        res.set({
+            'Content-Type': 'application/pdf',
+            'Content-Disposition': `attachment; filename="${filename}"`,
+            'Content-Length': pdfBuffer.length,
+        });
+        res.end(pdfBuffer);
+    } catch (err) {
+        console.error('PDF generation error:', err);
+        res.status(500).json({ message: err.message || 'Failed to generate PDF' });
+    } finally {
+        if (page) await page.close().catch(() => {});
     }
 };

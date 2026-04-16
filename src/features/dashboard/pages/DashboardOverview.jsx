@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import Card from '../../../components/ui/Card';
 import AnalyticsChart from '../../../features/dashboard/components/AnalyticsChart';
 import ProductPerformance from '../../../features/dashboard/components/ProductPerformance';
@@ -11,16 +11,17 @@ import { fetchSuppliers } from '../../../store/slices/supplierSlice';
 const DashboardOverview = () => {
   const dispatch = useDispatch();
   const activeCompany = useSelector(selectActiveCompany);
-  const totalCustomers = useSelector(state => state.customer.totalItems);
-  const totalSuppliers = useSelector(state => state.supplier.totalItems);
+  
 
   useEffect(() => {
     if (activeCompany?.id || activeCompany?._id) {
-      const companyId = activeCompany.id || activeCompany._id;
-      dispatch(fetchCustomers({ page: 1, limit: 1, companyId }));
-      dispatch(fetchSuppliers({ page: 1, limit: 1, companyId }));
+      dispatch(fetchCustomers({ page: 1, limit: 1 ,companyId:activeCompany?.id,force:true}));
+      dispatch(fetchSuppliers({ page: 1, limit: 1,companyId:activeCompany?.id,force:true}));
     }
   }, [dispatch, activeCompany]);
+  
+  const totalCustomers = useSelector(state => state.customer.totalItems);
+  const totalSuppliers = useSelector(state => state.supplier.totalItems);
 
   console.log('Total Customers:', totalCustomers);
   console.log('Total Suppliers:', totalSuppliers);

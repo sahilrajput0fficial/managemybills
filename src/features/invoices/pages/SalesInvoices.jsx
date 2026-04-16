@@ -1,6 +1,6 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
-import { fetchInvoices, fetchInvoiceById, addInvoice, updateInvoice, cancelInvoice, updateInvoiceNumber, deleteInvoice } from '../../../store/slices/invoiceSlice';
+import { fetchInvoices, fetchInvoiceById, addInvoice, updateInvoice, cancelInvoice, updateInvoiceNumber, deleteInvoice, bulkCancelInvoices, bulkDeleteInvoices } from '../../../store/slices/invoiceSlice';
 import { selectActiveCompany } from '../../../store/slices/companySlice';
 import CreateInvoice from './CreateInvoice';
 import Button from '../../../components/ui/Button';
@@ -10,10 +10,12 @@ import BulkActionBar from '../../../components/ui/BulkActionBar';
 import Pagination from '../../../components/ui/Pagination';
 import ExportOptions from '../../../components/ui/ExportOptions';
 import { toast } from '@/lib/toast';
-import { generateInvoicePDF } from '../../../utils/pdfGenerator';
+import { invoiceService } from '../services/invoiceService';
 import ImportInvoicesModal from '../components/ImportInvoicesModal';
 import RecordPaymentInModal from '../components/RecordPaymentInModal';
 import PaymentRecordsModal from '../components/PaymentRecordsModal';
+import { supabase } from '../../../lib/supabase';
+
 
 const SalesInvoices = () => {
   const dispatch = useDispatch();
@@ -96,7 +98,7 @@ const SalesInvoices = () => {
     }
   };
 
-  const handleAction = (action, invoiceId) => {
+  const handleAction = async (action, invoiceId) => {
     switch (action) {
       case 'View':
         setActiveInvoiceId(invoiceId);
@@ -110,21 +112,72 @@ const SalesInvoices = () => {
         setActiveInvoiceId(invoiceId);
         setInvoiceMode('duplicate');
         break;
-      case 'Print': {
-        // Fetch the full invoice (with items) before generating PDF
-        const toastId = toast.loading('Preparing PDF…');
+      case 'Download PDF': {
+        const toastId = toast.loading('Generating PDF…');
+        try {
+          const inv = invoices.find(i => i.id === invoiceId);
+          await invoiceService.downloadInvoicePDF(invoiceId, inv?.invoice_number);
+          toast.dismiss(toastId);
+          toast.success('Invoice PDF downloaded!');
+        } catch {
+          toast.dismiss(toastId);
+          toast.error('Failed to generate PDF');
+        }
+        break;
+      }
+
+      case 'Share WhatsApp': {
+        const toastId = toast.loading('Preparing invoice for WhatsApp…');
         dispatch(fetchInvoiceById(invoiceId))
           .unwrap()
-          .then(fullInv => {
-            console.log(fullInv);
+          .then(async (fullInv) => {
+            try {
+              // 1. Get PDF as Blob from backend
+              const pdfBlob = await invoiceService.getInvoicePDFBlob(invoiceId);
 
-            toast.dismiss(toastId);
-            generateInvoicePDF(
-              fullInv,
-              activeCompany,
-              activeCompany?.invoice_settings?.templateId || 'modern',
-              activeCompany?.invoice_settings?.visibility
-            );
+              // 2. Upload to Supabase Storage
+              const fileName = `invoice_${fullInv.id}.pdf`;
+              const { error: uploadError } = await supabase.storage
+                .from('invoice-pdfs')
+                .upload(fileName, pdfBlob, {
+                  contentType: 'application/pdf',
+                  upsert: true,
+                });
+
+              if (uploadError) throw uploadError;
+
+              // 3. Get public URL
+              const { data: urlData } = supabase.storage
+                .from('invoice-pdfs')
+                .getPublicUrl(fileName);
+
+              const publicUrl = urlData?.publicUrl;
+              if (!publicUrl) throw new Error('Could not get public URL');
+
+              // 4. Open WhatsApp
+              const rawMobile = fullInv.mobile || '';
+              const message = encodeURIComponent(
+                `Hi ${fullInv.customer_name},\n\nPlease find your invoice *${fullInv.invoice_number}* here:\n${publicUrl}\n\nThank you for your business! 🙏`
+              );
+
+              let whatsappUrl;
+              if (rawMobile) {
+                let phone = rawMobile.replace(/\D/g, '');
+                if (phone.length === 10) phone = `91${phone}`;
+                whatsappUrl = `https://wa.me/${phone}?text=${message}`;
+              } else {
+                whatsappUrl = `https://wa.me/?text=${message}`;
+                toast.warning('No mobile number found — opening WhatsApp for manual selection.');
+              }
+
+              window.open(whatsappUrl, '_blank');
+              toast.dismiss(toastId);
+              toast.success('Invoice link ready to share on WhatsApp!');
+            } catch (error) {
+              console.error('WhatsApp share failed:', error);
+              toast.dismiss(toastId);
+              toast.error('Failed to prepare WhatsApp share');
+            }
           })
           .catch(err => {
             toast.dismiss(toastId);
@@ -132,6 +185,21 @@ const SalesInvoices = () => {
           });
         break;
       }
+
+      case 'Print': {
+        const toastId = toast.loading('Generating PDF for Print…');
+        try {
+          const pdfBlob = await invoiceService.getInvoicePDFBlob(invoiceId);
+          const url = URL.createObjectURL(pdfBlob);
+          toast.dismiss(toastId);
+          window.open(url, '_blank');
+        } catch {
+          toast.dismiss(toastId);
+          toast.error('Failed to generate PDF for print');
+        }
+        break;
+      }
+
       case 'Cancel':
         if (confirm('Are you sure you want to cancel this invoice? Stock and Ledger will be reversed.')) {
           dispatch(cancelInvoice(invoiceId)).unwrap()
@@ -203,12 +271,24 @@ const SalesInvoices = () => {
   };
 
   const handleDeleteBulk = () => {
-    if (confirm(`Are you sure you want to delete ${selectedInvoices.length} invoices?`)) {
-      // For now, we can loop delete or implement a bulk delete service
-      selectedInvoices.forEach(id => {
-        dispatch(deleteInvoice(id));
-      });
-      setSelectedInvoices([]);
+    if (confirm(`Are you sure you want to move ${selectedInvoices.length} invoices to Recycle Bin?`)) {
+      dispatch(bulkDeleteInvoices(selectedInvoices)).unwrap()
+        .then(() => {
+          toast.success('Invoices moved to Recycle Bin');
+          setSelectedInvoices([]);
+        })
+        .catch(err => toast.error(err || 'Failed to delete invoices'));
+    }
+  };
+
+  const handleCancelBulk = () => {
+    if (confirm(`Are you sure you want to cancel ${selectedInvoices.length} invoices? Stock and Ledger will be reversed for all.`)) {
+      dispatch(bulkCancelInvoices(selectedInvoices)).unwrap()
+        .then(() => {
+          toast.success('Invoices cancelled successfully');
+          setSelectedInvoices([]);
+        })
+        .catch(err => toast.error(err || 'Failed to cancel invoices'));
     }
   };
 
@@ -287,7 +367,7 @@ const SalesInvoices = () => {
         onClear={() => setSelectedInvoices([])}
         actions={[
           { label: 'Export CSV', icon: 'download', onClick: () => handleExport('csv') },
-          { label: 'Cancel Invoices', icon: 'block', variant: 'secondary', onClick: () => console.log('Cancel', selectedInvoices) },
+          { label: 'Cancel Invoices', icon: 'block', variant: 'secondary', onClick: handleCancelBulk },
           { label: 'Delete Selected', icon: 'delete', variant: 'danger', onClick: handleDeleteBulk },
         ]}
       />

@@ -23,13 +23,13 @@ const Header = () => {
   return (
     <header 
       className={`fixed top-0 w-full z-50 transition-all duration-300 ${
-        isScrolled ? 'py-4' : 'py-6'
+        isScrolled ? 'py-4' : ''
       }`}
     >
-      <div className="max-w-7xl mx-auto px-6">
+      <div className={` mx-auto  transition-all duration-300 ${!isScrolled ? 'max-w-full px-0' : 'max-w-7xl px-6'}`}>
         <div 
-          className={`flex items-center justify-between px-6 py-3 rounded-2xl border transition-all duration-300 bg-white/80 backdrop-blur-md border-gray-200 ${
-            isScrolled ? 'shadow-md' : 'shadow-sm'
+          className={`flex items-center justify-between px-6 py-3  border transition-all duration-300 bg-white/80 backdrop-blur-md border-gray-200 ${
+            isScrolled ? 'shadow-md rounded-2xl ' : 'shadow-sm '
           }`}
         >
           {/* Logo */}

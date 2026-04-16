@@ -106,6 +106,30 @@ export const bulkAddInvoices = createAsyncThunk(
     }
 );
 
+export const bulkDeleteInvoices = createAsyncThunk(
+    'invoices/bulkDeleteInvoices',
+    async (ids, { rejectWithValue }) => {
+        try {
+            await invoiceService.bulkDeleteInvoices(ids);
+            return ids;
+        } catch (err) {
+            return rejectWithValue(err.response?.data?.message || err.message || 'Failed to bulk delete invoices');
+        }
+    }
+);
+
+export const bulkCancelInvoices = createAsyncThunk(
+    'invoices/bulkCancelInvoices',
+    async (ids, { rejectWithValue }) => {
+        try {
+            await invoiceService.bulkCancelInvoices(ids);
+            return ids;
+        } catch (err) {
+            return rejectWithValue(err.response?.data?.message || err.message || 'Failed to bulk cancel invoices');
+        }
+    }
+);
+
 const initialState = {
     invoices: [],
     totalInvoices: 0,
@@ -211,6 +235,35 @@ const invoiceSlice = createSlice({
                 state.lastFetched = null; // Invalidate cache
             })
             .addCase(bulkAddInvoices.rejected, (state, action) => {
+                state.loading = false;
+                state.error = action.payload;
+            })
+            .addCase(bulkDeleteInvoices.pending, (state) => {
+                state.loading = true;
+            })
+            .addCase(bulkDeleteInvoices.fulfilled, (state, action) => {
+                state.loading = false;
+                const deletedIds = action.payload;
+                state.invoices = state.invoices.filter(inv => !deletedIds.includes(inv.id));
+                state.totalInvoices = Math.max(0, state.totalInvoices - deletedIds.length);
+                state.lastFetched = null;
+            })
+            .addCase(bulkDeleteInvoices.rejected, (state, action) => {
+                state.loading = false;
+                state.error = action.payload;
+            })
+            .addCase(bulkCancelInvoices.pending, (state) => {
+                state.loading = true;
+            })
+            .addCase(bulkCancelInvoices.fulfilled, (state, action) => {
+                state.loading = false;
+                const cancelledIds = action.payload;
+                state.invoices = state.invoices.map(inv => 
+                    cancelledIds.includes(inv.id) ? { ...inv, status: 'cancelled' } : inv
+                );
+                state.lastFetched = null;
+            })
+            .addCase(bulkCancelInvoices.rejected, (state, action) => {
                 state.loading = false;
                 state.error = action.payload;
             });

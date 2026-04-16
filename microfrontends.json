@@ -1,0 +1,19 @@
+{
+    "$schema": "https://openapi.vercel.sh/microfrontends.json",
+    "applications": {
+        "gst-biller-saas": {
+            "development": {
+                "fallback": "managemybills.vercel.app"
+            }
+        },
+        "gst-biller-saas-njvp": {
+            "routing": [
+                {
+                    "paths": [
+                        "/get-started"
+                    ]
+                }
+            ]
+        }
+    }
+}

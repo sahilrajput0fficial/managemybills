@@ -1,6 +1,7 @@
 import express from 'express';
 import * as invoiceController from './invoices.controller.js';
 
+
 const router = express.Router();
 
 /**
@@ -115,7 +116,36 @@ router.get('/get', invoiceController.getInvoicesController);
  *       200:
  *         description: Invoice details
  */
+
+/**
+ * @swagger
+ * /api/v1/invoices/{id}/pdf:
+ *   get:
+ *     summary: Generate PDF for a sales invoice
+ *     tags: [Invoices]
+ *     security:
+ *       - cookieAuth: []
+ *         companyId: []
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: string
+ *           format: uuid
+ *     responses:
+ *       200:
+ *         description: PDF file stream
+ *         content:
+ *           application/pdf:
+ *             schema:
+ *               type: string
+ *               format: binary
+ */
+router.get('/:id/pdf', invoiceController.generateInvoicePDFController);
+
 router.get('/:id', invoiceController.getInvoiceByIdController);
+
 
 /**
  * @swagger
@@ -256,5 +286,63 @@ router.patch('/:id/invoice_number', invoiceController.updateInvoiceNumberControl
  *         description: Bulk import completed
  */
 router.post('/bulk', invoiceController.bulkAddInvoicesController);
+
+/**
+ * @swagger
+ * /api/v1/invoices/bulk-cancel:
+ *   post:
+ *     summary: Bulk cancel sales invoices
+ *     tags: [Invoices]
+ *     security:
+ *       - cookieAuth: []
+ *         companyId: []
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required:
+ *               - ids
+ *             properties:
+ *               ids:
+ *                 type: array
+ *                 items:
+ *                   type: string
+ *                   format: uuid
+ *     responses:
+ *       200:
+ *         description: Bulk cancellation completed
+ */
+router.post('/bulk-cancel', invoiceController.bulkCancelInvoicesController);
+
+/**
+ * @swagger
+ * /api/v1/invoices/bulk-delete:
+ *   post:
+ *     summary: Bulk delete sales invoices
+ *     tags: [Invoices]
+ *     security:
+ *       - cookieAuth: []
+ *         companyId: []
+ *     parameters:
+ *       - in: body
+ *         name: ids
+ *         required: true
+ *         schema:
+ *           type: object
+ *           required:
+ *             - ids
+ *           properties:
+ *             ids:
+ *               type: array
+ *               items:
+ *                 type: string
+ *                 format: uuid
+ *     responses:
+ *       200:
+ *         description: Bulk deletion completed
+ */
+router.post('/bulk-delete', invoiceController.bulkSoftDeleteInvoicesController);
 
 export default router;

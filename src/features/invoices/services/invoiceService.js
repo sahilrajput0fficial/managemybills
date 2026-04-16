@@ -39,7 +39,43 @@ export const invoiceService = {
     bulkAddInvoices: async (invoices) => {
         const response = await apiClient.post('/invoices/bulk', { invoices });
         return response.data;
-    }
+    },
+    bulkCancelInvoices: async (ids) => {
+        const response = await apiClient.post('/invoices/bulk-cancel', { ids });
+        return response.data;
+    },
+    bulkDeleteInvoices: async (ids) => {
+        const response = await apiClient.post('/invoices/bulk-delete', { ids });
+        return response.data;
+    },
+
+    /**
+     * Download invoice PDF (triggers browser save-as dialog).
+     * The backend fetches the invoice + company and renders via Puppeteer.
+     */
+    downloadInvoicePDF: async (invoiceId, invoiceNumber) => {
+        const response = await apiClient.get(`/invoices/${invoiceId}/pdf`, {
+            responseType: 'blob',
+        });
+        const url = URL.createObjectURL(new Blob([response.data], { type: 'application/pdf' }));
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = `Invoice_${invoiceNumber || invoiceId}.pdf`;
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        URL.revokeObjectURL(url);
+    },
+
+    /**
+     * Fetch invoice PDF as a Blob (used for Supabase upload / WhatsApp share).
+     */
+    getInvoicePDFBlob: async (invoiceId) => {
+        const response = await apiClient.get(`/invoices/${invoiceId}/pdf`, {
+            responseType: 'blob',
+        });
+        return new Blob([response.data], { type: 'application/pdf' });
+    },
 };
 
 

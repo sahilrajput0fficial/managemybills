@@ -168,6 +168,7 @@ function AppContent() {
       <Suspense fallback={<PageLoader />}>
         <Routes>
           {/* Public Routes */}
+          <Route path="/"                element={<Navigate to={user ? "/dashboard" : "/login"} replace />} />
           <Route path="/login"           element={<Login />} />
           <Route path="/signup"          element={<Signup />} />
           <Route path="/forgot-password" element={<ForgotPassword />} />
@@ -176,7 +177,7 @@ function AppContent() {
           {/* Protected Routes (Wrapped in DashboardLayout) */}
           <Route element={<ProtectedRoute />}>
             <Route element={<DashboardLayout />}>
-              <Route path="/"        element={<DashboardOverview />} />
+              <Route path="/dashboard" element={<DashboardOverview />} />
               <Route path="/profile" element={<Profile />} />
 
               <Route path="/parties/customers"  element={<PartiesCustomers />} />

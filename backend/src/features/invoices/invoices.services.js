@@ -470,7 +470,7 @@ export const updateInvoice = async (invoiceId, invoiceData) => {
                          company_id: oldInvoice.company_id,
                          item_id: item.item_id,
                          date: new Date().toISOString().split('T')[0],
-                         type: 'ADJUSTMENT',
+                         type: 'ADJUSTMENT_IN',
                          qty: item.qty,
                          reference: `REV-${oldInvoice.invoice_number}`,
                          linked_doc_id: oldInvoice.id,
@@ -685,5 +685,31 @@ export const bulkAddInvoices = async (invoices, companyId, userId) => {
         }
     }
 
+    return results;
+};
+
+export const bulkCancelInvoices = async (ids, userId) => {
+    const results = { success: [], errors: [] };
+    for (const id of ids) {
+        try {
+            await cancelInvoice(id, userId);
+            results.success.push(id);
+        } catch (err) {
+            results.errors.push({ id, message: err.message });
+        }
+    }
+    return results;
+};
+
+export const bulkSoftDeleteInvoices = async (ids, companyId, userId) => {
+    const results = { success: [], errors: [] };
+    for (const id of ids) {
+        try {
+            await softDeleteInvoice(id, companyId, userId);
+            results.success.push(id);
+        } catch (err) {
+            results.errors.push({ id, message: err.message });
+        }
+    }
     return results;
 };
