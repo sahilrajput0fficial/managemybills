@@ -10,7 +10,6 @@
             "routing": [
                 {
                     "paths": [
-                        "/",
                         "/get-started"
                     ]
                 }
