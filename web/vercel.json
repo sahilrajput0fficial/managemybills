@@ -1,0 +1,13 @@
+{
+    "outputDirectory": "dist",
+    "rewrites": [
+        {
+            "source": "/get-started",
+            "destination": "/index.html"
+        },
+        {
+            "source": "/get-started/((?!assets/).*)",
+            "destination": "/index.html"
+        }
+    ]
+}
