@@ -1,13 +1,17 @@
 {
     "outputDirectory": "dist",
-    "rewrites": [
+    "routes": [
         {
-            "source": "/get-started",
-            "destination": "/index.html"
+            "src": "/get-started/assets/(.*)",
+            "dest": "/assets/$1"
         },
         {
-            "source": "/get-started/((?!assets/).*)",
-            "destination": "/index.html"
+            "src": "/get-started/(.*)",
+            "dest": "/index.html"
+        },
+        {
+            "src": "/get-started",
+            "dest": "/index.html"
         }
     ]
 }
