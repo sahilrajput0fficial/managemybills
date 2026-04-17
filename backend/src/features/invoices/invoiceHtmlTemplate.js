@@ -16,9 +16,9 @@ const C = {
   slate300: '#cbd5e1',
   slate200: '#e2e8f0',
   slate100: '#f1f5f9',
-  slate50:  '#f8fafc',
-  white:    '#ffffff',
-  amber50:  '#fffbeb',
+  slate50: '#f8fafc',
+  white: '#ffffff',
+  amber50: '#fffbeb',
   amber200: '#fde68a',
   amber400: '#fbbf24',
   amber700: '#b45309',
@@ -30,7 +30,7 @@ const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').
 
 const fmtCurrency = (n) => {
   const num = parseFloat(n) || 0;
-  return num.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  return '₹' + num.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 };
 
 const fmtDate = (d) => {
@@ -58,41 +58,76 @@ const numberToWords = (amount) => {
   return convert(num).trim() + ' Rupees Only';
 };
 
-const normalizeInvoice = (inv) => ({
-  ...inv,
-  invoice_number: inv.invoice_number || inv.invoiceNumber || 'Draft',
-  date: inv.date || inv.invoice_date || inv.invoiceDate || '',
-  due_date: inv.due_date || inv.dueDate || '',
-  customer_name: inv.customer_name || inv.customerName || inv.customer || 'N/A',
-  address: inv.address || '',
-  mobile: inv.mobile || inv.customer_mobile || '',
-  gstin: inv.gstin || inv.customer_gstin || '',
-  place_of_supply: inv.place_of_supply || inv.placeOfSupply || '',
-  grand_total: parseFloat(inv.grand_total || inv.grandTotal || inv.amount || 0),
-  tax_amount: parseFloat(inv.tax_amount || inv.totalGST || inv.taxAmt || 0),
-  subtotal: parseFloat(inv.subtotal || inv.totalTaxable || 0),
-  total_cgst: parseFloat(inv.total_cgst || inv.totalCGST || 0),
-  total_sgst: parseFloat(inv.total_sgst || inv.totalSGST || 0),
-  total_igst: parseFloat(inv.total_igst || inv.totalIGST || 0),
-  total_cess: parseFloat(inv.total_cess || inv.totalCESS || 0),
-  terms: inv.terms || '',
-  remark: inv.remark || '',
-  items: (inv.items || inv.products || []).map(item => ({
-    ...item,
-    name: item.name || item.product_name || 'Item',
-    description: item.description || '',
-    hsn_code: item.hsn_code || item.hsnCode || item.hsn || '',
-    qty: parseFloat(item.qty || item.quantity || 0),
-    unit: item.unit || 'NOS',
-    price: parseFloat(item.price || item.rate || 0),
-    total: parseFloat(item.total || item.total_amount || item.amount || 0),
-    gst_rate: parseFloat(item.gst_rate || item.gst || 0),
-    cgst: parseFloat(item.cgst || 0),
-    sgst: parseFloat(item.sgst || 0),
-    igst: parseFloat(item.igst || 0),
-    taxable_amount: parseFloat(item.taxable_amount || item.taxableAmount || 0),
-  })),
-});
+const normalizeInvoice = (inv) => {
+  const items = (inv.items || inv.products || []).map(item => {
+    const qty = parseFloat(item.qty || item.quantity || 0);
+    const price = parseFloat(item.price || item.rate || 0);
+    const discVal = parseFloat(item.discount_value !== undefined ? item.discount_value : (item.discount || 0));
+    const discType = item.discount_type || 'percentage';
+
+    let itemDiscountAmount = 0;
+    if (discType === 'amount') {
+      itemDiscountAmount = discVal * qty;
+    } else {
+      itemDiscountAmount = (discVal / 100) * price * qty;
+    }
+
+    return {
+      ...item,
+      name: item.name || item.product_name || 'Item',
+      description: item.description || '',
+      hsn_code: item.hsn_code || item.hsnCode || item.hsn || '',
+      qty,
+      unit: item.unit || 'NOS',
+      price,
+      discount_type: discType,
+      discount_value: discVal,
+      item_discount_amount: itemDiscountAmount,
+      discount: discType === 'percentage' ? discVal : 0, // for backward compat/simple view
+      total: parseFloat(item.total || item.total_amount || item.amount || 0),
+      gst_rate: parseFloat(item.gst_rate || item.gst || 0),
+      cgst: parseFloat(item.cgst || 0),
+      sgst: parseFloat(item.sgst || 0),
+      igst: parseFloat(item.igst || 0),
+      taxable_amount: parseFloat(item.taxable_amount || item.taxableAmount || item.taxable || 0),
+    };
+  });
+
+  const total_discount = (inv.total_discount !== undefined && inv.total_discount !== null)
+    ? parseFloat(inv.total_discount)
+    : items.reduce((sum, item) => sum + (item.item_discount_amount || 0), 0);
+
+  const subtotal = parseFloat(inv.subtotal || items.reduce((sum, item) => sum + (item.price * item.qty || 0), 0));
+  const total_taxable = (inv.total_taxable !== undefined && inv.total_taxable !== null)
+    ? parseFloat(inv.total_taxable)
+    : (inv.taxable_amount || (subtotal - total_discount));
+
+  return {
+    ...inv,
+    invoice_number: inv.invoice_number || inv.invoiceNumber || 'Draft',
+    date: inv.date || inv.invoice_date || inv.invoiceDate || '',
+    due_date: inv.due_date || inv.dueDate || '',
+    customer_name: inv.customer_name || inv.customerName || inv.customer || 'N/A',
+    address: inv.address || '',
+    mobile: inv.mobile || inv.customer_mobile || '',
+    gstin: inv.gstin || inv.customer_gstin || '',
+    place_of_supply: inv.place_of_supply || inv.placeOfSupply || '',
+    grand_total: parseFloat(inv.grand_total || inv.grandTotal || inv.amount || 0),
+    tax_amount: parseFloat(inv.tax_amount || inv.totalGST || inv.taxAmt || 0),
+    subtotal: subtotal, // Gross Total (before discount)
+    total_taxable: parseFloat(total_taxable),
+    total_cgst: parseFloat(inv.total_cgst || inv.totalCGST || inv.cgst || 0),
+    total_sgst: parseFloat(inv.total_sgst || inv.totalSGST || inv.sgst || 0),
+    total_igst: parseFloat(inv.total_igst || inv.totalIGST || inv.igst || 0),
+    total_cess: parseFloat(inv.total_cess || inv.totalCESS || inv.cess || 0),
+    total_discount: total_discount,
+    amount_paid: parseFloat(inv.amount_paid || inv.amountPaid || 0),
+    balance_due: parseFloat(inv.balance_due !== undefined ? inv.balance_due : (inv.balanceDue !== undefined ? inv.balanceDue : 0)),
+    terms: inv.terms || '',
+    remark: inv.remark || '',
+    items,
+  };
+};
 
 // ─── Shared HTML partials (mirrors JSX sub-components exactly) ────────────────
 
@@ -138,35 +173,65 @@ const TotalsStack = (data, visibility, dark = false) => {
   const border = dark ? 'rgba(255,255,255,0.1)' : C.slate200;
   const totalLbl = dark ? 'color:rgba(255,255,255,0.7)' : `color:${C.slate600}`;
   const totalAmt = dark ? 'color:#fff' : `color:${C.slate900}`;
+  const mono = 'Consolas,font-family:ui-monospace,"Courier New",monospace;font-weight:500;';
 
   let taxRows = '';
-  if (visibility?.taxSummary) {
+  if (visibility?.taxSummary || true) { // Default to showing taxes
     if (data.total_igst > 0) {
-      taxRows += `<div style="display:flex;justify-content:space-between;font-size:11px;${txt};margin-top:8px;"><span>IGST</span><span style="font-family:ui-monospace,'Courier New',monospace;font-weight:500;">${fmtCurrency(data.total_igst)}</span></div>`;
+      taxRows += `<div style="display:flex;justify-content:space-between;font-size:11px;${txt};margin-top:8px;"><span>IGST</span><span style="${mono}">${fmtCurrency(data.total_igst)}</span></div>`;
     }
     if (data.total_cgst > 0 || data.total_sgst > 0) {
-      taxRows += `<div style="display:flex;justify-content:space-between;font-size:11px;${txt};margin-top:8px;"><span>CGST</span><span style="font-family:ui-monospace,'Courier New',monospace;font-weight:500;">${fmtCurrency(data.total_cgst)}</span></div>`;
-      taxRows += `<div style="display:flex;justify-content:space-between;font-size:11px;${txt};margin-top:8px;"><span>SGST</span><span style="font-family:ui-monospace,'Courier New',monospace;font-weight:500;">${fmtCurrency(data.total_sgst)}</span></div>`;
+      taxRows += `<div style="display:flex;justify-content:space-between;font-size:11px;${txt};margin-top:8px;"><span>CGST</span><span style="${mono}">${fmtCurrency(data.total_cgst)}</span></div>`;
+      taxRows += `<div style="display:flex;justify-content:space-between;font-size:11px;${txt};margin-top:8px;"><span>SGST</span><span style="${mono}">${fmtCurrency(data.total_sgst)}</span></div>`;
     }
     if (data.total_cess > 0) {
-      taxRows += `<div style="display:flex;justify-content:space-between;font-size:11px;${txt};margin-top:8px;"><span>CESS</span><span style="font-family:ui-monospace,'Courier New',monospace;font-weight:500;">${fmtCurrency(data.total_cess)}</span></div>`;
+      taxRows += `<div style="display:flex;justify-content:space-between;font-size:11px;${txt};margin-top:8px;"><span>CESS</span><span style="${mono}">${fmtCurrency(data.total_cess)}</span></div>`;
     }
     if (!data.total_igst && !data.total_cgst && !data.total_sgst && !data.total_cess && data.tax_amount > 0) {
-      taxRows += `<div style="display:flex;justify-content:space-between;font-size:11px;${txt};margin-top:8px;"><span>Tax</span><span style="font-family:ui-monospace,'Courier New',monospace;font-weight:500;">${fmtCurrency(data.tax_amount)}</span></div>`;
+      taxRows += `<div style="display:flex;justify-content:space-between;font-size:11px;${txt};margin-top:8px;"><span>Tax</span><span style="${mono}">${fmtCurrency(data.tax_amount)}</span></div>`;
     }
   }
 
+  let paymentRows = '';
+  if (data.amount_paid > 0) {
+    paymentRows = `
+      <div style="display:flex;justify-content:space-between;font-size:11px;${txt};margin-top:8px;">
+        <span>Amount Paid</span>
+        <span style="${mono}">${fmtCurrency(data.amount_paid)}</span>
+      </div>
+      <div style="display:flex;justify-content:space-between;font-size:11px;color:${C.amber700};margin-top:4px;font-weight:600;">
+        <span>Balance Due</span>
+        <span style="${mono}">${fmtCurrency(data.balance_due)}</span>
+      </div>`;
+  }
+
+  const hasDiscount = data.total_discount > 0;
+
   return `
   <div style="display:flex;flex-direction:column;gap:0;">
-    <div style="display:flex;justify-content:space-between;font-size:12px;${txt};">
-      <span>Subtotal</span>
-      <span style="font-family:ui-monospace,'Courier New',monospace;">${fmtCurrency(data.subtotal)}</span>
+    <div style="display:flex;justify-content:space-between;font-size:11px;${txt};">
+      <span>Gross Subtotal</span>
+      <span style="${mono}">${fmtCurrency(data.subtotal)}</span>
     </div>
+    ${hasDiscount ? `
+    <div style="display:flex;justify-content:space-between;font-size:11px;color:${C.amber700};margin-top:8px;">
+      <span>Total Discount</span>
+      <span style="${mono}">-${fmtCurrency(data.total_discount)}</span>
+    </div>
+    <div style="display:flex;justify-content:space-between;font-size:11px;${txt};margin-top:8px;padding-top:8px;border-top:1px solid ${border};">
+      <span>Taxable Value</span>
+      <span style="${mono}">${fmtCurrency(data.total_taxable)}</span>
+    </div>` : `
+    <div style="display:flex;justify-content:space-between;font-size:11px;${txt};margin-top:8px;">
+      <span>Taxable Value</span>
+      <span style="${mono}">${fmtCurrency(data.total_taxable)}</span>
+    </div>`}
     ${taxRows}
     <div style="border-top:1px solid ${border}; padding-top:12px; margin-top:12px; display:flex; justify-content:space-between; align-items:baseline;">
-      <span style="font-size:12px;font-weight:600;${totalLbl}">Total Due</span>
-      <span style="font-size:20px;font-weight:700;font-family:ui-monospace,'Courier New',monospace;${totalAmt}">${fmtCurrency(data.grand_total || 0)}</span>
+      <span style="font-size:12px;font-weight:600;${totalLbl}">Grand Total</span>
+      <span style="font-size:20px;font-weight:700;${mono} ${totalAmt}">${fmtCurrency(data.grand_total || 0)}</span>
     </div>
+    ${paymentRows}
   </div>`;
 };
 
@@ -185,7 +250,7 @@ const HsnSummaryTable = (items) => {
   });
   const entries = Object.entries(hsnGroups);
   if (!entries.length) return '';
-  const mono = `font-family:ui-monospace,'Courier New',monospace;`;
+  const mono = `font-family: Consolas,ui-monospace,'Courier New',monospace;`;
   const tdBase = `padding:8px 16px; font-size:10px; ${mono} color:${C.slate600};`;
 
   return `
@@ -233,7 +298,7 @@ const AmountInWords = (amount, dark = false) => {
 const ItemTable = (items, compact = false) => {
   const py = compact ? '10px' : '16px';
   const thStyle = `padding:${compact ? '8px' : '12px'} 8px; text-align:left; font-size:9px; font-weight:600; text-transform:uppercase; letter-spacing:0.12em; color:#fff; background:${C.slate900};`;
-  const mono = `font-family:ui-monospace,'Courier New',monospace;`;
+  const mono = `font-family: Consolas,ui-monospace,'Courier New',monospace;`;
 
   const rows = (items || []).map(item => `
     <tr style="border-bottom:1px solid ${C.slate100};">
@@ -244,8 +309,9 @@ const ItemTable = (items, compact = false) => {
       <td style="padding:${py} 8px; text-align:center; font-size:12px; ${mono} color:${C.slate400};">${esc(item.hsn_code || item.hsn || '—')}</td>
       <td style="padding:${py} 8px; text-align:center; font-size:12px; color:${C.slate600};">${item.qty} ${esc(item.unit)}</td>
       <td style="padding:${py} 8px; text-align:right; font-size:12px; ${mono} color:${C.slate500};">${fmtCurrency(item.price)}</td>
+      <td style="padding:${py} 8px; text-align:right; font-size:12px; ${mono} color:${C.slate500};">${item.item_discount_amount > 0 ? (item.discount_type === 'amount' ? fmtCurrency(item.discount_value) : item.discount_value + '%') : '—'}</td>
       <td style="padding:${py} 8px; text-align:right; font-size:12px; ${mono} color:${C.slate500};">${item.gst_rate || 0}%</td>
-      <td style="padding:${py} 8px; text-align:right; font-size:14px; ${mono} font-weight:600; color:${C.slate900};">${fmtCurrency(item.total || item.total_amount)}</td>
+      <td style="padding:${py} 8px; text-align:right; font-size:14px; ${mono} font-weight:600; color:${C.slate900};">${fmtCurrency(item.total)}</td>
     </tr>`).join('');
 
   return `
@@ -254,10 +320,11 @@ const ItemTable = (items, compact = false) => {
       <tr>
         <th style="${thStyle} padding-left:8px;">Description</th>
         <th style="${thStyle} text-align:center; width:64px;">HSN</th>
-        <th style="${thStyle} text-align:center; width:80px;">Qty</th>
-        <th style="${thStyle} text-align:right; width:96px;">Price</th>
-        <th style="${thStyle} text-align:right; width:96px;">Tax</th>
-        <th style="${thStyle} text-align:right; width:112px; padding-right:8px;">Amount</th>
+        <th style="${thStyle} text-align:center; width:64px;">Qty</th>
+        <th style="${thStyle} text-align:right; width:100px;">Price</th>
+        <th style="${thStyle} text-align:right; width:80px;">Disc.</th>
+        <th style="${thStyle} text-align:right; width:80px;">Tax</th>
+        <th style="${thStyle} text-align:right; width:120px; padding-right:8px;">Amount</th>
       </tr>
     </thead>
     <tbody>${rows}</tbody>
@@ -297,6 +364,7 @@ const baseHtml = (bodyContent, isThermal = false) => `
 // ─── MODERN ─────────────────────────────────────────────────────────────────
 
 const renderModern = (data, company, visibility) => {
+  console.log(data);
   const bankDetails = company.bank_details || {};
   const showBank = visibility?.bankDetails !== false && Object.keys(bankDetails).length > 0;
   const showSig = visibility?.signature !== false;
@@ -322,7 +390,7 @@ const renderModern = (data, company, visibility) => {
         ` : ''}
       </div>
       <div style="text-align:right;">
-        <p style="font-size:30px; font-weight:600; color:${C.slate900}; letter-spacing:-0.02em; margin:0;">Invoice</p>
+        <p style="font-size:30px; font-weight:600; color:${C.slate900}; letter-spacing:-0.02em; margin:0;">${esc(data.invoice_type || 'Invoice')}</p>
         <p style="font-size:12px; font-family:ui-monospace,'Courier New',monospace; color:${C.slate400}; margin:6px 0 0;">#${esc(data.invoice_number)}</p>
         <div style="margin-top:20px; display:flex; flex-direction:column; gap:8px; align-items:flex-end;">
           <div>
@@ -341,13 +409,13 @@ const renderModern = (data, company, visibility) => {
     <div style="margin:0 48px 32px; border-radius:12px; background:${C.slate50}; border:1px solid ${C.slate100}; padding:20px 28px; display:flex; justify-content:space-between; align-items:center;">
       <div>
         ${Label('Amount Due', 'margin-bottom:6px;')}
-        <p style="font-size:30px; font-weight:700; font-family:ui-monospace,'Courier New',monospace; color:${C.slate900}; letter-spacing:-0.02em; margin:0;">${fmtCurrency(data.grand_total || 0)}</p>
+        <p style="font-size:30px; font-weight:700; font-family:Consolas,ui-monospace,'Courier New',monospace; color:${C.slate900}; letter-spacing:-0.02em; margin:0;">${fmtCurrency(data.grand_total || 0)}</p>
       </div>
       <div style="text-align:right;">
         ${Label('Status', 'margin-bottom:6px;')}
         <div style="display:inline-flex; align-items:center; gap:6px; padding:4px 10px; background:${C.amber50}; color:${C.amber700}; font-size:10px; font-weight:600; border-radius:9999px; border:1px solid ${C.amber200};">
           <span style="width:6px;height:6px;border-radius:50%;background:${C.amber400};display:inline-block;"></span>
-          Unpaid
+          ${data.balance_due > 0 ? 'Unpaid' : 'Paid'}
         </div>
       </div>
     </div>
@@ -369,7 +437,7 @@ const renderModern = (data, company, visibility) => {
     </div>
 
     <!-- Totals + Amount in Words -->
-    <div style="margin:24px 48px 0; display:flex; justify-content:space-between; align-items:flex-start;">
+    <div style="margin:24px 48px 0; font-family:Consolas,ui-monospace,'Courier New',monospace; display:flex; justify-content:space-between; align-items:flex-start;">
       ${AmountInWords(data.grand_total)}
       <div style="width:256px;">
         ${TotalsStack(data, visibility)}
@@ -412,7 +480,7 @@ const renderProfessional = (data, company, visibility) => {
     <div style="background:${C.slate900}; padding:40px 48px 56px;">
       <div style="display:flex; justify-content:space-between; align-items:flex-start;">
         <div>
-          <p style="font-size:36px; font-weight:700; color:#fff; letter-spacing:-0.02em; margin:0;">Invoice</p>
+          <p style="font-size:36px; font-weight:700; color:#fff; letter-spacing:-0.02em; margin:0;">${esc(data.invoice_type || 'Invoice')}</p>
           <p style="font-size:12px; font-family:ui-monospace,'Courier New',monospace; color:rgba(255,255,255,0.4); margin:8px 0 0;">#${esc(data.invoice_number)}</p>
           <p style="font-size:9px; color:rgba(255,255,255,0.3); text-transform:uppercase; letter-spacing:0.12em; margin:4px 0 0; font-weight:500;">${fmtDate(data.date)}</p>
         </div>
@@ -523,7 +591,7 @@ const renderClassic = (data, company, visibility) => {
         ` : ''}
       </div>
       <div style="text-align:right;">
-        <p style="font-size:9px; font-weight:600; text-transform:uppercase; letter-spacing:0.3em; color:${C.slate400}; margin:0;">Tax Invoice</p>
+        <p style="font-size:9px; font-weight:600; text-transform:uppercase; letter-spacing:0.3em; color:${C.slate400}; margin:0;">${esc(data.invoice_type || 'Tax Invoice')}</p>
         <p style="font-size:24px; font-weight:700; color:${C.slate900}; letter-spacing:-0.02em; margin:8px 0 0;">#${esc(data.invoice_number)}</p>
       </div>
     </div>
@@ -604,7 +672,7 @@ const renderTally = (data, company, visibility) => {
           ${esc((company.address || '').replace('\n', ' · '))}
           ${company.gstin ? ` · GSTIN: ${esc(company.gstin)}` : ''}
         </p>` : ''}
-      <p style="font-size:9px; font-weight:600; text-transform:uppercase; letter-spacing:0.3em; color:${C.slate400}; margin:8px 0 0; border-top:1px solid ${C.slate200}; padding-top:8px;">Tax Invoice</p>
+      <p style="font-size:9px; font-weight:600; text-transform:uppercase; letter-spacing:0.3em; color:${C.slate400}; margin:8px 0 0; border-top:1px solid ${C.slate200}; padding-top:8px;">${esc(data.invoice_type || 'Tax Invoice')}</p>
     </div>
 
     <!-- Meta + Billing row -->
@@ -679,117 +747,138 @@ const renderThermal = (data, company, visibility) => {
   const showBank = visibility?.bankDetails !== false && Object.keys(bankDetails).length > 0;
   const mono = `font-family:ui-monospace,'Courier New',monospace;`;
 
-  // Thermal-specific item rows
-  const itemRows = (data.items || []).map(item => `
-    <tr>
-      <td style="padding:8px 0; vertical-align:top;">
-        <p style="font-size:10px; font-weight:500; color:${C.slate800}; margin:0;">${esc(item.name)}</p>
-        <p style="font-size:9px; color:${C.slate400}; margin:0;">${fmtCurrency(item.price)} × ${item.qty}</p>
-        ${item.hsn_code ? `<p style="font-size:8px; color:${C.slate400}; margin:0;">HSN: ${esc(item.hsn_code)}</p>` : ''}
-      </td>
-      <td style="padding:8px 0; text-align:center; font-size:10px; color:${C.slate600};">${item.qty}</td>
-      <td style="padding:8px 0; text-align:right; font-size:10px; font-weight:600; color:${C.slate800};">${fmtCurrency(item.total || item.total_amount)}</td>
-    </tr>`).join('');
+  // Total Items & Qty calculation
+  const totalItemsCount = (data.items || []).length;
+  const totalQtyCount = (data.items || []).reduce((acc, item) => acc + (Number(item.qty) || 0), 0);
+
+  // Thermal-specific item rows (Industry standard split-row layout)
+  const itemRows = (data.items || []).map((item, idx) => `
+    <div style="padding:4px 0; border-bottom:0.5px dotted ${C.slate200};">
+      <div style="display:flex; justify-content:space-between; align-items:flex-start;">
+        <span style="font-size:10px; font-weight:600; color:${C.slate800}; flex:1; padding-right:8px;">${idx + 1}. ${esc(item.name)}</span>
+        <span style="font-size:10px; font-weight:700; color:${C.slate900}; ${mono}">${fmtCurrency(item.total)}</span>
+      </div>
+      <div style="display:flex; justify-content:flex-start; gap:12px; font-size:9px; color:${C.slate500}; margin-top:1px;">
+        ${item.hsn_code ? `<span>HSN:${esc(item.hsn_code)}</span>` : ''}
+        <span>${item.qty} ${item.unit || 'PCS'} × ${fmtCurrency(item.price)}</span>
+        ${item.gst_rate ? `<span>${item.gst_rate}% GST</span>` : ''}
+        ${item.discount > 0 ? `<span style="color:${C.green600};">Disc:${fmtCurrency(item.discount)}</span>` : ''}
+      </div>
+    </div>`).join('');
 
   // Thermal-specific totals
   let thermalTotals = `
-    <div style="display:flex;justify-content:space-between;font-size:12px;color:${C.slate500};margin-bottom:6px;"><span>Subtotal</span><span style="${mono}">${fmtCurrency(data.subtotal)}</span></div>`;
-  if (visibility?.taxSummary) {
-    if (data.total_igst > 0) thermalTotals += `<div style="display:flex;justify-content:space-between;font-size:12px;color:${C.slate500};margin-bottom:6px;"><span>IGST</span><span style="${mono}">${fmtCurrency(data.total_igst)}</span></div>`;
-    if (data.total_cgst > 0) thermalTotals += `<div style="display:flex;justify-content:space-between;font-size:12px;color:${C.slate500};margin-bottom:6px;"><span>CGST</span><span style="${mono}">${fmtCurrency(data.total_cgst)}</span></div>`;
-    if (data.total_sgst > 0) thermalTotals += `<div style="display:flex;justify-content:space-between;font-size:12px;color:${C.slate500};margin-bottom:6px;"><span>SGST</span><span style="${mono}">${fmtCurrency(data.total_sgst)}</span></div>`;
-    if (!data.total_igst && !data.total_cgst && !data.total_sgst && data.tax_amount > 0)
-      thermalTotals += `<div style="display:flex;justify-content:space-between;font-size:12px;color:${C.slate500};margin-bottom:6px;"><span>Tax</span><span style="${mono}">${fmtCurrency(data.tax_amount)}</span></div>`;
-  }
-  thermalTotals += `
-    <div style="border-top:1px solid ${C.slate200}; padding-top:8px; margin-top:4px; display:flex; justify-content:space-between; align-items:baseline;">
-      <span style="font-size:20px; font-weight:700; color:${C.slate900};">Total Due</span>
-      <span style="font-size:20px; font-weight:700; ${mono} color:${C.slate900};">${fmtCurrency(data.grand_total || 0)}</span>
+    <div style="display:flex;justify-content:space-between;font-size:11px;color:${C.slate600};margin-bottom:4px;">
+      <span>Taxable Value</span>
+      <span style="${mono}">${fmtCurrency(data.total_taxable || data.subtotal)}</span>
     </div>`;
 
+  if (Boolean(visibility?.taxSummary || true)) {
+    if (data.total_cgst > 0) thermalTotals += `<div style="display:flex;justify-content:space-between;font-size:11px;color:${C.slate600};margin-bottom:4px;"><span>CGST Total</span><span style="${mono}">${fmtCurrency(data.total_cgst)}</span></div>`;
+    if (data.total_sgst > 0) thermalTotals += `<div style="display:flex;justify-content:space-between;font-size:11px;color:${C.slate600};margin-bottom:4px;"><span>SGST Total</span><span style="${mono}">${fmtCurrency(data.total_sgst)}</span></div>`;
+    if (data.total_igst > 0) thermalTotals += `<div style="display:flex;justify-content:space-between;font-size:11px;color:${C.slate600};margin-bottom:4px;"><span>IGST Total</span><span style="${mono}">${fmtCurrency(data.total_igst)}</span></div>`;
+    if (data.total_cess > 0) thermalTotals += `<div style="display:flex;justify-content:space-between;font-size:11px;color:${C.slate600};margin-bottom:4px;"><span>CESS Total</span><span style="${mono}">${fmtCurrency(data.total_cess)}</span></div>`;
+  }
+
+  if (data.round_off && Math.abs(data.round_off) > 0) {
+    thermalTotals += `
+      <div style="display:flex;justify-content:space-between;font-size:11px;color:${C.slate600};margin-bottom:4px;">
+        <span>Round Off</span>
+        <span style="${mono}">${data.round_off > 0 ? '+' : ''}${data.round_off.toFixed(2)}</span>
+      </div>`;
+  }
+
   const body = `
-  <div style="font-family:'Public Sans',-apple-system,sans-serif; ${mono.replace('font-family:', 'font-family:').replace(';', ',')} background:#fff; display:flex; flex-direction:column; align-items:center; padding:32px 16px;">
-    <div style="width:100%; max-width:340px; font-family:'Public Sans',-apple-system,sans-serif;">
+  <div style="font-family:'Public Sans',-apple-system,sans-serif; background:#fff; display:flex; flex-direction:column; align-items:center; padding:0; min-height:100%;">
+    <div style="width:100%; max-width:320px; padding:24px 16px;">
 
       <!-- Header -->
-      <div style="text-align:center; padding-bottom:20px; border-bottom:1px dashed ${C.slate300};">
+      <div style="text-align:center; padding:10px 0 20px; border-bottom:1.5px dashed ${C.slate300};">
         ${visibility?.logo ? `
-        <div style="width:32px;height:32px;border-radius:4px;background:${C.slate900};display:flex;align-items:center;justify-content:center;margin:0 auto 12px;">
-          <span style="color:#fff;font-size:10px;font-weight:700;">${esc((company.name || 'CO').slice(0, 2).toUpperCase())}</span>
+        <div style="width:48px;height:48px;border-radius:12px;background:${C.slate900};display:flex;align-items:center;justify-content:center;margin:0 auto 12px; transform: rotate(-2deg);">
+          <span style="color:#fff;font-size:16px;font-weight:900;letter-spacing:-0.05em;">${esc((company.name || 'CO').slice(0, 2).toUpperCase())}</span>
         </div>` : ''}
-        <p style="font-size:14px; font-weight:700; color:${C.slate900}; text-transform:uppercase; letter-spacing:0.06em; margin:0;">${esc(company.name || '')}</p>
+        <h1 style="font-size:20px; font-weight:800; color:${C.slate900}; text-transform:uppercase; margin:0 0 6px; letter-spacing:-0.02em; line-height:1.1;">${esc(company.name || '')}</h1>
         ${visibility?.businessDetails ? `
-          <p style="font-size:10px; color:${C.slate400}; margin:4px 16px 0; line-height:1.6; white-space:pre-wrap;">${esc(company.address || '')}</p>
-          ${company.gstin ? `<p style="font-size:9px; color:${C.slate400}; margin:2px 0 0;">GSTIN: ${esc(company.gstin)}</p>` : ''}
+          <p style="font-size:10px; color:${C.slate500}; margin:0 auto; max-width:240px; line-height:1.5; white-space:pre-wrap; opacity:0.8;">${esc(company.address || '')}</p>
+          <div style="display:flex; justify-content:center; flex-wrap:wrap; gap:10px; margin-top:10px; font-size:10px; font-weight:700; color:${C.slate800}; letter-spacing:0.02em;">
+            ${company.phone ? `<span>Ph: ${esc(company.phone)}</span>` : ''}
+            ${company.gstin ? `<span>GST: ${esc(company.gstin)}</span>` : ''}
+          </div>
         ` : ''}
-        <p style="font-size:9px; font-weight:600; text-transform:uppercase; letter-spacing:0.3em; color:${C.slate500}; margin:12px 0 0;">Tax Invoice</p>
+        <div style="display:inline-block; margin-top:16px; padding:3px 14px; background:${C.slate900}; color:#fff; font-size:9px; font-weight:800; text-transform:uppercase; letter-spacing:0.2em; border-radius:2px;">Tax Invoice</div>
       </div>
 
       <!-- Meta -->
-      <div style="padding:16px 0; border-bottom:1px dashed ${C.slate300}; display:flex; flex-direction:column; gap:6px;">
-        ${[['Invoice', data.invoice_number], ['Date', fmtDate(data.date)], ['Due', fmtDate(data.due_date)]]
-          .map(([l, v]) => `
-          <div style="display:flex; justify-content:space-between; font-size:10px;">
-            <span style="color:${C.slate400};">${l}</span>
-            <span style="font-weight:600; color:${C.slate700};">${esc(String(v || ''))}</span>
-          </div>`).join('')}
+      <div style="padding:12px 0; border-bottom:1px dashed ${C.slate300}; font-size:10px; color:${C.slate700}; display:grid; grid-template-columns: 1fr 1fr; gap:4px;">
+        <div>INV: <span style="font-weight:700;">${esc(data.invoice_number)}</span></div>
+        <div style="text-align:right;">DATE: <span style="font-weight:700;">${fmtDate(data.date)}</span></div>
+        ${data.due_date ? `<div>DUE: ${fmtDate(data.due_date)}</div>` : ''}
+        <div style="text-align:right;">TIME: ${new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}</div>
       </div>
 
       <!-- Customer -->
-      <div style="padding:16px 0; border-bottom:1px dashed ${C.slate300}; font-size:10px;">
-        <p style="font-size:9px; text-transform:uppercase; letter-spacing:0.12em; color:${C.slate400}; margin:0 0 6px;">Billed To</p>
-        <p style="font-size:12px; font-weight:600; color:${C.slate800}; margin:0;">${esc(data.customer_name)}</p>
-        ${data.address ? `<p style="color:${C.slate400}; margin:2px 0 0; line-height:1.6; white-space:pre-wrap;">${esc(data.address)}</p>` : ''}
-        ${data.place_of_supply ? `<p style="margin:4px 0 0; font-style:italic; opacity:0.7;">POS: ${esc(data.place_of_supply)}</p>` : ''}
-      </div>
-
-      <!-- Items -->
-      <div style="padding:16px 0; border-bottom:1px dashed ${C.slate300};">
-        <table style="width:100%; border-collapse:collapse;">
-          <thead>
-            <tr style="border-bottom:1px solid ${C.slate200};">
-              <th style="padding-bottom:8px; text-align:left; font-size:9px; font-weight:600; text-transform:uppercase; letter-spacing:0.06em; color:${C.slate400};">Item</th>
-              <th style="padding-bottom:8px; text-align:center; font-size:9px; font-weight:600; text-transform:uppercase; letter-spacing:0.06em; color:${C.slate400}; width:32px;">Qty</th>
-              <th style="padding-bottom:8px; text-align:right; font-size:9px; font-weight:600; text-transform:uppercase; letter-spacing:0.06em; color:${C.slate400}; width:80px;">Total</th>
-            </tr>
-          </thead>
-          <tbody style="border-top:none;">${itemRows}</tbody>
-        </table>
-      </div>
-
-      <!-- Totals -->
-      <div style="padding:16px 0; border-bottom:1px dashed ${C.slate300};">
-        ${thermalTotals}
-        <div style="padding-top:8px;">
-          ${AmountInWords(data.grand_total)}
-        </div>
-        ${visibility?.taxSummary ? HsnSummaryTable(data.items) : ''}
-      </div>
-
-      <!-- Bank -->
-      ${showBank ? `
-      <div style="padding:16px 0; border-bottom:1px dashed ${C.slate300}; display:flex; flex-direction:column; gap:6px;">
-        <p style="font-size:9px; text-transform:uppercase; letter-spacing:0.12em; color:${C.slate400}; margin:0 0 8px;">Payment Details</p>
-        ${[['Bank', bankDetails?.bank_name], ['A/C', bankDetails?.account_number], ['IFSC', bankDetails?.ifsc]]
-          .filter(([, v]) => v)
-          .map(([l, v]) => `
-          <div style="display:flex; justify-content:space-between; font-size:10px;">
-            <span style="color:${C.slate400};">${l}</span>
-            <span style="font-weight:500; color:${C.slate700};">${esc(String(v))}</span>
-          </div>`).join('')}
+      ${data.customer_name ? `
+      <div style="padding:12px 0; border-bottom:1px dashed ${C.slate300}; font-size:10px;">
+        <span style="color:${C.slate400}; text-transform:uppercase; font-size:9px; letter-spacing:0.05em;">Billed To:</span>
+        <div style="font-size:11px; font-weight:700; color:${C.slate800}; margin-top:2px;">${esc(data.customer_name)}</div>
+        ${data.customer_gstin ? `<div style="margin-top:2px;">GSTIN: ${esc(data.customer_gstin)}</div>` : ''}
+        ${data.address ? `<div style="color:${C.slate500}; margin-top:2px; line-height:1.4;">${esc(data.address)}</div>` : ''}
       </div>` : ''}
 
-      <!-- Terms -->
-      ${visibility?.terms && data.terms ? `
-      <div style="padding:16px 0; border-bottom:1px dashed ${C.slate300};">
-        <p style="font-size:9px; color:${C.slate400}; text-align:center; line-height:1.6; margin:0;">${esc(data.terms)}</p>
+      <!-- Items List -->
+      <div style="padding:16px 0;">
+        <div style="display:flex; justify-content:space-between; font-size:8px; font-weight:800; color:${C.slate400}; text-transform:uppercase; padding-bottom:8px; border-bottom:1.5px solid ${C.slate100}; margin-bottom:10px; letter-spacing:0.1em;">
+          <span>Description</span>
+          <span>Net Amount</span>
+        </div>
+        ${itemRows}
+      </div>
+
+      <!-- Summary -->
+      <div style="padding:8px 0; border-bottom:1px dashed ${C.slate300}; display:flex; justify-content:space-between; font-size:10px; color:${C.slate500};">
+        <span>Total Items: ${totalItemsCount}</span>
+        <span>Total Qty: ${totalQtyCount}</span>
+      </div>
+
+      <!-- Totals Area -->
+      <div style="padding:8px 0;">
+        ${thermalTotals}
+        <div style="margin-top:12px; padding:12px 0; border-top:1.5px dashed ${C.slate900}; border-bottom:1.5px dashed ${C.slate900}; display:flex; justify-content:space-between; align-items:center;">
+          <span style="font-size:13px; font-weight:800; text-transform:uppercase; letter-spacing:0.02em;">Net Amount</span>
+          <span style="font-size:18px; font-weight:900; ${mono}">${fmtCurrency(data.grand_total || 0)}</span>
+        </div>
+        
+        <div style="margin-top:10px; font-size:9px; font-weight:600; font-style:italic; color:${C.slate500}; text-align:right; line-height:1.4;">
+          ${AmountInWords(data.grand_total)}
+        </div>
+      </div>
+
+      <!-- Savings Message -->
+      ${data.total_discount > 0 ? `
+      <div style="margin:4px 0 16px; padding:8px; background:${C.green50}; border:1px dashed ${C.green200}; text-align:center;">
+        <p style="margin:0; font-size:11px; font-weight:700; color:${C.green700};">YOU SAVED ${fmtCurrency(data.total_discount)} ON THIS BILL!</p>
+      </div>` : ''}
+
+      <!-- Bank Details -->
+      ${showBank ? `
+      <div style="padding:12px; background:${C.slate50}; border-radius:4px; margin-bottom:16px;">
+        <p style="font-size:9px; font-weight:700; text-transform:uppercase; color:${C.slate400}; margin:0 0 6px;">Payment Info</p>
+        <div style="font-size:10px; color:${C.slate600}; display:grid; gap:2px;">
+          <div>Bank: <span style="color:${C.slate900}; font-weight:600;">${esc(bankDetails.bank_name)}</span></div>
+          <div>A/C: <span style="color:${C.slate900}; font-weight:600;">${esc(bankDetails.account_number)}</span></div>
+          <div>IFSC: <span style="color:${C.slate900}; font-weight:600;">${esc(bankDetails.ifsc)}</span></div>
+        </div>
       </div>` : ''}
 
       <!-- Footer -->
-      <div style="padding-top:20px; text-align:center; display:flex; flex-direction:column; gap:4px;">
-        <p style="font-size:10px; font-weight:600; color:${C.slate700}; text-transform:uppercase; letter-spacing:0.08em; margin:0;">Thank You</p>
-        <p style="font-size:9px; color:${C.slate400}; margin:0;">Visit Again</p>
-        <p style="font-size:8px; color:${C.slate300}; text-transform:uppercase; letter-spacing:0.12em; margin:8px 0 0;">System Generated</p>
+      <div style="text-align:center; padding-top:10px;">
+        ${data.terms ? `<p style="font-size:9px; color:${C.slate500}; margin-bottom:12px; line-height:1.4;">${esc(data.terms)}</p>` : ''}
+        <p style="font-size:12px; font-weight:800; color:${C.slate900}; text-transform:uppercase; letter-spacing:0.1em; margin:0;">Thank You!</p>
+        <p style="font-size:10px; color:${C.slate500}; margin:2px 0 0;">Please Visit Again</p>
+        <div style="margin-top:20px; border-top:1px solid ${C.slate100}; padding-top:10px;">
+          <p style="font-size:8px; color:${C.slate300}; text-transform:uppercase; letter-spacing:0.1em; margin:0;">System Generated Invoice</p>
+        </div>
       </div>
 
     </div>
@@ -827,10 +916,10 @@ export const generateInvoiceHtml = (invoiceData, companyData, templateId = 'mode
 
   switch (templateId) {
     case 'professional': return renderProfessional(data, company, cfg);
-    case 'classic':      return renderClassic(data, company, cfg);
-    case 'tally':        return renderTally(data, company, cfg);
-    case 'thermal':      return renderThermal(data, company, cfg);
+    case 'classic': return renderClassic(data, company, cfg);
+    case 'tally': return renderTally(data, company, cfg);
+    case 'thermal': return renderThermal(data, company, cfg);
     case 'modern':
-    default:             return renderModern(data, company, cfg);
+    default: return renderModern(data, company, cfg);
   }
 };

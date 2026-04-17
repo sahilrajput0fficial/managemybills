@@ -5,140 +5,229 @@ import { EntryPayment } from "../payments/payment.services.js";
 import { addLedgerAccountEntry } from "../ledger/ledger_account.services.js";
 import { recordStockTransaction } from "../inventory/inventory.services.js";
 
+/**
+ * Normalize Invoice Header to handle both frontend camelCase and backend snake_case.
+ */
+const normalizeInvoiceHeader = (data) => {
+    return {
+        company_id: data.company_id,
+        invoice_number: data.invoiceNumber || data.invoice_number,
+        customer_id: data.customerId || data.customer_id || null,
+        date: data.date || new Date().toISOString().split('T')[0],
+        due_date: data.dueDate || data.due_date,
+        customer_name: data.customerName || data.customer_name || data.customer,
+        mobile: data.mobile,
+        gst_type: data.gstType || data.gst_type || 'EXC',
+        payment_mode: data.paymentMode || data.payment_mode || 'Cash',
+        amount_paid: parseFloat(data.amountPaid || data.amount_paid || 0),
+        subtotal: parseFloat(data.subtotal || data.subtotal_amount || 0),
+        tax_amount: parseFloat(data.taxAmount || data.tax_amount || data.totalGST || 0),
+        grand_total: parseFloat(data.grandTotal || data.grand_total || data.amount || 0),
+        tds_amount: parseFloat(data.tdsAmount || data.tds_amount || data.tdsAmt || 0),
+        balance_due: parseFloat(data.balanceDue !== undefined ? data.balanceDue : (data.balance_due !== undefined ? data.balance_due : 0)),
+        status: data.status || 'confirmed',
+        remark: data.remark,
+        terms: data.terms,
+        created_by: data.created_by,
+        account_id: data.accountId || data.account_id || null,
+        cgst: parseFloat(data.cgst || 0),
+        sgst: parseFloat(data.sgst || 0),
+        igst: parseFloat(data.igst || 0),
+        cess: parseFloat(data.cess || 0),
+        place_of_supply: data.placeOfSupply || data.place_of_supply,
+        total_discount: parseFloat(data.totalDiscount || data.total_discount || 0),
+        total_taxable: parseFloat(data.totalTaxable || data.total_taxable || 0),
+        invoice_type: data.invoiceType || data.invoice_type || 'Sales',
+        items: data.items || []
+    };
+};
 
-export const addInvoice = async (invoiceData) => {
+/**
+ * Normalize Invoice Item to handle both camelCase and snake_case.
+ */
+const normalizeInvoiceItem = (item) => {
+    return {
+        item_id: item.itemId || item.item_id || null,
+        name: item.name,
+        description: item.description || '',
+        hsn: item.hsn || '',
+        qty: parseFloat(item.qty || 0),
+        unit: item.unit,
+        price: parseFloat(item.price || 0),
+        discount: parseFloat(item.discount || 0),
+        discount_type: item.discountType || item.discount_type || 'percentage',
+        discount_value: parseFloat(item.discount || item.discount_value ||item.discountValue ||   0),
+        gst: parseFloat(item.gst || item.taxRate || 0),
+        taxable_amount: parseFloat(item.taxableAmount || item.taxable_amount || 0),
+        total_amount: parseFloat(item.totalAmount || item.total_amount || 0),
+        cgst: parseFloat(item.cgst || 0),
+        sgst: parseFloat(item.sgst || 0),
+        igst: parseFloat(item.igst || 0),
+        cess: parseFloat(item.cess || 0)
+    };
+};
+
+/**
+ * Validate Invoice totals to ensure mathematical integrity.
+ * This prevents manual tampering with the total/tax amounts in the request.
+ */
+const validateInvoiceTotals = (invoiceData) => {
+    const { items, gstType } = invoiceData;
+    const isInclusive = gstType === 'INC' || invoiceData.gst_type === 'INC';
+    
+    const receivedGrandTotal = parseFloat(invoiceData.grandTotal || invoiceData.grand_total || 0);
+    const receivedSubtotal = parseFloat(invoiceData.subtotal || invoiceData.subtotal_amount || 0);
+    const receivedTaxAmount = parseFloat(invoiceData.totalGST || invoiceData.tax_amount || 0);
+
+    let calcSubtotal = 0;
+    let calcTaxAmount = 0;
+    let calcTotalDiscount = 0;
+
+    for (const item of items) {
+        const qty = parseFloat(item.qty || 0);
+        const price = parseFloat(item.price || 0);
+        const discountPercent = parseFloat(item.discount || item.discount_value || 0); // Using discount or discount_value as percentage
+        const gstPercent = parseFloat(item.gst || 0);
+        const hsn = item.hsn || '';
+
+        // Added HSN Validation (Required if GST > 0)
+        if (gstPercent > 0 && !hsn) {
+            throw new Error(`Validation Error: HSN Code is required for taxable item "${item.name}"`);
+        }
+
+        // 1. Base Taxable Price (Back-calculate if inclusive)
+        const lineWeight = isInclusive ? (1 + (gstPercent / 100)) : 1;
+        const grossTaxablePrice = price / lineWeight;
+        const grossTaxableLineAmount = grossTaxablePrice * qty;
+        
+        // 2. Discount on Taxable Value (Strictly Percentage based for now)
+        const taxableDiscount = grossTaxableLineAmount * (discountPercent / 100);
+        const taxableAmount = grossTaxableLineAmount - taxableDiscount;
+        
+        // 3. GST Calculation
+        const itemGST = taxableAmount * (gstPercent / 100);
+        
+        calcSubtotal += grossTaxableLineAmount;
+        calcTotalDiscount += taxableDiscount;
+        calcTaxAmount += itemGST;
+    }
+
+    const calcTotalTaxable = calcSubtotal - calcTotalDiscount;
+    const calcGrandTotal = calcTotalTaxable + calcTaxAmount;
+
+    // Tolerance of 0.50 to account for possible cumulative rounding differences 
+    // across many line items between Client JS and Server JS.
+    const tolerance = 0.50; 
+
+    const grandTotalDiff = Math.abs(calcGrandTotal - receivedGrandTotal);
+    
+    if (grandTotalDiff > tolerance) {
+        throw new Error(`Financial Integrity Check Failed: Calculated Grand Total (${calcGrandTotal.toFixed(2)}) does not match Received Total (${receivedGrandTotal.toFixed(2)}). Possible data tampering or rounding error.`);
+    }
+
+    return true;
+};
+
+
+export const addInvoice = async (rawInvoiceData) => {
     const client = await pool.connect();
     try {
+        const invoiceData = normalizeInvoiceHeader(rawInvoiceData);
+        
+        // Financial Integrity Check
+        validateInvoiceTotals(invoiceData);
+
         await client.query('BEGIN');
 
-        const {
-            company_id,
-            invoiceNumber,
-            customer_id,
-            date,
-            dueDate,
-            customerName,
-            mobile,
-            gstType,
-            paymentMode,
-            amountPaid,
-            subtotal,
-            totalGST,
-            grandTotal,
-            status,
-            remark,
-            terms,
-            items,
-            created_by,
-            account_id,
-            cgst,
-            sgst,
-            igst,
-            cess,
-            place_of_supply
-        } = invoiceData;
-
-
-
-
-        // MAP variables to ensure they are defined for the SQL query
-        const mappedInvoiceNumber = invoiceData.invoice_number || invoiceNumber;
-        const mappedCustomerName = customerName || invoiceData.customer_name || invoiceData.customer;
-        const mappedCustomerId = customer_id || invoiceData.customer_id || null;
-        const mappedGstType = gstType || invoiceData.gst_type || 'EXC';
-        const mappedPaymentMode = paymentMode || invoiceData.payment_mode || 'Cash';
-        const mappedAmountPaid = amountPaid || invoiceData.amount_paid || 0;
-        const mappedTaxAmount = totalGST || invoiceData.tax_amount || 0;
-        const mappedGrandTotal = grandTotal || invoiceData.grand_total || invoiceData.amount || 0;
-        const mappedBalanceDue = invoiceData.balanceDue !== undefined ? invoiceData.balanceDue : (mappedGrandTotal - mappedAmountPaid);
-        const mappedAccountId = account_id || invoiceData.account_id || null;
-
-        // Insert Invoice Header
+        // Insert Invoice Header with new fields
         const invoiceResult = await client.query(
             `INSERT INTO invoices (
                 company_id, invoice_number, customer_id, date, due_date, customer_name, mobile, 
                 gst_type, payment_mode, amount_paid, subtotal, tax_amount, 
                 grand_total, tds_amount, balance_due, status, remark, terms, created_by, account_id,
-                cgst, sgst, igst, cess, place_of_supply
-            ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25) 
+                cgst, sgst, igst, cess, place_of_supply,
+                total_discount, total_taxable, invoice_type
+            ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25, $26, $27, $28) 
             RETURNING *`,
             [
-                company_id,
-                mappedInvoiceNumber,
-                mappedCustomerId,
-                date || new Date().toISOString().split('T')[0],
-                dueDate || invoiceData.due_date,
-                mappedCustomerName,
-                mobile,
-                mappedGstType,
-                mappedPaymentMode,
-                mappedAmountPaid,
-                subtotal || invoiceData.subtotal || 0,
-                mappedTaxAmount,
-                mappedGrandTotal,
-                invoiceData.tdsAmt || 0,
-                mappedBalanceDue,
-                status || 'confirmed',
-                remark || invoiceData.remark,
-                terms || invoiceData.terms,
-                created_by,
-                mappedAccountId,
-                cgst || 0,
-                sgst || 0,
-                igst || 0,
-                cess || 0,
-                place_of_supply || invoiceData.placeOfSupply
+                invoiceData.company_id,
+                invoiceData.invoice_number,
+                invoiceData.customer_id,
+                invoiceData.date,
+                invoiceData.due_date,
+                invoiceData.customer_name,
+                invoiceData.mobile,
+                invoiceData.gst_type,
+                invoiceData.payment_mode,
+                invoiceData.amount_paid,
+                invoiceData.subtotal,
+                invoiceData.tax_amount,
+                invoiceData.grand_total,
+                invoiceData.tds_amount,
+                invoiceData.balance_due,
+                invoiceData.status,
+                invoiceData.remark,
+                invoiceData.terms,
+                invoiceData.created_by,
+                invoiceData.account_id,
+                invoiceData.cgst,
+                invoiceData.sgst,
+                invoiceData.igst,
+                invoiceData.cess,
+                invoiceData.place_of_supply,
+                invoiceData.total_discount,
+                invoiceData.total_taxable,
+                invoiceData.invoice_type
             ]
         );
 
         const newInvoice = invoiceResult.rows[0];
 
         // Insert Invoice Items
-        if (items && Array.isArray(items)) {
-            for (const item of items) {
-                const itemTaxable = item.taxable || item.taxable_amount || 0;
-                const itemTotal = item.total || item.total_amount || 0;
-
+        if (invoiceData.items && Array.isArray(invoiceData.items)) {
+            for (const rawItem of invoiceData.items) {
+                const item = normalizeInvoiceItem(rawItem);
                 await client.query(
                     `INSERT INTO invoice_items (
                         invoice_id, item_id, name, description, hsn, qty, unit, 
                         price, discount, gst, taxable_amount, total_amount,
-                        cgst, sgst, igst, cess
-                    ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)`,
+                        cgst, sgst, igst, cess,
+                        discount_type, discount_value
+                    ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18)`,
                     [
                         newInvoice.id,
-                        item.item_id || item.itemId || null,
+                        item.item_id,
                         item.name,
-                        item.description || '',
-                        item.hsn || '',
+                        item.description,
+                        item.hsn,
                         item.qty,
                         item.unit,
                         item.price,
                         item.discount,
                         item.gst,
-                        itemTaxable,
-                        itemTotal,
-                        item.cgst || 0,
-                        item.sgst || 0,
-                        item.igst || 0,
-                        item.cess || 0
+                        item.taxable_amount,
+                        item.total_amount,
+                        item.cgst,
+                        item.sgst,
+                        item.igst,
+                        item.cess,
+                        item.discount_type,
+                        item.discount_value
                     ]
                 );
 
-                // Update Stock and Record Ledger (SALE reduces stock)
-                if (item.item_id || item.itemId) {
+                // Inventory Update
+                if (item.item_id && invoiceData.status !== 'cancelled') {
                     await recordStockTransaction(client, {
-                        company_id,
-                        item_id: item.item_id || item.itemId,
-                        godown_id: invoiceData.godown_id || null,
-                        date: date || new Date().toISOString().split('T')[0],
+                        company_id: invoiceData.company_id,
+                        item_id: item.item_id,
+                        date: invoiceData.date,
                         type: 'SALE',
-                        qty: -item.qty, // Negative for Sale
-                        unit_cost: item.purchase_price || 0, // Fallback to 0 if not provided
-                        reference: mappedInvoiceNumber,
+                        qty: -item.qty,
+                        reference: invoiceData.invoice_number,
                         linked_doc_id: newInvoice.id,
-                        remarks: `Sold via Invoice ${mappedInvoiceNumber}`,
-                        created_by
+                        remarks: `Invoice ${invoiceData.invoice_number}`,
+                        created_by: invoiceData.created_by
                     });
                 }
             }
@@ -146,61 +235,61 @@ export const addInvoice = async (invoiceData) => {
 
         // Insert Ledger Entry
         await addLedgerEntry(client, {
-            company_id,
-            party_id: mappedCustomerId,
-            date: date || new Date(),
+            company_id: invoiceData.company_id,
+            party_id: invoiceData.customer_id,
+            date: invoiceData.date,
             voucher_type: 'Invoice',
-            voucher_number: mappedInvoiceNumber,
-            debit: mappedGrandTotal,
+            voucher_number: invoiceData.invoice_number,
+            debit: invoiceData.grand_total,
             credit: 0,
-            remarks: `Invoice created: ${mappedInvoiceNumber}`,
-            created_by
+            remarks: `Invoice created: ${invoiceData.invoice_number}`,
+            created_by: invoiceData.created_by
         });
 
-        if (amountPaid) {
+        if (invoiceData.amount_paid > 0) {
             //payment entry in ledger transactions
             const paymentLedgerEntry = await addLedgerEntry(client, {
-                company_id,
-                party_id: mappedCustomerId,
-                date: date || new Date(),
+                company_id: invoiceData.company_id,
+                party_id: invoiceData.customer_id,
+                date: invoiceData.date,
                 voucher_type: 'Payment',
-                voucher_number: mappedInvoiceNumber,
+                voucher_number: invoiceData.invoice_number,
                 debit: 0,
-                credit: mappedAmountPaid,
-                remarks: `Payment received against invoice: ${mappedInvoiceNumber}`,
-                created_by
+                credit: invoiceData.amount_paid,
+                remarks: `Payment received against invoice: ${invoiceData.invoice_number}`,
+                created_by: invoiceData.created_by
             });
 
             // Record in payments table
             await EntryPayment(client, {
-                companyId: company_id,
-                accountId: mappedAccountId,
-                partyId: mappedCustomerId,
+                companyId: invoiceData.company_id,
+                accountId: invoiceData.account_id,
+                partyId: invoiceData.customer_id,
                 ledgerTxnId: paymentLedgerEntry.id,
                 invoiceId: newInvoice.id,
-                date: date || new Date(),
-                amount: mappedAmountPaid,
-                paymentMethod: mappedPaymentMode,
-                referenceNumber: `PAY-${mappedInvoiceNumber}`,
-                notes: `Payment for invoice ${mappedInvoiceNumber}`,
-                createdBy: created_by
+                date: invoiceData.date,
+                amount: invoiceData.amount_paid,
+                paymentMethod: invoiceData.payment_mode,
+                referenceNumber: `PAY-${invoiceData.invoice_number}`,
+                notes: `Payment for invoice ${invoiceData.invoice_number}`,
+                createdBy: invoiceData.created_by
             });
 
             // Update Account Balance if account_id is provided
-            if (mappedAccountId) {
-                await updateAccountBalance(client, mappedAccountId, mappedAmountPaid);
+            if (invoiceData.account_id) {
+                await updateAccountBalance(client, invoiceData.account_id, invoiceData.amount_paid);
 
                 // Register in ledger_transactions_account (Account Ledger)
                 await addLedgerAccountEntry(client, {
-                    company_id: company_id,
-                    cash_bank_account_id: mappedAccountId,
-                    date: date || new Date(),
-                    type: mappedAmountPaid >= 0 ? 'Deposit' : 'Withdrawal',
-                    amount: Math.abs(mappedAmountPaid),
-                    reference: `PAY-${mappedInvoiceNumber}`,
-                    party_id: mappedCustomerId,
-                    remarks: `Payment received against invoice: ${mappedInvoiceNumber}`,
-                    created_by: created_by
+                    company_id: invoiceData.company_id,
+                    cash_bank_account_id: invoiceData.account_id,
+                    date: invoiceData.date,
+                    type: 'Deposit',
+                    amount: Math.abs(invoiceData.amount_paid),
+                    reference: `PAY-${invoiceData.invoice_number}`,
+                    party_id: invoiceData.customer_id,
+                    remarks: `Payment received against invoice: ${invoiceData.invoice_number}`,
+                    created_by: invoiceData.created_by
                 });
 
             }
@@ -451,9 +540,13 @@ export const softDeleteInvoice = async (invoiceId, companyId, userId) => {
     }
 };
 
-export const updateInvoice = async (invoiceId, invoiceData) => {
+export const updateInvoice = async (invoiceId, rawInvoiceData) => {
     const client = await pool.connect();
     try {
+        const invoiceData = normalizeInvoiceHeader(rawInvoiceData);
+        // Financial Integrity Check
+        validateInvoiceTotals(invoiceData);
+
         await client.query('BEGIN');
 
         // To keep it simple and safe for stock/ledger, we'll:
@@ -501,113 +594,127 @@ export const updateInvoice = async (invoiceId, invoiceData) => {
         }
 
         // 3. Update Invoice Header
-        const {
-            company_id, invoice_number, customer_id, date, due_date, customer_name, mobile, 
-            gst_type, payment_mode, amount_paid, subtotal, tax_amount, 
-            grand_total, tds_amount, balance_due, status, remark, terms, created_by, account_id, items,
-            cgst, sgst, igst, cess, place_of_supply
-        } = invoiceData;
-
         await client.query(
             `UPDATE invoices SET 
                 customer_id = $1, date = $2, due_date = $3, customer_name = $4, mobile = $5, 
                 gst_type = $6, payment_mode = $7, amount_paid = $8, subtotal = $9, tax_amount = $10, 
                 grand_total = $11, tds_amount = $12, balance_due = $13, status = $14, remark = $15, 
                 terms = $16, account_id = $17, 
-                cgst = $18, sgst = $19, igst = $20, cess = $21, place_of_supply = $22
+                cgst = $18, sgst = $19, igst = $20, cess = $21, place_of_supply = $22,
+                total_discount = $24, total_taxable = $25, invoice_type = $26
             WHERE id = $23`,
             [
-                customer_id || oldInvoice.customer_id,
-                date || oldInvoice.date,
-                due_date || oldInvoice.due_date,
-                customer_name || oldInvoice.customer_name,
-                mobile || oldInvoice.mobile,
-                gst_type || oldInvoice.gst_type,
-                payment_mode || oldInvoice.payment_mode,
-                amount_paid || 0,
-                subtotal || 0,
-                tax_amount || 0,
-                grand_total || 0,
-                tds_amount || 0,
-                balance_due || 0,
-                status || oldInvoice.status,
-                remark,
-                terms,
-                account_id,
-                cgst || 0,
-                sgst || 0,
-                igst || 0,
-                cess || 0,
-                place_of_supply || invoiceData.placeOfSupply || oldInvoice.place_of_supply,
-                invoiceId
+                invoiceData.customer_id || oldInvoice.customer_id,
+                invoiceData.date || oldInvoice.date,
+                invoiceData.due_date || oldInvoice.due_date,
+                invoiceData.customer_name || oldInvoice.customer_name,
+                invoiceData.mobile || oldInvoice.mobile,
+                invoiceData.gst_type || oldInvoice.gst_type,
+                invoiceData.payment_mode || oldInvoice.payment_mode,
+                invoiceData.amount_paid || 0,
+                invoiceData.subtotal || 0,
+                invoiceData.tax_amount || 0,
+                invoiceData.grand_total || 0,
+                invoiceData.tds_amount || 0,
+                invoiceData.balance_due || 0,
+                invoiceData.status || oldInvoice.status,
+                invoiceData.remark,
+                invoiceData.terms,
+                invoiceData.account_id,
+                invoiceData.cgst || 0,
+                invoiceData.sgst || 0,
+                invoiceData.igst || 0,
+                invoiceData.cess || 0,
+                invoiceData.place_of_supply || oldInvoice.place_of_supply,
+                invoiceId,
+                invoiceData.total_discount,
+                invoiceData.total_taxable,
+                invoiceData.invoice_type
             ]
         );
 
         // 4. Update Items (Delete and Re-insert)
         await client.query('DELETE FROM invoice_items WHERE invoice_id = $1', [invoiceId]);
         
-        if (items && Array.isArray(items)) {
-            for (const item of items) {
+        if (invoiceData.items && Array.isArray(invoiceData.items)) {
+            for (const rawItem of invoiceData.items) {
+                const item = normalizeInvoiceItem(rawItem);
                 await client.query(
                     `INSERT INTO invoice_items (
                         invoice_id, item_id, name, description, hsn, qty, unit, 
                         price, discount, gst, taxable_amount, total_amount,
-                        cgst, sgst, igst, cess
-                    ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)`,
+                        cgst, sgst, igst, cess,
+                        discount_type, discount_value
+                    ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18)`,
                     [
                         invoiceId,
-                        item.item_id || item.itemId || null,
+                        item.item_id,
                         item.name,
-                        item.description || '',
-                        item.hsn || '',
+                        item.description,
+                        item.hsn,
                         item.qty,
                         item.unit,
                         item.price,
                         item.discount,
                         item.gst,
-                        item.taxable_amount || 0,
-                        item.total_amount || 0,
-                        item.cgst || 0,
-                        item.sgst || 0,
-                        item.igst || 0,
-                        item.cess || 0
+                        item.taxable_amount,
+                        item.total_amount,
+                        item.cgst,
+                        item.sgst,
+                        item.igst,
+                        item.cess,
+                        item.discount_type,
+                        item.discount_value
                     ]
                 );
 
                 // 5. Add NEW stock and ledger
-                if ((item.item_id || item.itemId) && status !== 'cancelled') {
+                if (item.item_id && invoiceData.status !== 'cancelled') {
                     await recordStockTransaction(client, {
-                        company_id,
-                        item_id: item.item_id || item.itemId,
-                        date: date || new Date().toISOString().split('T')[0],
+                        company_id: invoiceData.company_id,
+                        item_id: item.item_id,
+                        date: invoiceData.date || new Date().toISOString().split('T')[0],
                         type: 'SALE',
                         qty: -item.qty,
-                        reference: invoice_number || oldInvoice.invoice_number,
+                        reference: invoiceData.invoice_number || oldInvoice.invoice_number,
                         linked_doc_id: invoiceId,
-                        remarks: `Updated via Invoice ${invoice_number || oldInvoice.invoice_number}`,
-                        created_by
+                        remarks: `Updated via Invoice ${invoiceData.invoice_number || oldInvoice.invoice_number}`,
+                        created_by: invoiceData.created_by
                     });
                 }
             }
         }
 
-        if (status !== 'cancelled') {
+        if (invoiceData.status !== 'cancelled') {
             // New Ledger Entry
             await addLedgerEntry(client, {
-                company_id,
-                party_id: customer_id || oldInvoice.customer_id,
-                date: date || new Date(),
+                company_id: invoiceData.company_id,
+                party_id: invoiceData.customer_id || oldInvoice.customer_id,
+                date: invoiceData.date || new Date(),
                 voucher_type: 'Invoice',
-                voucher_number: invoice_number || oldInvoice.invoice_number,
-                debit: grand_total,
+                voucher_number: invoiceData.invoice_number || oldInvoice.invoice_number,
+                debit: invoiceData.grand_total,
                 credit: 0,
-                remarks: `Invoice updated: ${invoice_number || oldInvoice.invoice_number}`,
-                created_by
+                remarks: invoiceData.remark || `Updated Invoice ${invoiceData.invoice_number || oldInvoice.invoice_number}`,
+                created_by: invoiceData.created_by
             });
 
-            // New Payment logic
-            if (amount_paid > 0 && account_id) {
-                await updateAccountBalance(client, account_id, amount_paid);
+            // Payment Update
+            if (invoiceData.amount_paid > 0) {
+                await updateAccountBalance(client, invoiceData.account_id, invoiceData.amount_paid);
+                
+                // Add account ledger entry
+                await addLedgerAccountEntry(client, {
+                    company_id: invoiceData.company_id,
+                    cash_bank_account_id: invoiceData.account_id,
+                    date: invoiceData.date || new Date(),
+                    type: 'Deposit',
+                    amount: invoiceData.amount_paid,
+                    reference: invoiceData.invoice_number || oldInvoice.invoice_number,
+                    party_id: invoiceData.customer_id || oldInvoice.customer_id,
+                    remarks: `Payment for Updated Invoice ${invoiceData.invoice_number || oldInvoice.invoice_number}`,
+                    created_by: invoiceData.created_by
+                });
             }
         }
 

@@ -257,23 +257,24 @@ const CreateInvoice = ({
       const discountPercent = parseFloat(item.discount) || 0;
       const gstPercent = parseFloat(item.gst) || 0;
 
-      const subtotal = price * qty;
-      const discountAmount = subtotal * (discountPercent / 100);
-      const amountAfterDiscount = subtotal - discountAmount;
-
-      let taxableAmount, totalGST, lineTotal;
-
-      if (isInclusive) {
-        // Amount already includes GST
-        lineTotal = amountAfterDiscount;
-        taxableAmount = lineTotal / (1 + (gstPercent / 100));
-        totalGST = lineTotal - taxableAmount;
-      } else {
-        // Amount is base price, GST is extra
-        taxableAmount = amountAfterDiscount;
-        totalGST = taxableAmount * (gstPercent / 100);
-        lineTotal = taxableAmount + totalGST;
-      }
+      // New Standard Flow:
+      // 1. Gross Subtotal
+      const grossLineTotal = price * qty;
+      
+      // 2. Taxable Discount (Percentage of gross price)
+      const lineWeight = isInclusive ? (1 + (gstPercent / 100)) : 1;
+      const grossTaxablePrice = price / lineWeight;
+      const grossTaxableLineAmount = grossTaxablePrice * qty;
+      const taxableDiscount = grossTaxableLineAmount * (discountPercent / 100);
+      
+      // 3. Taxable Value (Subtotal - Discount)
+      const taxableAmount = grossTaxableLineAmount - taxableDiscount;
+      
+      // 4. GST Calculation
+      const totalGST = taxableAmount * (gstPercent / 100);
+      
+      // 5. Line Total (Final payable after tax)
+      const lineTotal = taxableAmount + totalGST;
 
       // Granular Tax Split
       let cgst = 0, sgst = 0, igst = 0;
@@ -294,29 +295,33 @@ const CreateInvoice = ({
         cgst,
         sgst,
         igst,
-        cess: 0 // Placeholder for now
+        cess: 0,
+        gross_taxable: grossTaxableLineAmount,
+        taxable_discount: taxableDiscount
       };
     });
 
-    const totalTaxable = calculatedItems.reduce((sum, item) => sum + item.taxable_amount, 0);
-    const totalGST = calculatedItems.reduce((sum, item) => sum + (item.total_amount - item.taxable_amount), 0);
-    const cgst = calculatedItems.reduce((sum, item) => sum + item.cgst, 0);
-    const sgst = calculatedItems.reduce((sum, item) => sum + item.sgst, 0);
-    const igst = calculatedItems.reduce((sum, item) => sum + item.igst, 0);
-    const cess = calculatedItems.reduce((sum, item) => sum + item.cess, 0);
-    const grandTotal = calculatedItems.reduce((sum, item) => sum + item.total_amount, 0);
+    const subtotal = calculatedItems.reduce((sum, item) => sum + item.gross_taxable, 0);
+    const total_discount = calculatedItems.reduce((sum, item) => sum + item.taxable_discount, 0);
+    const totalTaxable = subtotal - total_discount;
+    const totalCGST = calculatedItems.reduce((sum, item) => sum + item.cgst, 0);
+    const totalSGST = calculatedItems.reduce((sum, item) => sum + item.sgst, 0);
+    const totalIGST = calculatedItems.reduce((sum, item) => sum + item.igst, 0);
+    const totalGST = totalCGST + totalSGST + totalIGST;
+    const grandTotal = totalTaxable + totalGST;
     const amountPaid = parseFloat(invoiceData.amountPaid) || 0;
     const balanceDue = grandTotal - amountPaid;
 
     return {
       items: calculatedItems,
-      subtotal: totalTaxable,
+      subtotal, // Gross Taxable
+      totalDiscount: total_discount,
       totalTaxable,
       totalGST,
-      cgst,
-      sgst,
-      igst,
-      cess,
+      cgst: totalCGST,
+      sgst: totalSGST,
+      igst: totalIGST,
+      cess: 0,
       grandTotal,
       balanceDue,
       isIntra
@@ -355,31 +360,56 @@ const CreateInvoice = ({
       return;
     }
 
-    // Create copy of invoiceData without ID for mapping
-    const { id: _, ...cleanInvoiceData } = invoiceData;
-
+    // Build the final payload explicitly to avoid sending stale snake_case fields
+    // loaded from the database in Edit Mode.
     const finalInvoiceData = {
-      ...cleanInvoiceData,
       id: isEditMode ? id : undefined,
-      invoice_number: invoiceData.invoiceNumber,
+      invoiceNumber: invoiceData.invoiceNumber,
+      customerId: invoiceData.customerId,
+      date: invoiceData.date,
+      dueDate: invoiceData.dueDate,
+      customerName: invoiceData.customerName,
+      mobile: invoiceData.mobile,
+      gstType: invoiceData.gstType,
+      paymentMode: invoiceData.paymentMode,
+      amountPaid: parseFloat(invoiceData.amountPaid || 0),
       subtotal: totals.subtotal,
-      totalGST: totals.totalGST,
+      totalDiscount: totals.totalDiscount,
+      totalTaxable: totals.totalTaxable,
+      taxAmount: totals.totalGST,
       cgst: totals.cgst,
       sgst: totals.sgst,
       igst: totals.igst,
       cess: totals.cess,
-      place_of_supply: invoiceData.placeOfSupply,
+      placeOfSupply: invoiceData.placeOfSupply,
       grandTotal: totals.grandTotal,
-      amount: totals.grandTotal,
-      tdsAmt: 0,
+      tdsAmount: 0,
       balanceDue: totals.balanceDue,
-      customer: invoiceData.customerName,
-      customer_id: invoiceData.customerId || cleanInvoiceData.customerId,
-      account_id: invoiceData.accountId,
+      companyId: invoiceData.company_id, // preserve system fields
+      createdBy: invoiceData.created_by,
+      accountId: invoiceData.accountId,
       status: isEditMode ? invoiceData.status : 'confirmed',
+      remark: invoiceData.remark,
+      terms: invoiceData.terms,
+      invoiceType: invoiceData.invoiceType || 'Invoice',
       items: totals.items.map(item => ({
-        ...item,
-        itemId: item.itemId || null
+        itemId: item.itemId || null,
+        name: item.name,
+        description: item.description || '',
+        hsn: item.hsn || '',
+        qty: parseFloat(item.qty || 0),
+        unit: item.unit,
+        price: parseFloat(item.price || 0),
+        discount: parseFloat(item.discount || 0),
+        discountType: 'percentage',
+        discountValue: parseFloat(item.discount || 0),
+        gst: parseFloat(item.gst || 0),
+        taxableAmount: parseFloat(item.taxable_amount || 0),
+        totalAmount: parseFloat(item.total_amount || 0),
+        cgst: parseFloat(item.cgst || 0),
+        sgst: parseFloat(item.sgst || 0),
+        igst: parseFloat(item.igst || 0),
+        cess: parseFloat(item.cess || 0)
       })),
       mode: isEditMode ? 'edit' : 'create'
     };
@@ -610,11 +640,11 @@ const CreateInvoice = ({
                     <th className="px-5 py-4 w-12 text-center">#</th>
                     <th className="px-5 py-4">Item Details</th>
                     <th className="px-5 py-4 w-28 text-center">Qty / Unit</th>
-                    <th className="px-5 py-4 w-32 text-right">Unit Price</th>
+                    <th className="px-5 py-4 w-36 text-right">Unit Price</th>
                     <th className="px-5 py-4 w-20 text-center">Disc%</th>
                     <th className="px-5 py-4 w-24 text-center">GST%</th>
-                    <th className="px-5 py-4 w-28 text-right">Taxable</th>
-                    <th className="px-5 py-4 w-32 text-right">Total</th>
+                    <th className="px-5 py-4 w-32 text-right">Taxable</th>
+                    <th className="px-5 py-4 w-44 text-right">Total</th>
                     <th className="px-5 py-4 w-14 text-center"></th>
                   </tr>
                 </thead>
@@ -703,10 +733,10 @@ const CreateInvoice = ({
                       </td>
                       <td className="px-5 py-5 text-right">
                         <div className="flex flex-col items-end gap-1">
-                          <div className="relative w-full max-w-[120px]">
+                          <div className="relative w-full max-w-[140px]">
                             <span className="absolute left-2 top-1/2 -translate-y-1/2 text-[10px] font-bold text-slate-400">₹</span>
                             <input
-                              className="w-full bg-slate-100/50 dark:bg-slate-950/50 border border-transparent focus:border-primary/30 focus:bg-white dark:focus:bg-slate-900 rounded-md py-1.5 pl-5 pr-2 text-sm text-right font-bold text-slate-800 dark:text-white outline-none transition-all"
+                              className="w-full bg-slate-100/50 dark:bg-slate-950/50 border border-transparent focus:border-primary/30 focus:bg-white dark:focus:bg-slate-900 rounded-md py-1.5 pl-5 pr-2 text-sm text-right font-bold text-slate-800 dark:text-white outline-none transition-all [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
                               type="number"
                               min="0"
                               disabled={isViewMode}
@@ -867,6 +897,16 @@ const CreateInvoice = ({
               <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xl overflow-hidden transition-all duration-300 ring-1 ring-slate-200/50 dark:ring-slate-800/50">
                 <div className="p-6 space-y-5">
                   <div className="flex justify-between items-center text-[10px] font-bold text-slate-500 uppercase tracking-[0.2em]">
+                    <span>Gross Subtotal</span>
+                    <span className="text-slate-900 dark:text-white tabular-nums">₹ {(totals.subtotal || 0)?.toFixed(2)}</span>
+                  </div>
+                  {totals.totalDiscount > 0 && (
+                    <div className="flex justify-between items-center text-[10px] font-bold text-amber-600 uppercase tracking-[0.2em]">
+                      <span>Discount (-)</span>
+                      <span className="tabular-nums">₹ {(totals.totalDiscount || 0)?.toFixed(2)}</span>
+                    </div>
+                  )}
+                  <div className="flex justify-between items-center text-[10px] font-bold text-slate-500 uppercase tracking-[0.2em] pt-2 border-t border-slate-50 dark:border-slate-800/50">
                     <span>Taxable Value</span>
                     <span className="text-slate-900 dark:text-white tabular-nums">₹ {(totals.totalTaxable || 0)?.toFixed(2)}</span>
                   </div>

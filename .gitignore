@@ -151,3 +151,4 @@ backend/check_schema.js
 lint*
 *.sql
 *.md
+docx/

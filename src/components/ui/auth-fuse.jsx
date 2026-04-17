@@ -296,7 +296,7 @@ const defaultSignInContent = {
   },
   quote: {
     text: "Welcome Back! The journey continues.",
-    author: "NowBilling24"
+    author: "ManageMyBills"
   }
 };
 
@@ -307,7 +307,7 @@ const defaultSignUpContent = {
   },
   quote: {
     text: "Create an account. A new chapter awaits.",
-    author: "NowBilling24"
+    author: "ManageMyBills"
   }
 };
 

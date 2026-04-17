@@ -135,7 +135,7 @@ const Support = () => {
                                 </div>
                                 <div className="flex flex-col">
                                     <span className="text-[9px] font-medium text-slate-400 uppercase tracking-widest">Email Us</span>
-                                    <span className="text-[11px] font-black text-slate-900 dark:text-white leading-none">support@nowbilling24.com</span>
+                                    <span className="text-[11px] font-black text-slate-900 dark:text-white leading-none">support@managemybills.com</span>
                                 </div>
                             </div>
                             <div className="flex items-center gap-3">

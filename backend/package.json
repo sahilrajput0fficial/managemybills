@@ -10,7 +10,8 @@
     "start": "node src/server.js",
     "dev": "nodemon src/server.js",
     "test": "echo \"Error: no test specified\" && exit 1",
-    "build": "echo \"No build needed for Node.js backend\""
+    "postinstall": "npx puppeteer browsers install chrome",
+    "build": "npx puppeteer browsers install chrome"
   },
   "dependencies": {
     "@sentry/node": "^10.47.0",

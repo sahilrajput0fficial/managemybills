@@ -109,7 +109,7 @@ function ForgotPassword() {
                     <blockquote className="space-y-2 text-white text-center text-foreground bg-background/20 backdrop-blur-sm p-4 rounded-xl mx-4">
                         <p className="text-lg font-medium">"Don't worry, we've got you covered."</p>
                         <cite className="block text-sm font-light text-muted-foreground not-italic">
-                            — NowBilling24
+                            — ManageMyBills
                         </cite>
                     </blockquote>
                 </div>

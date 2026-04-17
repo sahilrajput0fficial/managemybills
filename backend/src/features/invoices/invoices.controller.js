@@ -169,17 +169,23 @@ export const generateInvoicePDFController = async (req, res) => {
         // 4. Render HTML
         const html = generateInvoiceHtml(invoice, company, templateId, visibility);
 
+        console.time(`PDF_Generation_${id}`);
+
         // 5. Launch Puppeteer and generate PDF
         const browser = await getBrowser();
         page = await browser.newPage();
 
-        await page.setContent(html, { waitUntil: 'networkidle0', timeout: 30000 });
+        await page.setContent(html, { waitUntil: 'load', timeout: 60000 });
+        // After load, wait for fonts to be ready
+        await page.evaluateHandle('document.fonts.ready');
 
         const pdfOptions = templateId === 'thermal'
             ? { width: '80mm', printBackground: true, margin: { top: '0', bottom: '0', left: '0', right: '0' } }
             : { format: 'A4', printBackground: true, margin: { top: '0', bottom: '0', left: '0', right: '0' } };
 
         const pdfBuffer = await page.pdf(pdfOptions);
+
+        console.timeEnd(`PDF_Generation_${id}`);
 
         // 6. Stream PDF back
         const filename = `Invoice_${invoice.invoice_number || id}.pdf`;
