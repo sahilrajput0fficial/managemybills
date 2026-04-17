@@ -168,7 +168,7 @@ function AppContent() {
       <Suspense fallback={<PageLoader />}>
         <Routes>
           {/* Public Routes */}
-          <Route path="/"                element={<Navigate to={user ? "/dashboard" : "/login"} replace />} />
+          <Route path="/"                element={<Navigate to={user ? "/dashboard" : "/get-started"} replace />} />
           <Route path="/login"           element={<Login />} />
           <Route path="/signup"          element={<Signup />} />
           <Route path="/forgot-password" element={<ForgotPassword />} />
