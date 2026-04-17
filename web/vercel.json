@@ -1,24 +1,12 @@
 {
     "outputDirectory": "dist",
-    "redirects": [
-        {
-            "source": "/get-started",
-            "destination": "/",
-            "permanent": true
-        },
-        {
-            "source": "/get-started/(.*)",
-            "destination": "/$1",
-            "permanent": true
-        }
-    ],
     "rewrites": [
         {
-            "source": "/assets/(.*)",
+            "source": "/get-started/assets/(.*)",
             "destination": "/assets/$1"
         },
         {
-            "source": "/(.*)",
+            "source": "/get-started/(.*)",
             "destination": "/index.html"
         }
     ]
