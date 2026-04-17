@@ -34,14 +34,14 @@ const CTA = () => {
             
             <div className="flex flex-col sm:flex-row items-center gap-6">
               <a
-                href={`${import.meta.env.VITE_APP_URL}/`}
+                href="/signup"
                 className="h-16 px-12 bg-white text-black rounded-2xl font-bold text-xl hover:bg-gray-100 transition-all flex items-center justify-center gap-2 shadow-2xl shadow-white/5"
               >
                 Get started
                 <ArrowUpRight size={24} />
               </a>
               <a 
-                href={`${import.meta.env.VITE_APP_URL}/`}
+                href="/signup"
                 className="text-white/60 hover:text-white font-bold text-xl transition-colors flex items-center gap-2"
               >
                 Try free

@@ -140,7 +140,7 @@ const PlanCard = ({ plan, index }: { plan: Plan; index: number }) => (
 
     {/* CTA */}
     <a 
-      href={`${import.meta.env.VITE_APP_URL}/`}
+      href="/signup"
       className="w-full flex items-center justify-center gap-2 py-3.5 rounded-xl bg-gray-950 text-white text-sm font-semibold hover:bg-gray-800 active:scale-[0.98] transition-all duration-200"
     >
       <ArrowUpRight size={15} />

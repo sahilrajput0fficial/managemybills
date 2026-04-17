@@ -157,7 +157,7 @@ const Hero = () => {
             {/* CTA Group */}
             <div className="flex items-center gap-3 mb-3">
               <a
-                href={`${import.meta.env.VITE_APP_URL}/`}
+                href="/signup"
                 className="h-12 px-8 rounded-xl bg-[#111111] text-white font-semibold text-sm flex items-center gap-2 hover:bg-black transition-all active:scale-95 shadow-xl shadow-black/10"
               >
                 <ArrowUpRight size={16} />

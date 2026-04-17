@@ -52,11 +52,11 @@ const Header = () => {
 
           {/* Desktop Actions */}
           <div className="hidden md:flex items-center gap-3">
-            <a href={`${import.meta.env.VITE_APP_URL}/`} className="px-5 py-2 text-sm font-medium text-gray-600 hover:text-black transition-colors">
+            <a href="/login" className="px-5 py-2 text-sm font-medium text-gray-600 hover:text-black transition-colors">
               Sign in
             </a>
             <a
-              href={`${import.meta.env.VITE_APP_URL}/`}
+              href="/signup"
               className="px-6 py-2.5 rounded-xl bg-black text-white text-sm font-semibold hover:bg-black/90 transition-all active:scale-95 shadow-lg shadow-black/10"
             >
               Get Started
@@ -95,13 +95,13 @@ const Header = () => {
               ))}
               <div className="flex flex-col gap-3 pt-6 border-t border-gray-100">
                 <a
-                  href={`${import.meta.env.VITE_APP_URL}/`}
+                  href="/login"
                   className="w-full py-4 text-center font-bold text-gray-600 bg-gray-50 rounded-xl"
                 >
                   Sign in
                 </a>
                 <a
-                  href={`${import.meta.env.VITE_APP_URL}/`}
+                  href="/signup"
                   className="w-full py-4 text-center font-bold text-white bg-black rounded-xl shadow-lg"
                 >
                   Get Started
