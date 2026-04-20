@@ -95,13 +95,13 @@ const Header = () => {
               ))}
               <div className="flex flex-col gap-3 pt-6 border-t border-gray-100">
                 <a
-                  href="/login"
+                  href={`${import.meta.env.VITE_APP_URL}/`}
                   className="w-full py-4 text-center font-bold text-gray-600 bg-gray-50 rounded-xl"
                 >
                   Sign in
                 </a>
                 <a
-                  href="/signup"
+                  href={`${import.meta.env.VITE_APP_URL}/`}
                   className="w-full py-4 text-center font-bold text-white bg-black rounded-xl shadow-lg"
                 >
                   Get Started
