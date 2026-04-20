@@ -161,10 +161,10 @@ const InvoiceTable = ({
                       {invoice.customer_name}
                     </div>
                   </TD>
-                  <TD className="px-6 py-4">
-                    <div className="flex gap-1">
-                      <span className="material-symbols-outlined text-sm text-slate-400" title="Email sent">mail</span>
-                      <span className="material-symbols-outlined text-sm text-slate-400" title="PDF generated">description</span>
+                  <TD className="flex justify-center items-center px-4 py-6">
+                    <div className="flex gap-2">
+                      <span onClick={() => handleAction('View', invoice.id)} className="material-symbols-outlined text-sm text-slate-400 cursor-pointer hover:text-primary" title="View Invoice">visibility</span>
+                      <span onClick={() => handleAction('Share WhatsApp', invoice.id)} className="material-symbols-outlined text-sm text-slate-400 cursor-pointer hover:text-primary" title="Share Invoice">share</span>
                     </div>
                   </TD>
                   <TD className={`px-6 py-4 text-right font-bold ${invoice.status === 'cancelled' ? 'text-slate-400' : 'text-slate-900 dark:text-white'
@@ -181,7 +181,7 @@ const InvoiceTable = ({
                       {invoice.status ? (invoice.status.charAt(0).toUpperCase() + invoice.status.slice(1)) : 'Confirmed'}
                     </Badge>
                   </TD>
-                  <TD className="px-6 py-4 text-right">
+                  <TD className="px-6 py-4 text-right sticky">
                     <div className="flex justify-end">
                       <Dropdown
                         trigger={

@@ -183,117 +183,153 @@ export const addInvoice = async (rawInvoiceData) => {
 
         const newInvoice = invoiceResult.rows[0];
 
-        // Insert Invoice Items
-        if (invoiceData.items && Array.isArray(invoiceData.items)) {
-            for (const rawItem of invoiceData.items) {
-                const item = normalizeInvoiceItem(rawItem);
-                await client.query(
-                    `INSERT INTO invoice_items (
-                        invoice_id, item_id, name, description, hsn, qty, unit, 
-                        price, discount, gst, taxable_amount, total_amount,
-                        cgst, sgst, igst, cess,
-                        discount_type, discount_value
-                    ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18)`,
-                    [
-                        newInvoice.id,
-                        item.item_id,
-                        item.name,
-                        item.description,
-                        item.hsn,
-                        item.qty,
-                        item.unit,
-                        item.price,
-                        item.discount,
-                        item.gst,
-                        item.taxable_amount,
-                        item.total_amount,
-                        item.cgst,
-                        item.sgst,
-                        item.igst,
-                        item.cess,
-                        item.discount_type,
-                        item.discount_value
-                    ]
-                );
+        // Financial/Inventory Recording (Only for non-draft invoices)
+        if (invoiceData.status !== 'draft') {
+            // Insert Invoice Items
+            if (invoiceData.items && Array.isArray(invoiceData.items)) {
+                for (const rawItem of invoiceData.items) {
+                    const item = normalizeInvoiceItem(rawItem);
+                    await client.query(
+                        `INSERT INTO invoice_items (
+                            invoice_id, item_id, name, description, hsn, qty, unit, 
+                            price, discount, gst, taxable_amount, total_amount,
+                            cgst, sgst, igst, cess,
+                            discount_type, discount_value
+                        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18)`,
+                        [
+                            newInvoice.id,
+                            item.item_id,
+                            item.name,
+                            item.description,
+                            item.hsn,
+                            item.qty,
+                            item.unit,
+                            item.price,
+                            item.discount,
+                            item.gst,
+                            item.taxable_amount,
+                            item.total_amount,
+                            item.cgst,
+                            item.sgst,
+                            item.igst,
+                            item.cess,
+                            item.discount_type,
+                            item.discount_value
+                        ]
+                    );
 
-                // Inventory Update
-                if (item.item_id && invoiceData.status !== 'cancelled') {
-                    await recordStockTransaction(client, {
-                        company_id: invoiceData.company_id,
-                        item_id: item.item_id,
-                        date: invoiceData.date,
-                        type: 'SALE',
-                        qty: -item.qty,
-                        reference: invoiceData.invoice_number,
-                        linked_doc_id: newInvoice.id,
-                        remarks: `Invoice ${invoiceData.invoice_number}`,
-                        created_by: invoiceData.created_by
-                    });
+                    // Inventory Update
+                    if (item.item_id && invoiceData.status !== 'cancelled') {
+                        await recordStockTransaction(client, {
+                            company_id: invoiceData.company_id,
+                            item_id: item.item_id,
+                            date: invoiceData.date,
+                            type: 'SALE',
+                            qty: -item.qty,
+                            reference: invoiceData.invoice_number,
+                            linked_doc_id: newInvoice.id,
+                            remarks: `Invoice ${invoiceData.invoice_number}`,
+                            created_by: invoiceData.created_by
+                        });
+                    }
                 }
             }
-        }
 
-        // Insert Ledger Entry
-        await addLedgerEntry(client, {
-            company_id: invoiceData.company_id,
-            party_id: invoiceData.customer_id,
-            date: invoiceData.date,
-            voucher_type: 'Invoice',
-            voucher_number: invoiceData.invoice_number,
-            debit: invoiceData.grand_total,
-            credit: 0,
-            remarks: `Invoice created: ${invoiceData.invoice_number}`,
-            created_by: invoiceData.created_by
-        });
-
-        if (invoiceData.amount_paid > 0) {
-            //payment entry in ledger transactions
-            const paymentLedgerEntry = await addLedgerEntry(client, {
+            // Insert Ledger Entry
+            await addLedgerEntry(client, {
                 company_id: invoiceData.company_id,
                 party_id: invoiceData.customer_id,
                 date: invoiceData.date,
-                voucher_type: 'Payment',
+                voucher_type: 'Invoice',
                 voucher_number: invoiceData.invoice_number,
-                debit: 0,
-                credit: invoiceData.amount_paid,
-                remarks: `Payment received against invoice: ${invoiceData.invoice_number}`,
+                debit: invoiceData.grand_total,
+                credit: 0,
+                remarks: `Invoice created: ${invoiceData.invoice_number}`,
                 created_by: invoiceData.created_by
             });
 
-            // Record in payments table
-            await EntryPayment(client, {
-                companyId: invoiceData.company_id,
-                accountId: invoiceData.account_id,
-                partyId: invoiceData.customer_id,
-                ledgerTxnId: paymentLedgerEntry.id,
-                invoiceId: newInvoice.id,
-                date: invoiceData.date,
-                amount: invoiceData.amount_paid,
-                paymentMethod: invoiceData.payment_mode,
-                referenceNumber: `PAY-${invoiceData.invoice_number}`,
-                notes: `Payment for invoice ${invoiceData.invoice_number}`,
-                createdBy: invoiceData.created_by
-            });
-
-            // Update Account Balance if account_id is provided
-            if (invoiceData.account_id) {
-                await updateAccountBalance(client, invoiceData.account_id, invoiceData.amount_paid);
-
-                // Register in ledger_transactions_account (Account Ledger)
-                await addLedgerAccountEntry(client, {
+            if (invoiceData.amount_paid > 0) {
+                //payment entry in ledger transactions
+                const paymentLedgerEntry = await addLedgerEntry(client, {
                     company_id: invoiceData.company_id,
-                    cash_bank_account_id: invoiceData.account_id,
-                    date: invoiceData.date,
-                    type: 'Deposit',
-                    amount: Math.abs(invoiceData.amount_paid),
-                    reference: `PAY-${invoiceData.invoice_number}`,
                     party_id: invoiceData.customer_id,
+                    date: invoiceData.date,
+                    voucher_type: 'Payment',
+                    voucher_number: invoiceData.invoice_number,
+                    debit: 0,
+                    credit: invoiceData.amount_paid,
                     remarks: `Payment received against invoice: ${invoiceData.invoice_number}`,
                     created_by: invoiceData.created_by
                 });
 
-            }
+                // Record in payments table
+                await EntryPayment(client, {
+                    companyId: invoiceData.company_id,
+                    accountId: invoiceData.account_id,
+                    partyId: invoiceData.customer_id,
+                    ledgerTxnId: paymentLedgerEntry.id,
+                    invoiceId: newInvoice.id,
+                    date: invoiceData.date,
+                    amount: invoiceData.amount_paid,
+                    paymentMethod: invoiceData.payment_mode,
+                    referenceNumber: `PAY-${invoiceData.invoice_number}`,
+                    notes: `Payment for invoice ${invoiceData.invoice_number}`,
+                    createdBy: invoiceData.created_by
+                });
 
+                // Update Account Balance if account_id is provided
+                if (invoiceData.account_id) {
+                    await updateAccountBalance(client, invoiceData.account_id, invoiceData.amount_paid);
+
+                    // Register in ledger_transactions_account (Account Ledger)
+                    await addLedgerAccountEntry(client, {
+                        company_id: invoiceData.company_id,
+                        cash_bank_account_id: invoiceData.account_id,
+                        date: invoiceData.date,
+                        type: 'Deposit',
+                        amount: Math.abs(invoiceData.amount_paid),
+                        reference: `PAY-${invoiceData.invoice_number}`,
+                        party_id: invoiceData.customer_id,
+                        remarks: `Payment received against invoice: ${invoiceData.invoice_number}`,
+                        created_by: invoiceData.created_by
+                    });
+                }
+            }
+        } else {
+            // If it IS a draft, we still need to insert invoice items for the UI to show them later
+            if (invoiceData.items && Array.isArray(invoiceData.items)) {
+                for (const rawItem of invoiceData.items) {
+                    const item = normalizeInvoiceItem(rawItem);
+                    await client.query(
+                        `INSERT INTO invoice_items (
+                            invoice_id, item_id, name, description, hsn, qty, unit, 
+                            price, discount, gst, taxable_amount, total_amount,
+                            cgst, sgst, igst, cess,
+                            discount_type, discount_value
+                        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18)`,
+                        [
+                            newInvoice.id,
+                            item.item_id,
+                            item.name,
+                            item.description,
+                            item.hsn,
+                            item.qty,
+                            item.unit,
+                            item.price,
+                            item.discount,
+                            item.gst,
+                            item.taxable_amount,
+                            item.total_amount,
+                            item.cgst,
+                            item.sgst,
+                            item.igst,
+                            item.cess,
+                            item.discount_type,
+                            item.discount_value
+                        ]
+                    );
+                }
+            }
         }
 
         await client.query('COMMIT');
@@ -368,6 +404,7 @@ export const cancelInvoice = async (invoiceId, userId) => {
         const invoice = await getInvoiceById(invoiceId);
         if (!invoice) throw new Error("Invoice not found");
         if (invoice.status === 'cancelled') throw new Error("Invoice is already cancelled");
+        if (invoice.status === 'draft') throw new Error("Draft invoices cannot be cancelled, they should be deleted.");
 
         // 2. Update status
         await client.query('UPDATE invoices SET status = $1 WHERE id = $2', ['cancelled', invoiceId]);
@@ -461,7 +498,7 @@ export const softDeleteInvoice = async (invoiceId, companyId, userId) => {
 
         // 3. Reverse logic (same as cancel)
         // We only reverse if it's NOT already cancelled (to avoid double reversal)
-        if (invoice.status !== 'cancelled') {
+        if (invoice.status !== 'cancelled' && invoice.status !== 'draft') {
             // Reversal logic redundant but necessary to ensure financial consistency
             // ... (calling a helper function would be better, but implementing inline for clarity)
             
@@ -555,7 +592,7 @@ export const updateInvoice = async (invoiceId, rawInvoiceData) => {
         if (!oldInvoice) throw new Error("Invoice not found");
 
         // 2. Reverse OLD stock and ledger
-        if (oldInvoice.status !== 'cancelled') {
+        if (oldInvoice.status !== 'cancelled' && oldInvoice.status !== 'draft') {
              // Stock Reversal
              for (const item of oldInvoice.items) {
                  if (item.item_id) {
@@ -669,7 +706,7 @@ export const updateInvoice = async (invoiceId, rawInvoiceData) => {
                 );
 
                 // 5. Add NEW stock and ledger
-                if (item.item_id && invoiceData.status !== 'cancelled') {
+                if (item.item_id && invoiceData.status !== 'cancelled' && invoiceData.status !== 'draft') {
                     await recordStockTransaction(client, {
                         company_id: invoiceData.company_id,
                         item_id: item.item_id,
@@ -685,7 +722,7 @@ export const updateInvoice = async (invoiceId, rawInvoiceData) => {
             }
         }
 
-        if (invoiceData.status !== 'cancelled') {
+        if (invoiceData.status !== 'cancelled' && invoiceData.status !== 'draft') {
             // New Ledger Entry
             await addLedgerEntry(client, {
                 company_id: invoiceData.company_id,

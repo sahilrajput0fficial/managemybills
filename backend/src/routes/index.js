@@ -23,6 +23,8 @@ import categoriesRouter from "../features/categories/categories.routes.js";
 import incomeExpensesRouter from "../features/income_expenses/income_expenses.routes.js";
 import inventoryRouter from "../features/inventory/inventory.routes.js";
 
+import dashboardRouter from "../features/dashboard/dashboard.routes.js";
+
 const router = express.Router();
 
 router.use("/health", healthRouter);
@@ -31,6 +33,7 @@ router.use("/auth", authRouter);
 // Feature routes with dual-layer security: 
 // 1. Session check (authMiddleware) 
 // 2. Multi-tenant isolation (companyAuthMiddleware)
+router.use("/dashboard", authMiddleware, companyAuthMiddleware, dashboardRouter);
 router.use("/companies", authMiddleware, companiesRouter);
 router.use("/customer", authMiddleware, companyAuthMiddleware, customerRouter);
 router.use("/supplier", authMiddleware, companyAuthMiddleware, supplierRouter);

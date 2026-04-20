@@ -181,7 +181,7 @@ const CreateInvoice = ({
       customerName: customer.name,
       mobile: customer.mobile || '',
       customerId: customer.id || customer._id,
-      placeOfSupply: customer.place_of_supply|| prev.placeOfSupply
+      placeOfSupply: customer.place_of_supply || prev.placeOfSupply
     }));
     setShowCustomerDropdown(false);
   };
@@ -260,19 +260,19 @@ const CreateInvoice = ({
       // New Standard Flow:
       // 1. Gross Subtotal
       const grossLineTotal = price * qty;
-      
+
       // 2. Taxable Discount (Percentage of gross price)
       const lineWeight = isInclusive ? (1 + (gstPercent / 100)) : 1;
       const grossTaxablePrice = price / lineWeight;
       const grossTaxableLineAmount = grossTaxablePrice * qty;
       const taxableDiscount = grossTaxableLineAmount * (discountPercent / 100);
-      
+
       // 3. Taxable Value (Subtotal - Discount)
       const taxableAmount = grossTaxableLineAmount - taxableDiscount;
-      
+
       // 4. GST Calculation
       const totalGST = taxableAmount * (gstPercent / 100);
-      
+
       // 5. Line Total (Final payable after tax)
       const lineTotal = taxableAmount + totalGST;
 
@@ -352,13 +352,15 @@ const CreateInvoice = ({
   const handleSubmit = (e) => {
     e.preventDefault();
     if (isViewMode) return;
-    
+
     // Mandatory HSN Validation for GST items
     const missingHsn = invoiceData.items.find(item => parseFloat(item.gst) > 0 && !item.hsn);
     if (missingHsn) {
       toast.error(`HSN Code is mandatory for item: ${missingHsn.name || 'Untitled Item'}`);
       return;
     }
+
+    const isDraft = e.nativeEvent.submitter?.id === 'draft-invoice';
 
     // Build the final payload explicitly to avoid sending stale snake_case fields
     // loaded from the database in Edit Mode.
@@ -388,7 +390,7 @@ const CreateInvoice = ({
       companyId: invoiceData.company_id, // preserve system fields
       createdBy: invoiceData.created_by,
       accountId: invoiceData.accountId,
-      status: isEditMode ? invoiceData.status : 'confirmed',
+      status: isDraft ? 'draft' : (isEditMode ? (invoiceData.status === 'draft' ? 'confirmed' : invoiceData.status) : 'confirmed'),
       remark: invoiceData.remark,
       terms: invoiceData.terms,
       invoiceType: invoiceData.invoiceType || 'Invoice',
@@ -411,7 +413,7 @@ const CreateInvoice = ({
         igst: parseFloat(item.igst || 0),
         cess: parseFloat(item.cess || 0)
       })),
-      mode: isEditMode ? 'edit' : 'create'
+      mode: isEditMode ? 'edit' : isDraft ? 'draft' : 'create'
     };
 
     console.log('Final Request Body Being Sent to Backend:', finalInvoiceData);
@@ -983,20 +985,30 @@ const CreateInvoice = ({
                 type="button"
                 variant="secondary"
                 onClick={handleDownloadPDF}
-                disabled={isGeneratingPDF}
-                className="flex-1 lg:flex-none uppercase tracking-widest text-[10px] h-11 px-6 rounded-xl border-slate-200 dark:border-slate-700 shadow-sm"
+
+                className={`flex-1 lg:flex-none uppercase tracking-wider text-[10px] h-11 px-6 rounded-xl border-slate-200 dark:border-slate-700 shadow-sm ${isViewMode ? 'hidden' : ''}`}
               >
-                <span className="material-symbols-outlined text-lg">{isGeneratingPDF ? 'hourglass_empty' : 'picture_as_pdf'}</span>
+                <span className="material-symbols-outlined text-lg pr-2">{isGeneratingPDF ? 'hourglass_empty' : 'picture_as_pdf'}</span>
                 {isGeneratingPDF ? 'Generating...' : 'PDF'}
+              </Button>
+              <Button
+                type="submit"
+                variant="secondary"
+                id="draft-invoice"
+                disabled={isViewMode}
+                className="flex-1 lg:flex-none uppercase tracking-wider text-[10px] h-11 px-6 rounded-xl border-slate-200 dark:border-slate-700 shadow-sm"
+              >
+                <span className="material-symbols-outlined text-lg pr-2">draft</span>
+                {isEditMode ? 'Update Draft' : 'Save as Draft'}
               </Button>
               <Button
                 type="submit"
                 variant="primary"
                 disabled={isViewMode}
-                className={`w-full lg:w-48 h-11 shadow-lg uppercase tracking-[0.2em] text-[10px] font-black rounded-xl ${isViewMode ? 'hidden' : 'shadow-primary/25'}`}
+                className={`w-full lg:w-46 h-11 shadow-lg uppercase tracking-wider text-[10px] font-black rounded-xl ${isViewMode ? 'hidden' : 'shadow-primary/25'}`}
               >
-                <span className="material-symbols-outlined text-lg">check_circle</span>
-                {isEditMode ? 'Update Invoice' : 'Save & Confirm'}
+                <span className="material-symbols-outlined text-lg pr-2">check_circle</span>
+                {isEditMode ? (invoiceData.status === 'draft' ? 'Save & Confirm' : 'Update Invoice') : 'Save & Confirm'}
               </Button>
             </div>
           </footer>
