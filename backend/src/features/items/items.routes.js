@@ -316,7 +316,9 @@ itemsRoutes.get("/model/get", getModelsController);
  *       200:
  *         description: Item added successfully
  */
-itemsRoutes.post("/add", addItemController);
+import { checkDataLimit } from "../../middlewares/subscriptionMiddleware.js";
+
+itemsRoutes.post("/add", checkDataLimit('items'), addItemController);
 
 /**
  * @swagger

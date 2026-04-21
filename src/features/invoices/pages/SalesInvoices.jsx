@@ -15,6 +15,7 @@ import ImportInvoicesModal from '../components/ImportInvoicesModal';
 import RecordPaymentInModal from '../components/RecordPaymentInModal';
 import PaymentRecordsModal from '../components/PaymentRecordsModal';
 import { supabase } from '../../../lib/supabase';
+import FeatureGate from '../../../components/FeatureGate';
 
 
 const SalesInvoices = () => {
@@ -336,10 +337,12 @@ const SalesInvoices = () => {
         <div className="flex items-center gap-4">
           <ExportOptions onExport={handleExport} />
 
-          <Button variant="outline" className="shadow-sm bg-white dark:bg-slate-800" onClick={handleImport}>
-            <span className="material-symbols-outlined text-lg text-slate-400 mr-2">upload</span>
-            Import
-          </Button>
+          <FeatureGate feature="DATA_EXPORT_IMPORT" mode="disabled">
+            <Button variant="outline" className="shadow-sm bg-white dark:bg-slate-800" onClick={handleImport}>
+              <span className="material-symbols-outlined text-lg text-slate-400 mr-2">upload</span>
+              Import
+            </Button>
+          </FeatureGate>
 
           <Button variant='primary' className='shrink-0'
             onClick={() => setInvoiceMode('create')}
@@ -366,7 +369,7 @@ const SalesInvoices = () => {
         selectedCount={selectedInvoices.length}
         onClear={() => setSelectedInvoices([])}
         actions={[
-          { label: 'Export CSV', icon: 'download', onClick: () => handleExport('csv') },
+          { label: 'Export CSV', icon: 'download', onClick: () => handleExport('csv'), feature: 'DATA_EXPORT_IMPORT' },
           { label: 'Cancel Invoices', icon: 'block', variant: 'secondary', onClick: handleCancelBulk },
           { label: 'Delete Selected', icon: 'delete', variant: 'danger', onClick: handleDeleteBulk },
         ]}

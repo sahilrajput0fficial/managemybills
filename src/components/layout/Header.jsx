@@ -60,7 +60,7 @@ const Header = ({ onMenuToggle }) => {
             <span className="material-symbols-outlined text-[#372fa2] dark:text-slate-400 text-[20px]">payments</span>
           </div>
           <div className="flex flex-col">
-            <h2 className="text-sm font-black leading-tight text-slate-900 dark:text-white uppercase italic tracking-tight">{activeCompany.name}</h2>
+            <h2 className="text-sm font-black leading-tight text-slate-900 dark:text-white uppercase italic tracking-tight">{activeCompany?.name || 'No Company'}</h2>
             <span className="text-[10px] text-slate-500 uppercase font-black tracking-widest">Active Workspace</span>
           </div>
         </div>

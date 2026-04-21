@@ -22,36 +22,57 @@ import salesEstimateRoutes from "../features/sales_estimates/sales_estimates.rou
 import categoriesRouter from "../features/categories/categories.routes.js";
 import incomeExpensesRouter from "../features/income_expenses/income_expenses.routes.js";
 import inventoryRouter from "../features/inventory/inventory.routes.js";
-
+import subscriptionRouter from "../features/subscription/subscription.routes.js";
 import dashboardRouter from "../features/dashboard/dashboard.routes.js";
+
+// Subscription plan enforcement middleware
+import { requireFeature } from "../middlewares/subscriptionMiddleware.js";
 
 const router = express.Router();
 
+// ─────────────────────────────────────────────────────────────────────────────
+// Public Routes (no auth required)
+// ─────────────────────────────────────────────────────────────────────────────
 router.use("/health", healthRouter);
 router.use("/auth", authRouter);
 
-// Feature routes with dual-layer security: 
-// 1. Session check (authMiddleware) 
-// 2. Multi-tenant isolation (companyAuthMiddleware)
-router.use("/dashboard", authMiddleware, companyAuthMiddleware, dashboardRouter);
-router.use("/companies", authMiddleware, companiesRouter);
-router.use("/customer", authMiddleware, companyAuthMiddleware, customerRouter);
-router.use("/supplier", authMiddleware, companyAuthMiddleware, supplierRouter);
-router.use("/items", authMiddleware, companyAuthMiddleware, itemsRouter);
-router.use("/invoices", authMiddleware, companyAuthMiddleware, invoiceRoutes);
-router.use("/ledger", authMiddleware, companyAuthMiddleware, ledgerRouter);
+// ─────────────────────────────────────────────────────────────────────────────
+// Protected Routes — dual-layer security:
+//   1. Session check (authMiddleware) — also attaches req.user.plan
+//   2. Multi-tenant isolation (companyAuthMiddleware)
+// ─────────────────────────────────────────────────────────────────────────────
+
+router.use("/dashboard",       authMiddleware, companyAuthMiddleware, dashboardRouter);
+router.use("/companies",       authMiddleware, companiesRouter);
+router.use("/customer",        authMiddleware, companyAuthMiddleware, customerRouter);
+router.use("/supplier",        authMiddleware, companyAuthMiddleware, supplierRouter);
+router.use("/items",           authMiddleware, companyAuthMiddleware, itemsRouter);
+router.use("/invoices",        authMiddleware, companyAuthMiddleware, invoiceRoutes);
+router.use("/ledger",          authMiddleware, companyAuthMiddleware, ledgerRouter);
 router.use("/ledger-accounts", authMiddleware, companyAuthMiddleware, ledgerAccountRouter);
-router.use("/accounts", authMiddleware, companyAuthMiddleware, accountsRouter);
-router.use("/payments", authMiddleware, companyAuthMiddleware, paymentsRouter);
-router.use("/purchase-bills", authMiddleware, companyAuthMiddleware, purchaseBillsRouter);
+router.use("/accounts",        authMiddleware, companyAuthMiddleware, accountsRouter);
+router.use("/payments",        authMiddleware, companyAuthMiddleware, paymentsRouter);
+router.use("/purchase-bills",  authMiddleware, companyAuthMiddleware, purchaseBillsRouter);
 router.use("/purchase-orders", authMiddleware, companyAuthMiddleware, purchaseOrdersRouter);
-router.use("/purchase-returns", authMiddleware, companyAuthMiddleware, purchaseReturnsRouter);
-router.use("/sales-returns", authMiddleware, companyAuthMiddleware, salesReturnRoutes);
-router.use("/sales-orders", authMiddleware, companyAuthMiddleware, salesOrderRoutes);
+router.use("/purchase-returns",authMiddleware, companyAuthMiddleware, purchaseReturnsRouter);
+router.use("/sales-returns",   authMiddleware, companyAuthMiddleware, salesReturnRoutes);
+router.use("/sales-orders",    authMiddleware, companyAuthMiddleware, salesOrderRoutes);
 router.use("/sales-estimates", authMiddleware, companyAuthMiddleware, salesEstimateRoutes);
-router.use("/categories", authMiddleware, companyAuthMiddleware, categoriesRouter);
+router.use("/categories",      authMiddleware, companyAuthMiddleware, categoriesRouter);
 router.use("/income-expenses", authMiddleware, companyAuthMiddleware, incomeExpensesRouter);
-router.use("/inventory", authMiddleware, companyAuthMiddleware, inventoryRouter);
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Plan-gated Routes — require Pro subscription at the route GROUP level.
+// This ensures backend enforcement even if the frontend gates are bypassed.
+// ─────────────────────────────────────────────────────────────────────────────
+router.use("/inventory",       authMiddleware, companyAuthMiddleware, requireFeature('inventory_management'), inventoryRouter);
+
+// Subscription meta-routes (usage stats, plan info) — no plan gate needed
+router.use("/subscription",    authMiddleware, companyAuthMiddleware, subscriptionRouter);
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Global Error Handler — must be last
+// ─────────────────────────────────────────────────────────────────────────────
 router.use(errorHandler);
 
 export default router;

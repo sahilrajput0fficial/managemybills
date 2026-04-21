@@ -78,7 +78,9 @@ export const router = express.Router();
  *       400:
  *         description: Invalid input
  */
-router.post("/create", createCustomerController);
+import { requireUnderLimit } from "../../middlewares/subscriptionMiddleware.js";
+
+router.post("/create", requireUnderLimit('customers'), createCustomerController);
 
 /**
  * @swagger

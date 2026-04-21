@@ -12,6 +12,8 @@ import { useDispatch, useSelector } from 'react-redux';
 import { selectActiveCompany } from '../../../store/slices/companySlice';
 import { fetchCustomers, setCurrentPage, resetCustomerState } from '../../../store/slices/customerSlice';
 import PartyProfile from '../../../features/parties/components/PartyProfile';
+import FeatureGate from '../../../components/FeatureGate';
+import { PLAN_LEVELS, FEATURE_KEYS } from '../../../constants/plans';
 
 const PartiesCustomers = () => {
   const dispatch = useDispatch();
@@ -149,7 +151,9 @@ const PartiesCustomers = () => {
           <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">Manage your customer list and outstanding balances.</p>
         </div>
         <div className="flex items-center gap-4">
-          <ExportOptions onExport={(type) => console.log(`Exporting Customers as ${type}`)} />
+          <FeatureGate feature={FEATURE_KEYS.DATA_EXPORT_IMPORT} mode="lock">
+            <ExportOptions onExport={(type) => console.log(`Exporting Customers as ${type}`)} />
+          </FeatureGate>
           <Button variant='primary' onClick={() => setIsModalOpen(true)}>
             <span className="material-symbols-outlined text-lg mr-2 font-bold">person_add</span>
             Add Customer

@@ -11,6 +11,8 @@ import ExportOptions from '../../../components/ui/ExportOptions';
 import { useDispatch, useSelector } from 'react-redux';
 import { selectActiveCompany } from '../../../store/slices/companySlice';
 import { fetchSuppliers, setCurrentPage, resetSupplierState } from '../../../store/slices/supplierSlice';
+import FeatureGate from '../../../components/FeatureGate';
+import { PLAN_LEVELS, FEATURE_KEYS } from '../../../constants/plans';
 
 const PartiesSuppliers = () => {
   const dispatch = useDispatch();
@@ -142,7 +144,9 @@ const PartiesSuppliers = () => {
           <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">Manage your vendor list and payables.</p>
         </div>
         <div className="flex items-center gap-4">
-          <ExportOptions onExport={(type) => console.log(`Exporting Suppliers as ${type}`)} />
+          <FeatureGate feature={FEATURE_KEYS.DATA_EXPORT_IMPORT} mode="lock">
+            <ExportOptions onExport={(type) => console.log(`Exporting Suppliers as ${type}`)} />
+          </FeatureGate>
           <Button variant='primary' onClick={() => setIsModalOpen(true)}>
             <span className="material-symbols-outlined text-lg mr-2 font-bold">local_shipping</span>
             Add Supplier

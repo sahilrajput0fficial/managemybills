@@ -15,6 +15,8 @@ import { useDispatch, useSelector } from 'react-redux';
 import { fetchItems, setCurrentProductsPage } from '../../../store/slices/itemsSlice';
 import { selectActiveCompany } from '../../../store/slices/companySlice';
 import Loader from '../../../components/ui/Loader';
+import FeatureGate from '../../../components/FeatureGate';
+import { FEATURE_KEYS } from '../../../constants/plans';
 
 const debounce = (func, wait) => {
   let timeout;
@@ -131,7 +133,7 @@ const InventoryItems = () => {
 
   const bulkActions = [
     { label: 'Bulk Delete', icon: 'delete', variant: 'danger', onClick: () => console.log('Bulk Delete', selectedItems) },
-    { label: 'Export Selected', icon: 'download', onClick: () => console.log('Export Selected', selectedItems) },
+    { label: 'Export Selected', icon: 'download', feature: FEATURE_KEYS.DATA_EXPORT_IMPORT, onClick: () => console.log('Export Selected', selectedItems) },
     { label: 'Update Status', icon: 'sync', onClick: () => console.log('Update Status', selectedItems) },
   ];
 
@@ -146,18 +148,24 @@ const InventoryItems = () => {
           </p>
         </div>
         <div className="flex items-center gap-2 flex-wrap">
-          <Button variant="secondary" className="h-9 px-3 shadow-sm">
-            <span className="material-symbols-outlined text-[18px] mr-1.5 font-bold text-red-500">picture_as_pdf</span>
-            PDF
-          </Button>
-          <Button variant="secondary" className="h-9 px-3 shadow-sm">
-            <span className="material-symbols-outlined text-[18px] mr-1.5 font-bold text-emerald-500">description</span>
-            Excel
-          </Button>
-          <Button variant="secondary" className="h-9 px-3 shadow-sm" onClick={() => setIsImportModalOpen(true)}>
-            <span className="material-symbols-outlined text-[18px] mr-1.5 font-bold text-slate-400">upload</span>
-            Import
-          </Button>
+          <FeatureGate feature={FEATURE_KEYS.DATA_EXPORT_IMPORT} mode="lock">
+            <Button variant="secondary" className="h-9 px-3 shadow-sm">
+              <span className="material-symbols-outlined text-[18px] mr-1.5 font-bold text-red-500">picture_as_pdf</span>
+              PDF
+            </Button>
+          </FeatureGate>
+          <FeatureGate feature={FEATURE_KEYS.DATA_EXPORT_IMPORT} mode="lock">
+            <Button variant="secondary" className="h-9 px-3 shadow-sm">
+              <span className="material-symbols-outlined text-[18px] mr-1.5 font-bold text-emerald-500">description</span>
+              Excel
+            </Button>
+          </FeatureGate>
+          <FeatureGate feature={FEATURE_KEYS.DATA_EXPORT_IMPORT} mode="lock">
+            <Button variant="secondary" className="h-9 px-3 shadow-sm" onClick={() => setIsImportModalOpen(true)}>
+              <span className="material-symbols-outlined text-[18px] mr-1.5 font-bold text-slate-400">upload</span>
+              Import
+            </Button>
+          </FeatureGate>
           <Button variant="primary" className="h-9 px-4 shadow-md shadow-primary/10" onClick={() => setIsAddItemModalOpen(true)}>
             <span className="material-symbols-outlined text-[18px] mr-1.5 font-bold">bolt</span>
             Quick Create
@@ -230,7 +238,9 @@ const InventoryItems = () => {
             <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 max-w-sm mx-auto">Adjust filters or add your first item.</p>
             <div className="flex gap-3 mt-6">
               <Button variant="primary" className="h-9 px-6 text-xs">Add New Item</Button>
-              <Button variant="secondary" className="h-9 px-6 text-xs" onClick={() => setIsImportModalOpen(true)}>Import Items</Button>
+              <FeatureGate feature={FEATURE_KEYS.DATA_EXPORT_IMPORT} mode="lock">
+                <Button variant="secondary" className="h-9 px-6 text-xs" onClick={() => setIsImportModalOpen(true)}>Import Items</Button>
+              </FeatureGate>
             </div>
           </div>
         ) : (

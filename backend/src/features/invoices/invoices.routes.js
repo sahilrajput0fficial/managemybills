@@ -64,7 +64,9 @@ const router = express.Router();
  *       200:
  *         description: Invoice created successfully
  */
-router.post('/', invoiceController.addInvoiceController);
+import { requireUnderLimit } from '../../middlewares/subscriptionMiddleware.js';
+
+router.post('/', requireUnderLimit('invoices'), invoiceController.addInvoiceController);
 
 /**
  * @swagger

@@ -6,6 +6,8 @@ import BulkActionBar from '../../../components/ui/BulkActionBar';
 import Pagination from '../../../components/ui/Pagination';
 import ExportOptions from '../../../components/ui/ExportOptions';
 import CreateBankTransactionModal from '../../../features/accounts/components/modals/CreateBankTransactionModal';
+import FeatureGate from '../../../components/FeatureGate';
+import { FEATURE_KEYS } from '../../../constants/plans';
 
 const BankTransactions = () => {
   const [selectedTransactions, setSelectedTransactions] = useState([]);
@@ -123,12 +125,16 @@ const BankTransactions = () => {
           <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">Track institutional money movement and reconciliations.</p>
         </div>
         <div className="flex items-center gap-4">
-          <ExportOptions onExport={handleExport} />
+          <FeatureGate feature={FEATURE_KEYS.DATA_EXPORT_IMPORT} mode="lock">
+            <ExportOptions onExport={handleExport} />
+          </FeatureGate>
 
-          <Button variant="outline" className="shadow-sm bg-white dark:bg-slate-800" onClick={() => alert('Import Statement')}>
-            <span className="material-symbols-outlined text-lg text-slate-400 mr-2">upload</span>
-            Import
-          </Button>
+          <FeatureGate feature={FEATURE_KEYS.DATA_EXPORT_IMPORT} mode="lock">
+            <Button variant="outline" className="shadow-sm bg-white dark:bg-slate-800" onClick={() => alert('Import Statement')}>
+              <span className="material-symbols-outlined text-lg text-slate-400 mr-2">upload</span>
+              Import
+            </Button>
+          </FeatureGate>
 
           <Button variant='primary' className='shrink-0' onClick={() => setIsNewTxnModalOpen(true)}>
             <span className="material-symbols-outlined text-lg mr-2 font-bold">add_circle</span>
@@ -153,7 +159,12 @@ const BankTransactions = () => {
         selectedCount={selectedTransactions.length}
         onClear={() => setSelectedTransactions([])}
         actions={[
-          { label: 'Export CSV', icon: 'download', onClick: () => handleExport('csv') },
+          { 
+            label: 'Export CSV', 
+            icon: 'download', 
+            onClick: () => handleExport('csv'),
+            feature: FEATURE_KEYS.DATA_EXPORT_IMPORT 
+          },
           { label: 'Reconcile Selected', icon: 'done_all', variant: 'secondary', onClick: () => console.log('Reconcile', selectedTransactions) },
           { label: 'Delete Selected', icon: 'delete', variant: 'danger', onClick: () => console.log('Delete', selectedTransactions) },
         ]}

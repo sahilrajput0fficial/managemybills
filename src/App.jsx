@@ -5,6 +5,8 @@ import { store } from './store';
 import { checkUserSession } from './store/slices/authSlice';
 import { fetchCompanies } from './store/slices/companySlice';
 import ProtectedRoute from './components/ProtectedRoute';
+import SubscriptionGuard from './components/SubscriptionGuard';
+import { PLAN_LEVELS } from './constants/plans';
 import DashboardLayout from './components/layout/DashboardLayout';
 
 // Eagerly load auth & layout pages (they are lightweight and needed immediately)
@@ -202,17 +204,18 @@ function AppContent() {
               <Route path="/cash-bank/cash-transactions" element={<CashTransactions />} />
               <Route path="/cash-bank/cheques"           element={<Cheques />} />
 
-              <Route path="/inventory/items"       element={<InventoryItems />} />
+              <Route path="/inventory" element={<SubscriptionGuard requiredPlan={PLAN_LEVELS.PRO}><InventoryItems /></SubscriptionGuard>} />
+              <Route path="/inventory/items"       element={<SubscriptionGuard requiredPlan={PLAN_LEVELS.PRO}><InventoryItems /></SubscriptionGuard>} />
               <Route path="/inventory/products"    element={<Navigate to="/inventory/items" replace />} />
-              <Route path="/inventory/categories"  element={<InventoryCategories />} />
-              <Route path="/inventory/brands"      element={<InventoryBrands />} />
-              <Route path="/inventory/models"      element={<InventoryModels />} />
-              <Route path="/inventory/units"       element={<InventoryUnits />} />
-              <Route path="/inventory/warehouses"  element={<InventoryGodowns />} />
-              <Route path="/inventory/transfers"   element={<InventoryTransfers />} />
-              <Route path="/inventory/adjustments" element={<InventoryAdjustments />} />
-              <Route path="/inventory/low-stock"   element={<InventoryAlerts />} />
-              <Route path="/inventory/stock-ledger" element={<StockLedger />} />
+              <Route path="/inventory/categories"  element={<SubscriptionGuard requiredPlan={PLAN_LEVELS.PRO}><InventoryCategories /></SubscriptionGuard>} />
+              <Route path="/inventory/brands"      element={<SubscriptionGuard requiredPlan={PLAN_LEVELS.PRO}><InventoryBrands /></SubscriptionGuard>} />
+              <Route path="/inventory/models"      element={<SubscriptionGuard requiredPlan={PLAN_LEVELS.PRO}><InventoryModels /></SubscriptionGuard>} />
+              <Route path="/inventory/units"       element={<SubscriptionGuard requiredPlan={PLAN_LEVELS.PRO}><InventoryUnits /></SubscriptionGuard>} />
+              <Route path="/inventory/warehouses"  element={<SubscriptionGuard requiredPlan={PLAN_LEVELS.PRO}><InventoryGodowns /></SubscriptionGuard>} />
+              <Route path="/inventory/transfers"   element={<SubscriptionGuard requiredPlan={PLAN_LEVELS.PRO}><InventoryTransfers /></SubscriptionGuard>} />
+              <Route path="/inventory/adjustments" element={<SubscriptionGuard requiredPlan={PLAN_LEVELS.PRO}><InventoryAdjustments /></SubscriptionGuard>} />
+              <Route path="/inventory/low-stock"   element={<SubscriptionGuard requiredPlan={PLAN_LEVELS.PRO}><InventoryAlerts /></SubscriptionGuard>} />
+              <Route path="/inventory/stock-ledger" element={<SubscriptionGuard requiredPlan={PLAN_LEVELS.PRO}><StockLedger /></SubscriptionGuard>} />
 
               <Route path="/income-expenses/income"            element={<IncomeEntries />} />
               <Route path="/income-expenses/expenses"          element={<ExpenseEntries />} />
@@ -230,13 +233,13 @@ function AppContent() {
               <Route path="/reports/purchase/item-wise"      element={<ItemWisePurchase />} />
               <Route path="/reports/purchase/vendor-wise"    element={<VendorWisePurchase />} />
               <Route path="/reports/purchase/returns"        element={<PurchaseReturnReport />} />
-              <Route path="/reports/accounts-tax"            element={<AccountsTaxReports />} />
-              <Route path="/reports/accounts-tax/gstr-1"     element={<GSTR1Report />} />
-              <Route path="/reports/accounts-tax/gstr-3b"    element={<GSTR3BSummary />} />
-              <Route path="/reports/accounts-tax/p-l"        element={<ProfitLossStatement />} />
-              <Route path="/reports/accounts-tax/balance-sheet" element={<BalanceSheet />} />
-              <Route path="/reports/accounts-tax/cash-flow"  element={<CashFlowReport />} />
-              <Route path="/reports/accounts-tax/day-book"   element={<DayBook />} />
+              <Route path="/reports/accounts-tax"            element={<SubscriptionGuard requiredPlan={PLAN_LEVELS.PRO}><AccountsTaxReports /></SubscriptionGuard>} />
+              <Route path="/reports/accounts-tax/gstr-1"     element={<SubscriptionGuard requiredPlan={PLAN_LEVELS.PRO}><GSTR1Report /></SubscriptionGuard>} />
+              <Route path="/reports/accounts-tax/gstr-3b"    element={<SubscriptionGuard requiredPlan={PLAN_LEVELS.PRO}><GSTR3BSummary /></SubscriptionGuard>} />
+              <Route path="/reports/accounts-tax/p-l"        element={<SubscriptionGuard requiredPlan={PLAN_LEVELS.PRO}><ProfitLossStatement /></SubscriptionGuard>} />
+              <Route path="/reports/accounts-tax/balance-sheet" element={<SubscriptionGuard requiredPlan={PLAN_LEVELS.PRO}><BalanceSheet /></SubscriptionGuard>} />
+              <Route path="/reports/accounts-tax/cash-flow"  element={<SubscriptionGuard requiredPlan={PLAN_LEVELS.PRO}><CashFlowReport /></SubscriptionGuard>} />
+              <Route path="/reports/accounts-tax/day-book"   element={<SubscriptionGuard requiredPlan={PLAN_LEVELS.PRO}><DayBook /></SubscriptionGuard>} />
               <Route path="/reports/inventory"               element={<InventoryReports />} />
               <Route path="/reports/inventory/stock-summary" element={<StockSummary />} />
               <Route path="/reports/inventory/low-stock"     element={<LowStockReport />} />
@@ -257,21 +260,21 @@ function AppContent() {
               <Route path="/utilities/hsn-finder"       element={<HSNFinder />} />
               <Route path="/utilities/unit-converter"   element={<UnitConverter />} />
               <Route path="/utilities/cash-counter"     element={<CashCounter />} />
-              <Route path="/utilities/export-data"      element={<ExportData />} />
-              <Route path="/utilities/import-data"      element={<ImportData />} />
+              <Route path="/utilities/export-data"      element={<SubscriptionGuard requiredPlan={PLAN_LEVELS.PRO}><ExportData /></SubscriptionGuard>} />
+              <Route path="/utilities/import-data"      element={<SubscriptionGuard requiredPlan={PLAN_LEVELS.PRO}><ImportData /></SubscriptionGuard>} />
               <Route path="/utilities/sample-templates" element={<SampleTemplates />} />
-              <Route path="/utilities/backup-restore"   element={<BackupRestore />} />
+              <Route path="/utilities/backup-restore"   element={<SubscriptionGuard requiredPlan={PLAN_LEVELS.PRO}><BackupRestore /></SubscriptionGuard>} />
 
               {/* Settings */}
               <Route path="/settings"           element={<SettingsOverview />} />
               <Route path="/settings/workspace" element={<WorkspaceSettings />} />
               <Route path="/settings/payments"  element={<PaymentSettings />} />
-              <Route path="/settings/staff"     element={<StaffManagement />} />
+              <Route path="/settings/staff"     element={<SubscriptionGuard requiredPlan={PLAN_LEVELS.PRO}><StaffManagement /></SubscriptionGuard>} />
               <Route path="/settings/templates" element={<InvoiceTemplates />} />
               <Route path="/settings/profile"   element={<WorkspaceSettings />} />
 
-              <Route path="/audit-logs"    element={<SystemLogs />} />
-              <Route path="/recycle-bin"   element={<RecycleBin />} />
+              <Route path="/audit-logs"    element={<SubscriptionGuard requiredPlan={PLAN_LEVELS.PRO}><SystemLogs /></SubscriptionGuard>} />
+              <Route path="/recycle-bin"   element={<SubscriptionGuard requiredPlan={PLAN_LEVELS.PRO}><RecycleBin /></SubscriptionGuard>} />
               <Route path="/billing-plan"  element={<BillingPlan />} />
               <Route path="/support"       element={<Support />} />
             </Route>

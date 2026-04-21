@@ -3,8 +3,10 @@ import React, { useState, useEffect, useRef } from 'react';
 import { useSelector, useDispatch } from 'react-redux';
 import { setActiveCompanyId, selectActiveCompany } from '../../store/slices/companySlice';
 import CreateCompanyModal from '../../features/companies/components/CreateCompanyModal';
+import FeatureGate from '../FeatureGate';
+import { PLAN_LEVELS, FEATURE_KEYS } from '../../constants/plans';
 
-const SidebarItem = ({ icon, label, to = "#", isCollapsed = false }) => {
+const SidebarItem = ({ icon, label, to = "#", isCollapsed = false, isLocked = false }) => {
   const [showTooltip, setShowTooltip] = useState(false);
 
   return (
@@ -13,21 +15,36 @@ const SidebarItem = ({ icon, label, to = "#", isCollapsed = false }) => {
         to={to}
         onMouseEnter={() => setShowTooltip(true)}
         onMouseLeave={() => setShowTooltip(false)}
-        className={({ isActive }) => `flex items-center gap-3 rounded-lg transition-all duration-300 w-full ${isCollapsed ? 'justify-center h-10 w-10 mx-auto' : 'px-3 py-1.5'
-          } ${isActive
-            ? 'bg-primary text-white shadow-sm shadow-primary/20 font-bold'
-            : 'text-slate-500 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white'
-          }`}
+        className={({ isActive }) => {
+          const isActuallyActive = isActive && !isLocked;
+          return `flex items-center gap-3 rounded-lg transition-all duration-300 w-full ${isCollapsed ? 'justify-center h-10 w-10 mx-auto' : 'px-3 py-1.5'
+            } ${isActuallyActive
+              ? 'bg-primary text-white shadow-sm shadow-primary/20 font-bold'
+              : isLocked 
+                ? 'text-slate-400 dark:text-slate-500 hover:bg-slate-50 dark:hover:bg-slate-800'
+                : 'text-slate-500 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white'
+            }`;
+        }}
       >
-        {({ isActive }) => (
-          <>
-            <span className={`material-symbols-outlined text-[20px] ${isActive ? 'fill-current' : ''}`}
-              style={{ fontVariationSettings: isActive ? "'FILL' 1" : "'FILL' 0" }}>
-              {icon}
-            </span>
-            {!isCollapsed && <span className="text-sm font-medium whitespace-nowrap overflow-hidden text-ellipsis">{label}</span>}
-          </>
-        )}
+        {({ isActive }) => {
+          const isActuallyActive = isActive && !isLocked;
+          return (
+            <>
+              <span className={`material-symbols-outlined text-[20px] ${isActuallyActive ? 'fill-current' : ''}`}
+                style={{ fontVariationSettings: isActuallyActive ? "'FILL' 1" : "'FILL' 0" }}>
+                {isLocked ? 'lock' : icon}
+              </span>
+              {!isCollapsed && (
+                <div className="flex-1 flex items-center justify-between min-w-0">
+                  <span className="text-sm font-medium whitespace-nowrap overflow-hidden text-ellipsis">{label}</span>
+                  {isLocked && (
+                     <span className="material-symbols-outlined text-[14px] font-black text-amber-500/80 ml-1">workspace_premium</span>
+                  )}
+                </div>
+              )}
+            </>
+          );
+        }}
       </NavLink>
 
       {isCollapsed && showTooltip && (
@@ -206,18 +223,27 @@ const Sidebar = ({ isCollapsed, onToggle }) => {
 
         <hr className="border-slate-100 dark:border-slate-800 mx-1 opacity-50" />
 
-        <NavGroup title="Inventory" isCollapsed={isCollapsed}>
-          <SidebarItem icon="inventory_2" label="Items" to="/inventory/items" isCollapsed={isCollapsed} />
-          <SidebarItem icon="menu_book" label="Stock Ledger" to="/inventory/stock-ledger" isCollapsed={isCollapsed} />
-          <SidebarItem icon="category" label="Categories" to="/inventory/categories" isCollapsed={isCollapsed} />
-          <SidebarItem icon="branding_watermark" label="Brands" to="/inventory/brands" isCollapsed={isCollapsed} />
-          <SidebarItem icon="layers" label="Models" to="/inventory/models" isCollapsed={isCollapsed} />
-          <SidebarItem icon="straighten" label="Units" to="/inventory/units" isCollapsed={isCollapsed} />
-          <SidebarItem icon="warehouse" label="Godown / Warehouse" to="/inventory/warehouses" isCollapsed={isCollapsed} />
-          <SidebarItem icon="move_item" label="Stock Transfer" to="/inventory/transfers" isCollapsed={isCollapsed} />
-          <SidebarItem icon="settings_suggest" label="Stock Adjustment" to="/inventory/adjustments" isCollapsed={isCollapsed} />
-          <SidebarItem icon="notification_important" label="Low Stock Alert" to="/inventory/low-stock" isCollapsed={isCollapsed} />
-        </NavGroup>
+        <FeatureGate 
+          feature={FEATURE_KEYS.INVENTORY_MANAGEMENT} 
+          fallback={
+            <NavGroup title="Inventory (Pro)" isCollapsed={isCollapsed}>
+              <SidebarItem icon="lock" label="Upgrade to Pro" to="/billing-plan" isCollapsed={isCollapsed} isLocked={true} />
+            </NavGroup>
+          }
+        >
+          <NavGroup title="Inventory" isCollapsed={isCollapsed}>
+            <SidebarItem icon="inventory_2" label="Items" to="/inventory/items" isCollapsed={isCollapsed} />
+            <SidebarItem icon="menu_book" label="Stock Ledger" to="/inventory/stock-ledger" isCollapsed={isCollapsed} />
+            <SidebarItem icon="category" label="Categories" to="/inventory/categories" isCollapsed={isCollapsed} />
+            <SidebarItem icon="branding_watermark" label="Brands" to="/inventory/brands" isCollapsed={isCollapsed} />
+            <SidebarItem icon="layers" label="Models" to="/inventory/models" isCollapsed={isCollapsed} />
+            <SidebarItem icon="straighten" label="Units" to="/inventory/units" isCollapsed={isCollapsed} />
+            <SidebarItem icon="warehouse" label="Godown / Warehouse" to="/inventory/warehouses" isCollapsed={isCollapsed} />
+            <SidebarItem icon="move_item" label="Stock Transfer" to="/inventory/transfers" isCollapsed={isCollapsed} />
+            <SidebarItem icon="settings_suggest" label="Stock Adjustment" to="/inventory/adjustments" isCollapsed={isCollapsed} />
+            <SidebarItem icon="notification_important" label="Low Stock Alert" to="/inventory/low-stock" isCollapsed={isCollapsed} />
+          </NavGroup>
+        </FeatureGate>
         <hr className="border-slate-100 dark:border-slate-800 mx-1 opacity-50" />
         <NavGroup title="Cash & Bank" isCollapsed={isCollapsed}>
           <SidebarItem icon="account_balance" label="Accounts" to="/cash-bank/accounts" isCollapsed={isCollapsed} />
@@ -238,7 +264,9 @@ const Sidebar = ({ isCollapsed, onToggle }) => {
         <NavGroup title="Reports" isCollapsed={isCollapsed}>
           <SidebarItem icon="analytics" label="Sales Reports" to="/reports/sales" isCollapsed={isCollapsed} />
           <SidebarItem icon="monitoring" label="Purchase Reports" to="/reports/purchase" isCollapsed={isCollapsed} />
-          <SidebarItem icon="account_balance_wallet" label="Accounts & Tax" to="/reports/accounts-tax" isCollapsed={isCollapsed} />
+          <FeatureGate feature={FEATURE_KEYS.ADVANCED_ANALYTICS} fallback={<SidebarItem icon="lock" label="Accounts & Tax (Pro)" to="/billing-plan" isCollapsed={isCollapsed} isLocked={true} />}>
+            <SidebarItem icon="account_balance_wallet" label="Accounts & Tax" to="/reports/accounts-tax" isCollapsed={isCollapsed} />
+          </FeatureGate>
           <SidebarItem icon="inventory" label="Inventory Reports" to="/reports/inventory" isCollapsed={isCollapsed} />
           <SidebarItem icon="groups" label="Party Reports" to="/reports/party" isCollapsed={isCollapsed} />
           <SidebarItem icon="receipt_long" label="TDS Reports" to="/reports/tds" isCollapsed={isCollapsed} />
@@ -247,35 +275,66 @@ const Sidebar = ({ isCollapsed, onToggle }) => {
 
         <hr className="border-slate-100 dark:border-slate-800 mx-1 opacity-50" />
 
-        <NavGroup title="Utilities" isCollapsed={isCollapsed}>
+        <NavGroup title="Basic Utilities" isCollapsed={isCollapsed}>
           <SidebarItem icon="calculate" label="GST Calculator" to="/utilities/gst-calculator" isCollapsed={isCollapsed} />
           <SidebarItem icon="find_in_page" label="HSN/SAC Finder" to="/utilities/hsn-finder" isCollapsed={isCollapsed} />
           <SidebarItem icon="balance" label="Unit Converter" to="/utilities/unit-converter" isCollapsed={isCollapsed} />
           <SidebarItem icon="payments" label="Cash Counter" to="/utilities/cash-counter" isCollapsed={isCollapsed} />
-          <SidebarItem icon="download" label="Export Data" to="/utilities/export-data" isCollapsed={isCollapsed} />
-          <SidebarItem icon="upload" label="Import Data" to="/utilities/import-data" isCollapsed={isCollapsed} />
-          <SidebarItem icon="folder_open" label="Sample Templates" to="/utilities/sample-templates" isCollapsed={isCollapsed} />
-          <SidebarItem icon="backup" label="Backup & Restore" to="/utilities/backup-restore" isCollapsed={isCollapsed} />
         </NavGroup>
+
+        <FeatureGate 
+          feature={FEATURE_KEYS.DATA_EXPORT_IMPORT} 
+          fallback={
+            <NavGroup title="Data Management (Pro)" isCollapsed={isCollapsed}>
+              <SidebarItem icon="lock" label="Unlock Pro Features" to="/billing-plan" isCollapsed={isCollapsed} isLocked={true} />
+            </NavGroup>
+          }
+        >
+          <NavGroup title="Data Management" isCollapsed={isCollapsed}>
+            <SidebarItem icon="download" label="Export Data" to="/utilities/export-data" isCollapsed={isCollapsed} />
+            <SidebarItem icon="upload" label="Import Data" to="/utilities/import-data" isCollapsed={isCollapsed} />
+            <SidebarItem icon="folder_open" label="Sample Templates" to="/utilities/sample-templates" isCollapsed={isCollapsed} />
+            <SidebarItem icon="backup" label="Backup & Restore" to="/utilities/backup-restore" isCollapsed={isCollapsed} />
+          </NavGroup>
+        </FeatureGate>
 
         <hr className="border-slate-100 dark:border-slate-800 mx-1 opacity-50" />
 
         <NavGroup title="Settings" isCollapsed={isCollapsed}>
           <SidebarItem icon="workspaces" label="Workspace Settings" to="/settings/workspace" isCollapsed={isCollapsed} />
           <SidebarItem icon="credit_card" label="Payment Settings" to="/settings/payments" isCollapsed={isCollapsed} />
-          <SidebarItem icon="manage_accounts" label="Staff Management" to="/settings/staff" isCollapsed={isCollapsed} />
+          <FeatureGate 
+            feature={FEATURE_KEYS.STAFF_MANAGEMENT} 
+            fallback={
+               <SidebarItem icon="lock" label="Staff Management (Pro)" to="/billing-plan" isCollapsed={isCollapsed} isLocked={true} />
+            }
+          >
+            <SidebarItem icon="manage_accounts" label="Staff Management" to="/settings/staff" isCollapsed={isCollapsed} />
+          </FeatureGate>
           <SidebarItem icon="description" label="Invoice Templates" to="/settings/templates" isCollapsed={isCollapsed} />
           <SidebarItem icon="settings" label="All Settings" to="/settings" isCollapsed={isCollapsed} />
         </NavGroup>
 
         <hr className="border-slate-100 dark:border-slate-800 mx-1 opacity-50" />
-        <NavGroup title="Audit Logs" isCollapsed={isCollapsed}>
-          <SidebarItem icon="description" label="Audit Logs" to="/audit-logs" isCollapsed={isCollapsed} />
-        </NavGroup>
+        <FeatureGate 
+          feature={FEATURE_KEYS.ADVANCED_ANALYTICS} 
+          fallback={<SidebarItem icon="lock" label="Audit Logs (Pro)" to="/billing-plan" isCollapsed={isCollapsed} isLocked={true} />}
+        >
+          <NavGroup title="Audit Logs" isCollapsed={isCollapsed}>
+            <SidebarItem icon="description" label="Audit Logs" to="/audit-logs" isCollapsed={isCollapsed} />
+          </NavGroup>
+        </FeatureGate>
+
         <hr className="border-slate-100 dark:border-slate-800 mx-1 opacity-50" />
-        <NavGroup title="Recycle Bin" isCollapsed={isCollapsed}>
-          <SidebarItem icon="delete" label="Recycle Bin" to="/recycle-bin" isCollapsed={isCollapsed} />
-        </NavGroup>
+
+        <FeatureGate 
+          feature={FEATURE_KEYS.ADVANCED_ANALYTICS} 
+          fallback={<SidebarItem icon="lock" label="Recycle Bin (Pro)" to="/billing-plan" isCollapsed={isCollapsed} isLocked={true} />}
+        >
+          <NavGroup title="Recycle Bin" isCollapsed={isCollapsed}>
+            <SidebarItem icon="delete" label="Recycle Bin" to="/recycle-bin" isCollapsed={isCollapsed} />
+          </NavGroup>
+        </FeatureGate>
 
         <hr className="border-slate-100 dark:border-slate-800 mx-1 opacity-50" />
 

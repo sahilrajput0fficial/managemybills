@@ -54,7 +54,9 @@ export const router = express.Router();
  *       201:
  *         description: Supplier created successfully
  */
-router.post("/create", createSupplierController);
+import { requireUnderLimit } from "../../middlewares/subscriptionMiddleware.js";
+
+router.post("/create", requireUnderLimit('suppliers'), createSupplierController);
 
 /**
  * @swagger

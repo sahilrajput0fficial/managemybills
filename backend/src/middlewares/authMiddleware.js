@@ -1,4 +1,6 @@
 import { createClient } from "@supabase/supabase-js";
+import pool from "../config/db.js";
+import { PLAN_LEVELS } from "../config/plans.js";
 
 // Initialize local supabase client for middleware
 const supabaseUrl = process.env.SUPABASE_URL;
@@ -68,11 +70,27 @@ const authMiddleware = async (req, res, next) => {
             }
         }
 
-        // Attach user info to request
+        // ─────────────────────────────────────────────────────────────────────
+        // Fetch user plan ONCE here so subscription middleware doesn't need
+        // an extra DB query per request (eliminates the N+1 pattern).
+        // ─────────────────────────────────────────────────────────────────────
+        let userPlan = PLAN_LEVELS.FREE;
+        try {
+            const { rows } = await pool.query(
+                "SELECT plan FROM users WHERE id = $1",
+                [user.id]
+            );
+            userPlan = rows[0]?.plan ?? PLAN_LEVELS.FREE;
+        } catch (_dbErr) {
+            // Non-fatal: if users table query fails, default to FREE (most restrictive)
+        }
+
+        // Attach user info + plan to request — available to all downstream middleware
         req.user = {
             id: user.id,
             email: user.email,
             email_confirmed_at: user.email_confirmed_at,
+            plan: Number(userPlan),
         };
 
         next();

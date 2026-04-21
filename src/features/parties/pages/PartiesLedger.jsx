@@ -6,6 +6,8 @@ import PartiesTable from '../../../features/parties/components/PartiesTable';
 import Pagination from '../../../components/ui/Pagination';
 import Select from '../../../components/ui/Select';
 import ExportOptions from '../../../components/ui/ExportOptions';
+import FeatureGate from '../../../components/FeatureGate';
+import { FEATURE_KEYS } from '../../../constants/plans';
 import { selectActiveCompany } from '../../../store/slices/companySlice';
 import { fetchLedger } from '../../../store/slices/ledgerSlice';
 import { fetchCustomers } from '../../../store/slices/customerSlice';
@@ -119,11 +121,15 @@ const PartiesLedger = () => {
           <p className="text-sm text-slate-500 dark:text-slate-400 mt-1 max-w-md">Track all transactions, invoices, and payments for your customers and suppliers in one place.</p>
         </div>
         <div className="flex flex-wrap items-center gap-3">
-          <ExportOptions onExport={(type) => console.log(`Exporting Ledger as ${type}`)} />
-          <Button variant="outline" className="h-11 px-6 font-bold border-2">
-            <span className="material-symbols-outlined text-lg mr-2 font-black">print</span>
-            Print All
-          </Button>
+          <FeatureGate feature={FEATURE_KEYS.DATA_EXPORT_IMPORT} mode="lock">
+            <ExportOptions onExport={(type) => console.log(`Exporting Ledger as ${type}`)} />
+          </FeatureGate>
+          <FeatureGate feature={FEATURE_KEYS.DATA_EXPORT_IMPORT} mode="lock">
+            <Button variant="outline" className="h-11 px-6 font-bold border-2">
+              <span className="material-symbols-outlined text-lg mr-2 font-black">print</span>
+              Print All
+            </Button>
+          </FeatureGate>
           <Button variant="primary" className="h-11 px-6 font-bold shadow-lg shadow-primary/20 bg-primary">
             <span className="material-symbols-outlined text-lg mr-2 font-black">add</span>
             New Entry

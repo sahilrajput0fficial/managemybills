@@ -44,7 +44,7 @@ export const getMe = async (req, res, next) => {
              VALUES ($1, $2, $3, $4)
              ON CONFLICT (email) DO UPDATE 
              SET id = EXCLUDED.id, name = EXCLUDED.name, updated_at = NOW()
-             RETURNING id, name, email, created_at, updated_at`,
+             RETURNING id, name, email, created_at, updated_at, plan, subscription_status`,
             [id, email.split('@')[0], email.toLowerCase(), 'managed_by_supabase']
         );
 
@@ -59,6 +59,8 @@ export const getMe = async (req, res, next) => {
                 emailVerified: !!req.user.email_confirmed_at,
                 createdAt: user.created_at,
                 updatedAt: user.updated_at,
+                plan: user.plan,
+                subscriptionStatus: user.subscription_status
             },
         });
     } catch (error) {
