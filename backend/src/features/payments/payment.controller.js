@@ -1,4 +1,5 @@
 import * as paymentService from "./payment.services.js";
+import { clearCache } from "../../middlewares/cache.js";
 
 export const getPayments = async (req, res) => {
     try {
@@ -60,6 +61,11 @@ export const createPayment = async (req, res) => {
         };
 
         const result = await paymentService.EntryPayment(null, paymentData);
+        
+        // Invalidate caches
+        clearCache("payments", companyId);
+        clearCache("ledger", companyId);
+        clearCache("dashboard", companyId);
 
         console.log("createPayment: Success. ID:", result.id);
         res.status(201).json({

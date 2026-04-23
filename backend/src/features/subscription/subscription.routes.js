@@ -1,5 +1,6 @@
 import express from "express";
 import { getPlans, getSubscriptionUsage } from "./subscription.controller.js";
+import { cacheMiddleware } from "../../middlewares/cache.js";
 
 const router = express.Router();
 
@@ -9,13 +10,13 @@ const router = express.Router();
  * The frontend fetches this once on startup to drive UI gating.
  * No authentication required.
  */
-router.get("/plans", getPlans);
+router.get("/plans", cacheMiddleware(3600), getPlans);
 
 /**
  * GET /api/v1/subscription/usage
  * Protected — requires authMiddleware (applied in routes/index.js).
  * Returns current user's plan + usage stats relative to plan limits.
  */
-router.get("/usage", getSubscriptionUsage);
+router.get("/usage", cacheMiddleware(300), getSubscriptionUsage);
 
 export default router;

@@ -1,4 +1,5 @@
 import { addCategory, getCategories, addBrand, getBrands, addUnit, getUnits, addModel, getModels, addItem, getItems } from "./items.services.js";
+import { clearCache } from "../../middlewares/cache.js";
 
 export const addItemController = async (req, res, next) => {
     try {
@@ -8,6 +9,13 @@ export const addItemController = async (req, res, next) => {
             created_by: req.user.id
         };
         const result = await addItem(itemData);
+
+        // Invalidate caches
+        clearCache("/api/v1/items/get", req.currentCompanyId);
+        clearCache("/api/v1/subscription/usage", req.currentCompanyId);
+        clearCache("dashboard", req.currentCompanyId);
+        clearCache("inventory", req.currentCompanyId);
+
         res.status(200).json({
             success: true,
             message: "Item added successfully",
@@ -38,6 +46,10 @@ export const addCategoryController = async (req, res, next) => {
             ...req.body,
             company_id: req.currentCompanyId
         });
+
+        // Invalidate caches
+        clearCache("/api/v1/items/category/get", req.currentCompanyId);
+
         res.status(200).json({
             success: true,
             message: "Category added successfully",
@@ -71,6 +83,10 @@ export const addBrandController = async (req, res, next) => {
             ...req.body,
             company_id: req.currentCompanyId
         });
+
+        // Invalidate caches
+        clearCache("/api/v1/items/brand/get", req.currentCompanyId);
+
         res.status(200).json({
             success: true,
             message: "Brand added successfully",
@@ -103,6 +119,10 @@ export const addUnitController = async (req, res, next) => {
             ...req.body,
             company_id: req.currentCompanyId
         });
+
+        // Invalidate caches
+        clearCache("/api/v1/items/unit/get", req.currentCompanyId);
+
         res.status(200).json({
             success: true,
             message: "Unit added successfully",
@@ -135,6 +155,10 @@ export const addModelController = async (req, res, next) => {
             ...req.body,
             company_id: req.currentCompanyId
         });
+
+        // Invalidate caches
+        clearCache("/api/v1/items/model/get", req.currentCompanyId);
+
         res.status(200).json({
             success: true,
             message: "Model added successfully",

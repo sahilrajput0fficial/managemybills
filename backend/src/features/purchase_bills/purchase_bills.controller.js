@@ -1,4 +1,5 @@
 import * as purchaseServices from './purchase_bills.services.js';
+import { clearCache } from '../../middlewares/cache.js';
 
 export const addPurchaseBillController = async (req, res, next) => {
     try {
@@ -16,6 +17,13 @@ export const addPurchaseBillController = async (req, res, next) => {
             created_by: req.user.id
         };
         const newBill = await purchaseServices.addPurchaseBill(billData);
+
+        // Invalidate caches
+        clearCache("/api/v1/purchase_bills", req.currentCompanyId);
+        clearCache("inventory", req.currentCompanyId);
+        clearCache("ledger", req.currentCompanyId);
+        clearCache("dashboard", req.currentCompanyId);
+
         res.status(201).json({
             success: true,
             message: 'Purchase Bill added successfully',

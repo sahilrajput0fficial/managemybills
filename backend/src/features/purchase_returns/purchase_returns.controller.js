@@ -1,4 +1,5 @@
 import * as purchaseServices from './purchase_returns.services.js';
+import { clearCache } from '../../middlewares/cache.js';
 
 export const addPurchaseReturnController = async (req, res, next) => {
     try {
@@ -16,6 +17,11 @@ export const addPurchaseReturnController = async (req, res, next) => {
             created_by: req.user.id
         };
         const newReturn = await purchaseServices.addPurchaseReturn(returnData);
+        
+        // Invalidate caches
+        clearCache("inventory", req.currentCompanyId);
+        clearCache("dashboard", req.currentCompanyId);
+
         res.status(201).json({
             success: true,
             message: 'Purchase Return added successfully',

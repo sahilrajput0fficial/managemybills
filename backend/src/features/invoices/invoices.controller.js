@@ -2,6 +2,7 @@ import * as invoiceService from './invoices.services.js';
 import { getCompanyById } from '../companies/companies.services.js';
 import { generateInvoiceHtml } from './invoiceHtmlTemplate.js';
 import puppeteer from 'puppeteer';
+import { clearCache } from '../../middlewares/cache.js';
 
 export const addInvoiceController = async (req, res) => {
     try {
@@ -11,6 +12,13 @@ export const addInvoiceController = async (req, res) => {
             created_by: req.user.id
         };
         const result = await invoiceService.addInvoice(invoiceData);
+        
+        // Invalidate usage cache so dashboard reflects the new invoice count
+        clearCache("/api/v1/subscription/usage", req.currentCompanyId);
+        clearCache("inventory", req.currentCompanyId);
+        clearCache("ledger", req.currentCompanyId);
+        clearCache("dashboard", req.currentCompanyId); // New invoices might show on dashboard
+
         res.status(201).json(result);
     } catch (err) {
         res.status(500).json({ message: err.message || 'Error creating invoice' });
@@ -51,6 +59,13 @@ export const updateInvoiceController = async (req, res) => {
             created_by: req.user.id
         };
         await invoiceService.updateInvoice(id, invoiceData);
+        
+        // Invalidate usage and dashboard caches
+        clearCache("/api/v1/subscription/usage", req.currentCompanyId);
+        clearCache("dashboard", req.currentCompanyId);
+        clearCache("inventory", req.currentCompanyId);
+        clearCache("ledger", req.currentCompanyId);
+
         res.json({ message: 'Invoice updated successfully' });
     } catch (err) {
         res.status(500).json({ message: err.message || 'Error updating invoice' });
@@ -61,6 +76,12 @@ export const cancelInvoiceController = async (req, res) => {
     try {
         const { id } = req.params;
         await invoiceService.cancelInvoice(id, req.user.id);
+        
+        // Invalidate caches
+        clearCache("/api/v1/subscription/usage", req.currentCompanyId);
+        clearCache("dashboard", req.currentCompanyId);
+        clearCache("ledger", req.currentCompanyId);
+
         res.json({ message: 'Invoice cancelled successfully' });
     } catch (err) {
         res.status(500).json({ message: err.message || 'Error cancelling invoice' });
@@ -71,6 +92,11 @@ export const softDeleteInvoiceController = async (req, res) => {
     try {
         const { id } = req.params;
         await invoiceService.softDeleteInvoice(id, req.currentCompanyId, req.user.id);
+        
+        // Invalidate caches
+        clearCache("/api/v1/subscription/usage", req.currentCompanyId);
+        clearCache("dashboard", req.currentCompanyId);
+
         res.json({ message: 'Invoice moved to recycle bin' });
     } catch (err) {
         res.status(500).json({ message: err.message || 'Error deleting invoice' });
@@ -82,6 +108,11 @@ export const updateInvoiceNumberController = async (req, res) => {
         const { id } = req.params;
         const { invoice_number } = req.body;
         await invoiceService.updateInvoiceNumber(id, invoice_number);
+        
+        // No need to clear dashboard for just invoice number, but dashboard might show it? 
+        // Better be safe as dashboard might list recent invoices.
+        clearCache("dashboard", req.currentCompanyId);
+
         res.json({ message: 'Invoice number updated successfully' });
     } catch (err) {
         res.status(500).json({ message: err.message || 'Error updating invoice number' });
@@ -95,6 +126,12 @@ export const bulkAddInvoicesController = async (req, res) => {
             return res.status(400).json({ message: 'Invalid invoices data' });
         }
         const result = await invoiceService.bulkAddInvoices(invoices, req.currentCompanyId, req.user.id);
+        
+        // Invalidate caches
+        clearCache("/api/v1/subscription/usage", req.currentCompanyId);
+        clearCache("dashboard", req.currentCompanyId);
+        clearCache("ledger", req.currentCompanyId);
+
         res.json(result);
     } catch (err) {
         res.status(500).json({ message: err.message || 'Error processing bulk import' });
@@ -108,6 +145,11 @@ export const bulkCancelInvoicesController = async (req, res) => {
             return res.status(400).json({ message: 'Invalid IDs data' });
         }
         const result = await invoiceService.bulkCancelInvoices(ids, req.user.id);
+        
+        // Invalidate caches
+        clearCache("/api/v1/subscription/usage", req.currentCompanyId);
+        clearCache("dashboard", req.currentCompanyId);
+
         res.json(result);
     } catch (err) {
         res.status(500).json({ message: err.message || 'Error processing bulk cancellation' });
@@ -121,6 +163,11 @@ export const bulkSoftDeleteInvoicesController = async (req, res) => {
             return res.status(400).json({ message: 'Invalid IDs data' });
         }
         const result = await invoiceService.bulkSoftDeleteInvoices(ids, req.currentCompanyId, req.user.id);
+        
+        // Invalidate caches
+        clearCache("/api/v1/subscription/usage", req.currentCompanyId);
+        clearCache("dashboard", req.currentCompanyId);
+
         res.json(result);
     } catch (err) {
         res.status(500).json({ message: err.message || 'Error processing bulk deletion' });

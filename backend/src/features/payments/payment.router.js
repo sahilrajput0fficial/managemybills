@@ -1,5 +1,6 @@
 import express from "express";
 import * as paymentController from "./payment.controller.js";
+import { cacheMiddleware } from "../../middlewares/cache.js";
 
 const router = express.Router();
 
@@ -34,7 +35,7 @@ const router = express.Router();
  *       200:
  *         description: List of payments fetched successfully
  */
-router.get("/get", paymentController.getPayments);
+router.get("/get", cacheMiddleware(600), paymentController.getPayments);
 
 /**
  * @swagger

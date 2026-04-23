@@ -1,5 +1,6 @@
 import express from "express";
 import { createSupplierController, getSupplierController } from "./supplier.controller.js";
+import { cacheMiddleware } from "../../middlewares/cache.js";
 
 export const router = express.Router();
 
@@ -82,7 +83,7 @@ router.post("/create", requireUnderLimit('suppliers'), createSupplierController)
  *       200:
  *         description: Suppliers fetched successfully
  */
-router.get("/get", getSupplierController);
+router.get("/get", cacheMiddleware(600), getSupplierController);
 
 export default router;
 

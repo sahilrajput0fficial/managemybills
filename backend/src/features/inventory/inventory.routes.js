@@ -1,5 +1,6 @@
 import express from "express";
 import { getStockLedgerController } from "./inventory.controller.js";
+import { cacheMiddleware } from "../../middlewares/cache.js";
 
 const inventoryRouter = express.Router();
 
@@ -39,6 +40,6 @@ const inventoryRouter = express.Router();
  *       200:
  *         description: Stock ledger fetched successfully
  */
-inventoryRouter.get("/stock-ledger", getStockLedgerController);
+inventoryRouter.get("/stock-ledger", cacheMiddleware(300), getStockLedgerController);
 
 export default inventoryRouter;

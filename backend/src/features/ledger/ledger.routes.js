@@ -1,5 +1,6 @@
 import express from "express";
 import * as ledgerController from "./ledger.controller.js";
+import { cacheMiddleware } from "../../middlewares/cache.js";
 
 const router = express.Router();
 
@@ -39,6 +40,6 @@ const router = express.Router();
  *       200:
  *         description: Ledger entries fetched successfully
  */
-router.get("/", ledgerController.getLedger);
+router.get("/", cacheMiddleware(300), ledgerController.getLedger);
 
 export default router;

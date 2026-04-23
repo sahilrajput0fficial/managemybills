@@ -6,6 +6,7 @@ import {
     addItemController, getItemsController
 } from "./items.controller.js";
 import express from "express";
+import { cacheMiddleware } from "../../middlewares/cache.js";
 
 const itemsRoutes = express.Router();
 
@@ -73,7 +74,7 @@ itemsRoutes.post("/category/add", addCategoryController);
  *       200:
  *         description: Categories fetched successfully
  */
-itemsRoutes.get("/category/get", getCategoriesController);
+itemsRoutes.get("/category/get", cacheMiddleware(3600), getCategoriesController);
 
 /**
  * @swagger
@@ -132,7 +133,7 @@ itemsRoutes.post("/brand/add", addBrandController);
  *       200:
  *         description: Brands fetched successfully
  */
-itemsRoutes.get("/brand/get", getBrandsController);
+itemsRoutes.get("/brand/get", cacheMiddleware(3600), getBrandsController);
 
 /**
  * @swagger
@@ -191,7 +192,7 @@ itemsRoutes.post("/unit/add", addUnitController);
  *       200:
  *         description: Units fetched successfully
  */
-itemsRoutes.get("/unit/get", getUnitsController);
+itemsRoutes.get("/unit/get", cacheMiddleware(3600), getUnitsController);
 
 /**
  * @swagger
@@ -250,7 +251,7 @@ itemsRoutes.post("/model/add", addModelController);
  *       200:
  *         description: Models fetched successfully
  */
-itemsRoutes.get("/model/get", getModelsController);
+itemsRoutes.get("/model/get", cacheMiddleware(3600), getModelsController);
 
 /**
  * @swagger
@@ -348,6 +349,6 @@ itemsRoutes.post("/add", checkDataLimit('items'), addItemController);
  *       200:
  *         description: Items fetched successfully
  */
-itemsRoutes.get("/get", getItemsController);
+itemsRoutes.get("/get", cacheMiddleware(600), getItemsController);
 
 export default itemsRoutes;

@@ -1,4 +1,5 @@
 import { getCustomers, createCustomer, getPartyById, updateCustomer } from "./customer.services.js";
+import { clearCache } from "../../middlewares/cache.js";
 
 export const createCustomerController = async (req, res, next) => {
     try {
@@ -8,6 +9,12 @@ export const createCustomerController = async (req, res, next) => {
             user: req.user.id
         };
         const result = await createCustomer(data);
+
+        // Invalidate caches
+        clearCache("customer", req.currentCompanyId);
+        clearCache("usage", req.currentCompanyId);
+        clearCache("dashboard", req.currentCompanyId);
+
         res.status(201).json({
             success: true,
             message: "Customer created successfully",
@@ -72,6 +79,11 @@ export const updateCustomerController = async (req, res, next) => {
             company_id: req.currentCompanyId
         };
         let result = await updateCustomer(id, data);
+
+        // Invalidate caches
+        clearCache("customer", req.currentCompanyId);
+        clearCache("dashboard", req.currentCompanyId);
+
         res.status(200).json({
             success: true,
             message: "Customer updated successfully",

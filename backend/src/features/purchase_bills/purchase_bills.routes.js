@@ -1,5 +1,6 @@
 import express from 'express';
 import * as purchaseController from './purchase_bills.controller.js';
+import { cacheMiddleware } from "../../middlewares/cache.js";
 
 const router = express.Router();
 
@@ -80,7 +81,7 @@ router.post('/', purchaseController.addPurchaseBillController);
  *       200:
  *         description: List of purchase bills fetched successfully
  */
-router.get('/', purchaseController.getPurchaseBillsController);
+router.get('/', cacheMiddleware(600), purchaseController.getPurchaseBillsController);
 
 /**
  * @swagger
@@ -102,6 +103,6 @@ router.get('/', purchaseController.getPurchaseBillsController);
  *       200:
  *         description: Purchase bill details
  */
-router.get('/:id', purchaseController.getPurchaseBillByIdController);
+router.get('/:id', cacheMiddleware(600), purchaseController.getPurchaseBillByIdController);
 
 export default router;

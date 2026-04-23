@@ -1,10 +1,17 @@
 import { createSupplier, getSuppliers } from "./supplier.services.js";
+import { clearCache } from "../../middlewares/cache.js";
 
 export const createSupplierController = async (req, res, next) => {
     try {
         let data = req.body;
         data.user = req.user.id;
         const result = await createSupplier(data);
+
+        // Invalidate caches
+        clearCache("supplier", req.currentCompanyId);
+        clearCache("usage", req.currentCompanyId);
+        clearCache("dashboard", req.currentCompanyId);
+
         res.status(201).json({
             success: true,
             message: "Supplier created successfully",

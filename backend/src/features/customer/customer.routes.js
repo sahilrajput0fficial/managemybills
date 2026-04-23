@@ -1,5 +1,6 @@
 import express from "express";
 import { getCustomerController, createCustomerController, getPartyByIdController, updateCustomerController } from "./customer.controller.js";
+import { cacheMiddleware } from "../../middlewares/cache.js";
 
 export const router = express.Router();
 
@@ -104,7 +105,7 @@ router.post("/create", requireUnderLimit('customers'), createCustomerController)
  *       404:
  *         description: Customer not found
  */
-router.get("/get/:id", getPartyByIdController);
+router.get("/get/:id", cacheMiddleware(600), getPartyByIdController);
 
 /**
  * @swagger
@@ -134,7 +135,7 @@ router.get("/get/:id", getPartyByIdController);
  *       200:
  *         description: Customers fetched successfully
  */
-router.get("/get", getCustomerController);
+router.get("/get", cacheMiddleware(600), getCustomerController);
 
 /**
  * @swagger
