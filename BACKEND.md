@@ -1,6 +1,6 @@
 # Backend Documentation
 
-This document provides a detailed overview of the **backend** service for **the-gst-biller**.
+This document provides a detailed overview of the **backend** service for **managemybills**.
 
 ## 🚀 Overview
 

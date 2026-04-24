@@ -1,6 +1,6 @@
 # Database Documentation
 
-This document describes the database schema, relationships, and data management strategies for **the-gst-biller**.
+This document describes the database schema, relationships, and data management strategies for **managemybills**.
 
 ## 🗄️ Overview
 

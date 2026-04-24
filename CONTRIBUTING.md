@@ -1,6 +1,6 @@
-# Contributing to The GST Biller
+# Contributing to ManageMyBills
 
-First off, thank you for considering contributing to **the-gst-biller**! It's people like you that make this tool great for small businesses.
+First off, thank you for considering contributing to **managemybills**! It's people like you that make this tool great for small businesses.
 
 ## 🌈 Our Standards
 

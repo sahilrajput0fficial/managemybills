@@ -1,6 +1,6 @@
 # Deployment Documentation
 
-This document provides instructions for deploying **the-gst-biller** to production environments, including Docker configuration and platform-specific guides.
+This document provides instructions for deploying **managemybills** to production environments, including Docker configuration and platform-specific guides.
 
 ## 🐳 Docker Deployment
 
@@ -21,13 +21,13 @@ The frontend uses a multi-stage build:
 ```bash
 # Build and run the backend
 cd backend
-docker build -t gst-biller-backend .
-docker run -p 3000:3000 --env-file .env gst-biller-backend
+docker build -t managemybills-backend .
+docker run -p 3000:3000 --env-file .env managemybills-backend
 
 # Build and run the frontend
 cd ../frontend
-docker build -t gst-biller-frontend .
-docker run -p 8080:80 gst-biller-frontend
+docker build -t managemybills-frontend .
+docker run -p 8080:80 managemybills-frontend
 ```
 
 ## 🛠️ Environment Variables

@@ -1,6 +1,6 @@
 # Architecture Documentation
 
-This document describes the high-level architecture of **the-gst-biller**, detailing the system components, data flow, and key technical decisions.
+This document describes the high-level architecture of **managemybills**, detailing the system components, data flow, and key technical decisions.
 
 ## 🏛️ System Overview
 

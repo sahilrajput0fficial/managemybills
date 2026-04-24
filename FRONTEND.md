@@ -1,6 +1,6 @@
 # Frontend Documentation
 
-This document provides a detailed overview of the **frontend** service for **the-gst-biller**, the main React-based dashboard for users.
+This document provides a detailed overview of the **frontend** service for **managemybills**, the main React-based dashboard for users.
 
 ## 🚀 Overview
 

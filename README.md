@@ -1,4 +1,4 @@
-# The GST Biller
+# ManageMyBills
 
 A comprehensive, production-ready GST Invoicing and Inventory Management system built for Indian businesses. This platform allows users to manage companies, parties (customers/suppliers), inventory, and generate GST-compliant invoices, purchase bills, and reports.
 
@@ -22,7 +22,7 @@ A comprehensive, production-ready GST Invoicing and Inventory Management system 
 ## 📂 Project Structure
 
 ```text
-the-gst-biller/
+managemybills/
 ├── backend/          # Express.js server & API
 ├── frontend/         # Main React Dashboard (Core App)
 ├── web/              # Landing Page / Refactored Web Interface (TS + Tailwind 4)
@@ -43,7 +43,7 @@ the-gst-biller/
 1. **Clone the repository**:
    ```bash
    git clone <repository-url>
-   cd the-gst-biller
+   cd managemybills
    ```
 
 2. **Backend Setup**:

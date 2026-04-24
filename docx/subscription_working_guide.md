@@ -1,6 +1,6 @@
 # Subscription System — Full Technical Report
 
-This document describes every file that makes up the subscription and feature-locking system in **the-gst-biller**, what the code does, and how all the pieces connect.
+This document describes every file that makes up the subscription and feature-locking system in **managemybills**, what the code does, and how all the pieces connect.
 
 ---
 
