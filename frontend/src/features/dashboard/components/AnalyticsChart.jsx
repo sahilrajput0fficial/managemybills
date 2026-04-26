@@ -3,17 +3,17 @@ import React from 'react';
 const AnalyticsChart = ({ data = [], loading }) => {
   // If no data, show a few placeholders
   const displayData = data.length > 0 ? data.slice(-7) : [
-    { label: '...', salesPct: 10, purchasesPct: 10 },
-    { label: '...', salesPct: 10, purchasesPct: 10 },
-    { label: '...', salesPct: 10, purchasesPct: 10 },
-    { label: '...', salesPct: 10, purchasesPct: 10 },
-    { label: '...', salesPct: 10, purchasesPct: 10 },
-    { label: '...', salesPct: 10, purchasesPct: 10 },
-    { label: '...', salesPct: 10, purchasesPct: 10 },
+    { label: '-', salesPct: 0, purchasesPct: 0 },
+    { label: '-', salesPct: 0, purchasesPct: 0 },
+    { label: '-', salesPct: 0, purchasesPct: 0 },
+    { label: '-', salesPct: 0, purchasesPct: 0 },
+    { label: '-', salesPct: 0, purchasesPct: 0 },
+    { label: '-', salesPct: 0, purchasesPct: 0 },
+    { label: '-', salesPct: 0, purchasesPct: 0 },
   ];
 
   return (
-    <div className="bg-white dark:bg-slate-800 p-5 rounded-xl border border-slate-200 dark:border-slate-700 shadow-sm flex flex-col h-full min-h-[250px]">
+    <div className="relative bg-white dark:bg-slate-800 p-5 rounded-xl border border-slate-200 dark:border-slate-700 shadow-sm flex flex-col h-full min-h-[250px]">
       <div className="flex items-center justify-between mb-6">
         <h4 className="text-sm font-bold text-slate-900 dark:text-white">Sales vs Purchases</h4>
         <div className="flex items-center gap-4 text-[10px] font-bold">
@@ -49,8 +49,14 @@ const AnalyticsChart = ({ data = [], loading }) => {
       </div>
       
       {data.length === 0 && !loading && (
-        <div className="absolute inset-x-0 top-1/2 -translate-y-1/2 text-center pointer-events-none">
-          <p className="text-xs text-slate-400 font-medium">No trend data available for this period</p>
+        <div className="absolute inset-0 flex flex-col items-center justify-center bg-white/50 dark:bg-slate-800/50 backdrop-blur-[1px] rounded-xl">
+          <div className="flex flex-col items-center gap-2">
+            <div className="size-12 rounded-full bg-slate-100 dark:bg-slate-700/50 flex items-center justify-center mb-1">
+              <span className="material-symbols-outlined text-slate-400">monitoring</span>
+            </div>
+            <p className="text-xs font-black text-slate-900 dark:text-white uppercase tracking-widest italic">No Trend Data</p>
+            <p className="text-[10px] text-slate-500 max-w-[200px] text-center">We'll show your sales vs purchases activity here once you start billing.</p>
+          </div>
         </div>
       )}
     </div>

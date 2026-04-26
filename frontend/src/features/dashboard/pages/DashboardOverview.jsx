@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { useNavigate, Outlet } from 'react-router-dom';
 import Card from '../../../components/ui/Card';
 import AnalyticsChart from '../components/AnalyticsChart';
 import ProductPerformance from '../components/ProductPerformance';
@@ -9,7 +10,10 @@ import { useSelector, useDispatch } from 'react-redux';
 import { selectActiveCompany } from '../../../store/slices/companySlice';
 import { fetchDashboardData } from '../services/dashboardService';
 
+import SetupChecklist from '../components/SetupChecklist';
+
 const DashboardOverview = () => {
+  const navigate = useNavigate();
   const activeCompany = useSelector(selectActiveCompany);
   const [dashboardData, setDashboardData] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -105,6 +109,49 @@ const DashboardOverview = () => {
           </div>
         </div>
       </div>
+
+      {/* Setup Checklist */}
+      <SetupChecklist />
+
+      {/* Empty State Banner */}
+      {!loading && (stats.total_sales === 0 || !stats.total_sales) && (
+
+        <div className="relative overflow-hidden bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-8 shadow-sm">
+          <div className="absolute top-0 right-0 w-64 h-64 bg-primary/5 rounded-full -mr-32 -mt-32 blur-3xl"></div>
+          <div className="absolute bottom-0 left-0 w-48 h-48 bg-emerald-500/5 rounded-full -ml-24 -mb-24 blur-3xl"></div>
+          
+          <div className="relative flex flex-col md:flex-row items-center gap-8">
+            <div className="flex-1 text-center md:text-left">
+              <h3 className="text-2xl font-black text-slate-900 dark:text-white uppercase italic tracking-tight mb-2">Welcome to your workspace!</h3>
+              <p className="text-slate-500 dark:text-slate-400 max-w-lg leading-relaxed">Your dashboard looks a bit quiet. Start by creating your first invoice or adding items to your inventory to see real-time analytics and insights.</p>
+              
+              <div className="flex flex-wrap items-center justify-center md:justify-start gap-4 mt-8">
+                <button 
+                  onClick={() => navigate('/sales/invoices')}
+                  className="px-6 py-3 bg-primary text-white font-black uppercase tracking-widest text-[10px] rounded-xl shadow-lg shadow-primary/20 hover:scale-105 active:scale-95 transition-all flex items-center gap-2"
+                >
+                  <span className="material-symbols-outlined text-sm font-black">add_circle</span>
+                  Create First Invoice
+                </button>
+                <button 
+                  onClick={() => navigate('/inventory/items')}
+                  className="px-6 py-3 bg-slate-100 dark:bg-slate-800 text-slate-900 dark:text-white font-black uppercase tracking-widest text-[10px] rounded-xl hover:bg-slate-200 dark:hover:bg-slate-700 transition-all flex items-center gap-2"
+                >
+                  <span className="material-symbols-outlined text-sm font-black">inventory_2</span>
+                  Add Products
+                </button>
+              </div>
+            </div>
+            
+            <div className="hidden lg:flex size-48 items-center justify-center bg-slate-50 dark:bg-slate-800/50 rounded-3xl border border-slate-100 dark:border-slate-700 p-8 shadow-inner">
+              <div className="relative">
+                <span className="material-symbols-outlined text-7xl text-slate-200 dark:text-slate-700">rocket_launch</span>
+                <div className="absolute -top-2 -right-2 size-6 bg-primary rounded-full animate-bounce shadow-lg shadow-primary/40"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* KPI Cards Grid */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">

@@ -30,6 +30,7 @@ export const PLANS = {
             invoices_total: 50,
             customers_total: 100,
             suppliers_total: 100,
+            items_total: 200
         },
         /**
          * Feature keys must be lowercase strings matching FEATURE_KEYS

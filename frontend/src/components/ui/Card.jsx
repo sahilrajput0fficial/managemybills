@@ -11,7 +11,7 @@ const Card = ({ title, value, icon, trend, trendValue, iconColor = 'slate', clas
   };
 
   return (
-    <div className={`bg-white dark:bg-slate-800 p-4 rounded-xl border border-slate-200 dark:border-slate-700 shadow-sm flex flex-col ${className}`}>
+    <div className={`relative bg-white dark:bg-slate-800 p-4 rounded-xl border border-slate-200 dark:border-slate-700 shadow-sm flex flex-col ${className}`}>
       {children ? (
         children
       ) : (

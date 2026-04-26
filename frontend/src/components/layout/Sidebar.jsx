@@ -187,7 +187,7 @@ const Sidebar = ({ isCollapsed, onToggle }) => {
       {/* Navigation */}
       <div className="flex-1 overflow-y-auto sidebar-scroll p-3 space-y-4 overflow-x-hidden custom-scrollbar">
         <NavGroup title="Overview" isCollapsed={isCollapsed}>
-          <SidebarItem icon="dashboard" label="Dashboard" to="/" isCollapsed={isCollapsed} />
+          <SidebarItem icon="dashboard" label="Dashboard" to="/dashboard" isCollapsed={isCollapsed} />
           <SidebarItem icon="smart_button" label="Components" to="/components" isCollapsed={isCollapsed} />
         </NavGroup>
 

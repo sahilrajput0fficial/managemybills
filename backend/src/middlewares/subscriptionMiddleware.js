@@ -43,6 +43,8 @@ const ENTITY_TABLE_MAP = {
     invoices: 'invoices',
     customers: 'customers',
     suppliers: 'suppliers',
+    items: 'items',
+    
 };
 
 export const requireUnderLimit = (entity) => {

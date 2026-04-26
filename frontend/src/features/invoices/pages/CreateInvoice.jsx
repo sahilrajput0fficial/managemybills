@@ -16,6 +16,7 @@ import AddItemModal from '../../inventory/components/AddItemModal';
 import Loader from '../../../components/ui/Loader';
 import { isIntraState, STATE_GST_CODES } from '../../../utils/gstUtils';
 import { INDIAN_STATES } from '../../../constants/parties';
+import CreateBankAccountModal from '../../accounts/components/modals/CreateBankAccountModal';
 
 const CreateInvoice = ({
   mode = 'create',
@@ -62,6 +63,7 @@ const CreateInvoice = ({
   const itemDropdownRef = useRef(null);
 
   const [isAddCustomerModalOpen, setIsAddCustomerModalOpen] = useState(false);
+  const [isAddAccountModalOpen, setIsAddAccountModalOpen] = useState(false);
   const [isAddItemModalOpen, setIsAddItemModalOpen] = useState(false);
   const [pendingItemRowId, setPendingItemRowId] = useState(null);
 
@@ -465,6 +467,41 @@ const CreateInvoice = ({
       </header>
 
       <div className="mt-6 animate-in fade-in slide-in-from-bottom-4 duration-700">
+        {/* Onboarding Banner for New Users */}
+        {!isViewMode && (customers.length === 0 || accounts.length === 0) && (
+          <div className="mb-6 p-4 bg-primary/5 border border-primary/20 rounded-2xl flex flex-col md:flex-row items-center justify-between gap-4">
+            <div className="flex items-center gap-3 text-left">
+              <div className="size-10 bg-primary/10 rounded-full flex items-center justify-center text-primary">
+                <span className="material-symbols-outlined">info</span>
+              </div>
+              <div>
+                <h4 className="text-sm font-black text-slate-800 dark:text-slate-200 uppercase tracking-tight">Onboarding: Initial Setup Required</h4>
+                <p className="text-[11px] text-slate-500 font-medium">To create an invoice, you must have at least one customer and one bank/cash account.</p>
+              </div>
+            </div>
+            <div className="flex items-center gap-2">
+              {customers.length === 0 && (
+                <button 
+                  type="button" 
+                  onClick={() => setIsAddCustomerModalOpen(true)}
+                  className="px-4 py-2 bg-primary text-white text-[10px] font-black uppercase tracking-widest rounded-xl hover:scale-105 active:scale-95 transition-all shadow-lg shadow-primary/20"
+                >
+                  Create First Customer
+                </button>
+              )}
+              {accounts.length === 0 && (
+                <button 
+                  type="button" 
+                  onClick={() => setIsAddAccountModalOpen(true)}
+                  className="px-4 py-2 bg-white dark:bg-slate-800 text-primary border border-primary/20 text-[10px] font-black uppercase tracking-widest rounded-xl hover:bg-slate-50 dark:hover:bg-slate-700 transition-all"
+                >
+                  Create First Account
+                </button>
+              )}
+            </div>
+          </div>
+        )}
+
         <form onSubmit={handleSubmit} className="space-y-6">
           {/* Top Section: Party & Invoice Info */}
           <div className="grid grid-cols-12 gap-6">
@@ -833,14 +870,25 @@ const CreateInvoice = ({
                     ]}
                   />
                   <div className="space-y-4">
-                    <Select
-                      label="Select Account"
-                      disabled={isViewMode}
-                      value={invoiceData.accountId}
-                      onChange={(e) => handleInputChange('accountId', e.target.value)}
-                      options={accountOptions}
-                      className="h-11 border-emerald-500/30 font-bold"
-                    />
+                    <div className="relative">
+                      <Select
+                        label="Select Account"
+                        disabled={isViewMode}
+                        value={invoiceData.accountId}
+                        onChange={(e) => handleInputChange('accountId', e.target.value)}
+                        options={accountOptions}
+                        className="h-11 border-emerald-500/30 font-bold"
+                      />
+                      {!isViewMode && (
+                        <button
+                          type="button"
+                          onClick={() => setIsAddAccountModalOpen(true)}
+                          className="absolute right-0 top-0 text-[9px] font-black text-primary hover:text-primary/80 uppercase tracking-[0.1em] bg-primary/5 px-2 py-0.5 rounded-lg border border-primary/10"
+                        >
+                          + New Account
+                        </button>
+                      )}
+                    </div>
                     <div className="flex justify-between items-center px-1">
                       <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Selected Balance:</span>
                       <span className="text-xs font-black text-emerald-500">
@@ -1021,6 +1069,10 @@ const CreateInvoice = ({
             isOpen={isAddCustomerModalOpen}
             onClose={() => setIsAddCustomerModalOpen(false)}
             onSave={(customer) => selectCustomer(customer)}
+          />
+          <CreateBankAccountModal 
+            isOpen={isAddAccountModalOpen} 
+            onClose={() => setIsAddAccountModalOpen(false)} 
           />
           <AddItemModal
             isOpen={isAddItemModalOpen}
