@@ -22,29 +22,27 @@ export const cacheMiddleware = (duration = 300) => {
             const cachedData = await redis.get(key);
 
             if (cachedData) {
-                console.log(`Cache Hit for key: ${key}`);
+                console.log(`[Cache] HIT: ${key}`);
                 return res.json(JSON.parse(cachedData));
             }
 
-            // If not in cache, we need to "intercept" the res.json method
-            // so we can store the result in Redis before it's sent to the user.
-            console.log(`Cache Miss for key: ${key}`);
+            console.log(`[Cache] MISS: ${key}`);
             
-            const originalJson = res.json; //this is a function which we are overriding 
-            res.json = (body) => { //we cannot do directly res.json(body) as for that this = undefined
-                // Store in Redis (don't await to avoid blocking the response)
+            const originalJson = res.json;
+            res.json = function(body) {
+                // Store in Redis (fire and forget, but handle errors to prevent unhandled rejections)
                 if (res.statusCode === 200) {
-                    redis.set(key, JSON.stringify(body), "EX", duration);
+                    redis.set(key, JSON.stringify(body), "EX", duration)
+                        .catch(err => console.error(`[Cache] Failed to SET key ${key}:`, err.message));
                 }
                 
-                // Call the original res.json
-                return originalJson.call(res, body);
+                return originalJson.call(this, body);
             };
 
             next();
         } catch (error) {
-            console.error("Cache middleware error:", error);
-            next();
+            console.error(`[Cache] Fallback triggered (Redis error):`, error.message);
+            next(); // Gracefully fallback to the controller
         }
     };
 };

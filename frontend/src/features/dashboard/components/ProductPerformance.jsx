@@ -2,10 +2,10 @@ import React from 'react';
 
 const ProductPerformance = ({ products = [], loading }) => {
   const displayProducts = products.length > 0 ? products : [
-    { name: 'Loading...', value: '₹0', percentage: 10 },
-    { name: 'Loading...', value: '₹0', percentage: 10 },
-    { name: 'Loading...', value: '₹0', percentage: 10 },
-    { name: 'Loading...', value: '₹0', percentage: 10 },
+    { name: '-', value: 0, percentage: 0 },
+    { name: '-', value: 0, percentage: 0 },
+    { name: '-', value: 0, percentage: 0 },
+    { name: '-', value: 0, percentage: 0 },
   ];
 
   return (
@@ -30,9 +30,12 @@ const ProductPerformance = ({ products = [], loading }) => {
         ))}
 
         {!loading && products.length === 0 && (
-          <div className="flex flex-col items-center justify-center py-8 opacity-40">
-            <span className="material-symbols-outlined text-3xl mb-2">monitoring</span>
-            <p className="text-xs font-bold uppercase tracking-widest text-slate-500">No sales data yet</p>
+          <div className="flex flex-col items-center justify-center py-10">
+            <div className="size-10 rounded-full bg-slate-50 dark:bg-slate-900/50 flex items-center justify-center mb-3 text-slate-300">
+              <span className="material-symbols-outlined text-2xl">shopping_cart</span>
+            </div>
+            <p className="text-[10px] font-black uppercase tracking-widest text-slate-500 italic">No Sales Activity</p>
+            <p className="text-[9px] text-slate-400 mt-1">Start selling to see performance</p>
           </div>
         )}
       </div>

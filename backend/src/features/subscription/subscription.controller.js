@@ -44,7 +44,7 @@ export const getSubscriptionUsage = async (req, res, next) => {
         }
 
         // Entities to track usage for
-        const entities = ['invoices', 'customers', 'suppliers'];
+        const entities = ['invoices', 'parties'];
         const usage = {};
 
         for (const entity of entities) {

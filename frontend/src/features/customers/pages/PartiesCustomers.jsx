@@ -24,6 +24,8 @@ const PartiesCustomers = () => {
     loading
   } = useSelector(state => state.customer);
 
+  console.log(customers,totalItems);
+
   const [selectedItems, setSelectedItems] = useState([]);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isProfileOpen, setIsProfileOpen] = useState(false);
@@ -207,6 +209,12 @@ const PartiesCustomers = () => {
         onClose={() => setIsModalOpen(false)}
         onSave={() => {
           if (activeCompanyId !== 'default') {
+            dispatch(fetchCustomers({
+              page: currentPage,
+              limit: itemsPerPage,
+              companyId: activeCompanyId
+            }));
+            
             // In the consolidated effect, loadCustomers is handled by dependencies, 
             // but if we had a manual trigger, we'd guard it.
             // Actually, after a save, we might want to manually refresh.
