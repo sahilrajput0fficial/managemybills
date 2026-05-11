@@ -8,18 +8,21 @@ on:
 jobs:
   deploy:
     runs-on: ubuntu-latest
+
     steps:
       - uses: actions/checkout@v3
 
-      - name: Set up Node.js
-        uses: actions/setup-node@v3
-        with:
-          node-version: '24'
-
       - name: Install dependencies
-        run: |
-          cd backend
-          npm install
+        working-directory: backend
+        run: npm install
+
+      - name: Install Puppeteer Chrome
+        working-directory: backend
+        run: npx puppeteer browsers install chrome
+
+      - name: Verify browser
+        working-directory: backend
+        run: npx puppeteer browsers list
 
       - name: Deploy to Azure
         uses: azure/webapps-deploy@v2
