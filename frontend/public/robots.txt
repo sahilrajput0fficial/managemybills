@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://managemybills.live/sitemap.xml
+Sitemap: https://app.managemybills.live/sitemap.xml
