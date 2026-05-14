@@ -7,14 +7,13 @@ import sitemap from 'vite-plugin-sitemap'
 
 const __filename = fileURLToPath(import.meta.url)
 const __dirname = dirname(__filename)
-const APP_URL = process.env.APP_URL || 'http://localhost:5173'
 
 // https://vite.dev/config/
 export default defineConfig({
   plugins: [
     react(),
     sitemap({
-      hostname: APP_URL,
+      hostname: 'https://app.managemybills.live',
       dynamicRoutes: [
         '/',
         '/login',
