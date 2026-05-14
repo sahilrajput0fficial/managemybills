@@ -43,6 +43,7 @@ const Header = ({ onMenuToggle }) => {
 
   const userName = user?.name || 'User';
   const userInitial = userName.charAt(0).toUpperCase();
+  const userImage =  user?.avatarUrl || null;
 
   return (
     <header className="flex h-16 items-center justify-between border-b border-slate-300 bg-white px-4 dark:border-slate-700 dark:bg-slate-900 z-10 flex-shrink-0">
@@ -96,7 +97,11 @@ const Header = ({ onMenuToggle }) => {
                 </div>
                 <div className="h-9 w-9 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden border border-slate-200 dark:border-slate-700 transition-all group-hover:border-[#372fa2]">
                   <div className="h-full w-full flex items-center justify-center bg-[#372fa2]/10 text-[#372fa2] font-black text-xs">
-                    {userInitial}
+                    {userImage ? (
+                      <img src={userImage} alt="User" className="w-full h-full object-cover" />
+                    ) : (
+                      userInitial
+                    )}
                   </div>
                 </div>
               </div>

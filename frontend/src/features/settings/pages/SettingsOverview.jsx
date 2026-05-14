@@ -86,7 +86,7 @@ const SettingsOverview = () => {
                             </div>
                         </div>
 
-                        <div className="flex items-center gap-2 mt-4 text-primary font-bold text-[10px] uppercase tracking-widest relative z-10">
+                        <div onClick={() => navigate(section.path)} className="cursor-pointer flex items-center gap-2 mt-4 text-primary font-bold text-[10px] uppercase tracking-widest relative z-10">
                             Configure
                             <span className="material-symbols-outlined text-sm group-hover:translate-x-1 transition-transform">arrow_right_alt</span>
                         </div>

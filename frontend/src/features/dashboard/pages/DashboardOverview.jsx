@@ -13,6 +13,8 @@ import { fetchDashboardData } from '../services/dashboardService';
 import SetupChecklist from '../components/SetupChecklist';
 
 const DashboardOverview = () => {
+  
+
   const navigate = useNavigate();
   const activeCompany = useSelector(selectActiveCompany);
   const [dashboardData, setDashboardData] = useState(null);
@@ -47,22 +49,25 @@ const DashboardOverview = () => {
 
   useEffect(() => {
     const getDashboardData = async () => {
-      if (activeCompany?.id || activeCompany?._id) {
-        setLoading(true);
-        try {
-          const params = getDatesForRange(filterRange);
-          const data = await fetchDashboardData(params);
-          setDashboardData(data);
-        } catch (error) {
-          console.error('Failed to fetch dashboard data:', error);
-        } finally {
-          setLoading(false);
-        }
+      const companyId = activeCompany?.id || activeCompany?._id;
+      // Skip fetch if no company or if still on the 'default' fallback (not a real UUID yet)
+      if (!companyId || companyId === 'default') return;
+
+      setLoading(true);
+      try {
+        const params = getDatesForRange(filterRange);
+        const data = await fetchDashboardData(params);
+        setDashboardData(data);
+      } catch (error) {
+        console.error('Failed to fetch dashboard data:', error);
+      } finally {
+        setLoading(false);
       }
     };
 
     getDashboardData();
   }, [activeCompany, filterRange]);
+
 
   const stats = dashboardData?.kpis || {};
   const { lowStock, overdue, lowStockCount, overdueCount } = dashboardData?.alerts || {};

@@ -18,13 +18,20 @@ export const checkUserSession = createAsyncThunk(
 
 export const login = createAsyncThunk(
   'auth/login',
-  async ({ email, password }, { rejectWithValue }) => {
+  async ({ email, password }, { dispatch, rejectWithValue }) => {
     try {
       const res = await apiClient.post('/auth/login', { email, password });
-      // Use the user data from the login response directly — no second /auth/me call needed.
-      // checkUserSession() is already called on app startup in AppContent.
       if (res.data.success && res.data.user) {
-        return res.data.user;
+        // The login endpoint now returns the enriched user with plan.
+        // We still call checkUserSession as a safety net to guarantee plan
+        // is always in Redux (handles any edge cases or old cached responses).
+        try {
+          const fullUser = await dispatch(checkUserSession()).unwrap();
+          return fullUser;
+        } catch {
+          // Fall back to the login response user if session check fails
+          return res.data.user;
+        }
       }
       return null;
     } catch (err) {
@@ -76,6 +83,18 @@ export const resendVerification = createAsyncThunk(
       return res.data;
     } catch (err) {
       return rejectWithValue(err.response?.data?.message || err.message || 'Failed to resend verification');
+    }
+  }
+);
+
+export const updateProfileImage = createAsyncThunk(
+  'auth/updateProfileImage',
+  async (avatarUrl, { rejectWithValue }) => {
+    try {
+      const res = await apiClient.put('/auth/profile-image', { avatarUrl });
+      return res.data.user; // { id, name, email, avatarUrl, updatedAt }
+    } catch (err) {
+      return rejectWithValue(err.response?.data?.message || err.message || 'Failed to update profile image');
     }
   }
 );
@@ -147,6 +166,15 @@ const authSlice = createSlice({
         state.isEmailVerified = false;
         state.loading = false;
         state.error = null;
+      })
+      // Update Profile Image
+      .addCase(updateProfileImage.fulfilled, (state, action) => {
+        if (state.user && action.payload?.avatarUrl !== undefined) {
+          state.user = { ...state.user, avatarUrl: action.payload.avatarUrl };
+        }
+      })
+      .addCase(updateProfileImage.rejected, (state, action) => {
+        state.error = action.payload;
       });
   },
 });

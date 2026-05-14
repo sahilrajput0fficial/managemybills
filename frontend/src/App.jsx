@@ -137,6 +137,7 @@ const PaymentSettings = lazy(() => import('./features/settings/pages/PaymentSett
 const StaffManagement = lazy(() => import('./features/settings/pages/StaffManagement.jsx'));
 const InvoiceTemplates = lazy(() => import('./features/settings/pages/InvoiceTemplates.jsx'));
 const SystemLogs = lazy(() => import('./features/settings/pages/SystemLogs.jsx'));
+const ProfileSettings = lazy(() => import('./features/settings/pages/ProfileSettings.jsx'));
 
 // ──────────────────────────────────────────────────────────────────────────────
 // Page-level loading skeleton shown while a chunk is being downloaded
@@ -271,7 +272,7 @@ function AppContent() {
               <Route path="/settings/payments" element={<PaymentSettings />} />
               <Route path="/settings/staff" element={<SubscriptionGuard requiredPlan={PLAN_LEVELS.PRO}><StaffManagement /></SubscriptionGuard>} />
               <Route path="/settings/templates" element={<InvoiceTemplates />} />
-              <Route path="/settings/profile" element={<WorkspaceSettings />} />
+              <Route path="/settings/profile" element={<ProfileSettings />} />
 
               <Route path="/audit-logs" element={<SubscriptionGuard requiredPlan={PLAN_LEVELS.PRO}><SystemLogs /></SubscriptionGuard>} />
               <Route path="/recycle-bin" element={<SubscriptionGuard requiredPlan={PLAN_LEVELS.PRO}><RecycleBin /></SubscriptionGuard>} />

@@ -7,7 +7,9 @@ import Button from '../../../components/ui/Button.jsx';
 import Input from '../../../components/ui/Input.jsx';
 import Select from '../../../components/ui/Select.jsx';
 import Modal from '../../../components/ui/Modal.jsx';
-import CreateCompanyModal from "../../companies/components/CreateCompanyModal.jsx"
+import CreateCompanyModal from "../../companies/components/CreateCompanyModal.jsx";
+import ImageUploader from '../../../components/ui/ImageUploader.jsx';
+import { uploadCompanyLogo } from '../../../lib/supabaseStorage.js';
 
 const WorkspaceSettings = () => {
     const navigate = useNavigate();
@@ -16,6 +18,7 @@ const WorkspaceSettings = () => {
     const { companies } = useSelector(state => state.company);
     const [formData, setFormData] = useState({ ...activeCompany });
     const [isSaving, setIsSaving] = useState(false);
+    const [isLogoUploading, setIsLogoUploading] = useState(false);
     const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
     const [newWorkspaceData, setNewWorkspaceData] = useState({
         name: '',
@@ -38,6 +41,23 @@ const WorkspaceSettings = () => {
             });
         }
     }, [activeCompany]);
+
+    const handleLogoUpload = async (file) => {
+        if (!activeCompany?.id) {
+            alert('Please save your company first before uploading a logo.');
+            return;
+        }
+        setIsLogoUploading(true);
+        try {
+            const publicUrl = await uploadCompanyLogo(file, activeCompany.id);
+            setFormData((prev) => ({ ...prev, logoUrl: publicUrl }));
+        } catch (err) {
+            console.error('Logo upload failed:', err);
+            alert('Logo upload failed: ' + err.message);
+        } finally {
+            setIsLogoUploading(false);
+        }
+    };
 
     const handleSave = async () => {
         setIsSaving(true);
@@ -127,7 +147,15 @@ const WorkspaceSettings = () => {
                                 ? 'bg-primary text-white'
                                 : 'bg-slate-200 dark:bg-slate-800 text-slate-500'
                                 }`}>
-                                {company.name.charAt(0).toUpperCase()}
+                                {company?.logoUrl ? (
+                                    <img
+                                        src={company.logoUrl}
+                                        alt="Logo"
+                                        className="w-full h-full object-cover rounded-xl"
+                                    />
+                                ) : (
+                                    <span className="material-symbols-outlined font-bold">{company.name.charAt(0).toUpperCase()}</span>
+                                )}
                             </div>
                             <div className="flex-1 min-w-0">
                                 <p className={`font-bold truncate ${activeCompany.id === company.id ? 'text-primary' : 'text-slate-900 dark:text-white'
@@ -156,18 +184,42 @@ const WorkspaceSettings = () => {
 
                     <div className="space-y-6">
                         <div className="flex flex-col md:flex-row gap-8 items-start">
-                            <div className="size-28 rounded-2xl bg-slate-50 dark:bg-slate-900/50 border-2 border-dashed border-slate-200 dark:border-slate-700 flex flex-col items-center justify-center gap-2 group cursor-pointer hover:border-primary transition-colors shrink-0">
-                                {formData.logoUrl && formData.logoUrl !== 'default_logo.png' ? (
-                                    <div className="w-full h-full p-2 flex items-center justify-center overflow-hidden">
-                                        <img src={formData.logoUrl} alt="Logo" className="max-w-full max-h-full object-contain" />
-                                    </div>
-                                ) : (
-                                    <>
-                                        <span className="material-symbols-outlined text-2xl text-slate-400 group-hover:text-primary transition-colors">add_a_photo</span>
-                                        <span className="text-[9px] font-bold text-slate-400 group-hover:text-primary uppercase tracking-widest text-center">Update Logo</span>
-                                    </>
+                            {/* Company Logo Upload */}
+                            <div className="flex flex-col items-center gap-2 shrink-0">
+                                <ImageUploader
+                                    currentImageUrl={
+                                        formData.logoUrl && formData.logoUrl !== 'default_logo.png'
+                                            ? formData.logoUrl
+                                            : null
+                                    }
+                                    onUpload={handleLogoUpload}
+                                    isUploading={isLogoUploading}
+                                    shape="square"
+                                    size="h-28 w-28"
+                                    placeholder={
+                                        <>
+                                            <span className="material-symbols-outlined text-2xl text-slate-400 group-hover:text-primary transition-colors">add_a_photo</span>
+                                            <span className="text-[9px] font-bold text-slate-400 group-hover:text-primary uppercase tracking-widest text-center">Upload Logo</span>
+                                        </>
+                                    }
+                                />
+                                <p className="text-[10px] text-slate-500 text-center max-w-[8rem] leading-relaxed">
+                                    Click or drag to upload company logo
+                                </p>
+
+                                {formData.logoUrl && formData.logoUrl !== 'default_logo.png' && (
+                                    <button
+                                        type="button"
+                                        onClick={() => setFormData(p => ({ ...p, logoUrl: '' }))}
+                                        className="mt-2 flex items-center gap-2 px-3 py-1.5 rounded-lg bg-red-50 dark:bg-red-900/20 text-red-600 dark:text-red-400 border border-red-100 dark:border-red-900/30 hover:bg-red-100 dark:hover:bg-red-900/40 transition-all group shadow-sm"
+                                        title="Remove logo"
+                                    >
+                                        <span className="material-symbols-outlined text-[18px] group-hover:scale-110 transition-transform">delete</span>
+                                        <span className="text-[10px] font-bold uppercase tracking-wider">Remove Logo</span>
+                                    </button>
                                 )}
                             </div>
+
                             <div className="flex-1 space-y-4 w-full">
                                 <Input
                                     label="Business Legal Name"
@@ -200,12 +252,8 @@ const WorkspaceSettings = () => {
                                         required
                                     />
                                 </div>
-                                <Input
-                                    label="Logo URL"
-                                    placeholder="https://example.com/logo.png"
-                                    value={formData.logoUrl || ''}
-                                    onChange={(e) => setFormData({ ...formData, logoUrl: e.target.value })}
-                                />
+                                {/* Read-only logo URL display */}
+                                
                             </div>
                         </div>
                     </div>

@@ -1,13 +1,10 @@
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useSelector } from 'react-redux';
-import { selectAllAccounts } from '../../../store/slices/accountSlice';
 
 const SetupChecklist = () => {
   const navigate = useNavigate();
-  const accounts = useSelector(selectAllAccounts);
-  const { totalItems: customerCount } = useSelector(state => state.customer);
-  const { products = [] } = useSelector(state => state.items);
+  const { user } = useSelector((state) => state.auth);
 
   const steps = [
     {
@@ -15,7 +12,7 @@ const SetupChecklist = () => {
       title: 'Business Wallet',
       description: 'Setup a Bank or Cash account to record payments.',
       icon: 'account_balance_wallet',
-      isCompleted: accounts.length > 0,
+      isCompleted: user.isAccountsAdded,
       action: () => navigate('/cash-bank/accounts'),
       label: 'Add Account'
     },
@@ -24,7 +21,7 @@ const SetupChecklist = () => {
       title: 'Party Directory',
       description: 'Add your first customer to start billing.',
       icon: 'groups',
-      isCompleted: customerCount > 0,
+      isCompleted: user.isPartyAdded,
       action: () => navigate('/parties/customers'),
       label: 'Add Customer'
     },
@@ -33,7 +30,7 @@ const SetupChecklist = () => {
       title: 'Inventory Catalog',
       description: 'List your products or services with GST rates.',
       icon: 'inventory_2',
-      isCompleted: products.length > 0,
+      isCompleted: user.isItemsAdded,
       action: () => navigate('/inventory/items'),
       label: 'Add Item'
     }

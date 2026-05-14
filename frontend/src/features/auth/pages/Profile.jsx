@@ -5,6 +5,9 @@ const API_BASE = 'http://localhost:3000/api/v1/auth';
 
 const Profile = () => {
     const { user } = useSelector(state => state.auth);
+    const userName = user?.name || 'User';
+    const userInitial = userName.charAt(0).toUpperCase();
+    const userImage = user?.avatarUrl || null;
     const [currentPassword, setCurrentPassword] = useState('');
     const [newPassword, setNewPassword] = useState('');
     const [confirmPassword, setConfirmPassword] = useState('');
@@ -82,9 +85,15 @@ const Profile = () => {
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                     {/* Avatar + Name */}
                     <div className="flex items-center gap-4">
-                        <div className="h-16 w-16 rounded-full bg-[#372fa2]/10 flex items-center justify-center text-[#372fa2] font-black text-2xl border-2 border-[#372fa2]/20">
-                            {user?.name?.charAt(0)?.toUpperCase() || 'U'}
-                        </div>
+                        {userImage ? (
+                            <div className="h-16 w-16 rounded-full overflow-hidden border-2 border-[#372fa2]/20">
+                                <img src={userImage} alt="User" className="w-full h-full object-cover" />
+                            </div>
+                        ) : (
+                            <div className="h-16 w-16 rounded-full bg-[#372fa2]/10 flex items-center justify-center text-[#372fa2] font-black text-2xl border-2 border-[#372fa2]/20">
+                                {userInitial}
+                            </div>
+                        )}
                         <div>
                             <p className="text-lg font-bold text-slate-900 dark:text-white">{user?.name || 'User'}</p>
                             <p className="text-sm text-slate-500 dark:text-slate-400">{user?.email || '—'}</p>
