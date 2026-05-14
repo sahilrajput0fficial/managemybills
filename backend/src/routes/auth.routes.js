@@ -1,5 +1,5 @@
 import express from "express";
-import { signup, login, logout, getMe, updatePassword, resendVerification } from "../features/auth/auth.controller.js";
+import { signup, login, logout, getMe, updatePassword, resendVerification, updateProfileImage } from "../features/auth/auth.controller.js";
 import authMiddleware from "../middlewares/authMiddleware.js";
 
 const router = express.Router();
@@ -154,5 +154,33 @@ router.get("/me", authMiddleware, getMe);
  *         description: Password updated successfully
  */
 router.put("/update-password", authMiddleware, updatePassword);
+
+/**
+ * @swagger
+ * /api/v1/auth/profile-image:
+ *   put:
+ *     summary: Update user profile image URL
+ *     tags: [Auth]
+ *     security:
+ *       - cookieAuth: []
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required:
+ *               - avatarUrl
+ *             properties:
+ *               avatarUrl:
+ *                 type: string
+ *                 description: Public URL of the uploaded avatar in Supabase Storage
+ *     responses:
+ *       200:
+ *         description: Profile image updated successfully
+ *       400:
+ *         description: Invalid input
+ */
+router.put("/profile-image", authMiddleware, updateProfileImage);
 
 export default router;

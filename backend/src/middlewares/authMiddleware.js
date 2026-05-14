@@ -87,6 +87,7 @@ const authMiddleware = async (req, res, next) => {
 
         // Attach user info + plan to request — available to all downstream middleware
         req.user = {
+            name : user.user_metadata.name,
             id: user.id,
             email: user.email,
             email_confirmed_at: user.email_confirmed_at,

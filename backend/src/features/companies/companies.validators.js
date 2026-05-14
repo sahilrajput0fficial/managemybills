@@ -13,13 +13,12 @@ export const createCompanyValidator = (data) => {
 export const updateCompanyValidator = (data) => {
     console.log(data)
     try {
-        let { name, gstin, address, logoUrl, type, currency, financial_year_start, invoice_settings } = data;
+        let { name, gstin, address, logoUrl, type, currency, financialYearStart } = data;
         if (!gstin) {
             gstin = "Unregistered"
         }
-        console.log(invoice_settings);
 
-        if (!name || !address || !type || !currency || !financial_year_start || !invoice_settings) {
+        if (!name || !address || !type || !currency || !financialYearStart) {
             console.log(data.financialYearStart)
             throw new Error("All fields are required");
         }
