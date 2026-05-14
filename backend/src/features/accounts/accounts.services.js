@@ -2,14 +2,14 @@ import pool from "../../config/db.js";
 import { createAccountValidator, updateAccountValidator } from "./accounts.validators.js";
 
 export const createAccount = async (data) => {
-    const { company_id, name, type, bank_name, acc_number, ifsc, opening_balance, opening_balance_date } = data;
+    const { user_id, company_id, name, type, bank_name, acc_number, ifsc, opening_balance, opening_balance_date } = data;
     await createAccountValidator(data);
     
     const query = `
         INSERT INTO accounts (
             company_id, name, type, bank_name, acc_number, ifsc, 
-            opening_balance, opening_balance_date, current_balance
-        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) 
+            opening_balance, opening_balance_date, current_balance , created_by
+        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9,$10) 
         RETURNING *
     `;
     

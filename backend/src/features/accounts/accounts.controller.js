@@ -4,7 +4,8 @@ export const createAccount = async (req, res) => {
     try {
         const accountData = {
             ...req.body,
-            company_id: req.currentCompanyId
+            company_id: req.currentCompanyId,
+            user_id : req.user.id,
         };
         const account = await accountService.createAccount(accountData);
         res.status(201).json({

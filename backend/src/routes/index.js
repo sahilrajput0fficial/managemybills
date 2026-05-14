@@ -22,7 +22,7 @@ import salesEstimateRoutes from "../features/sales_estimates/sales_estimates.rou
 import categoriesRouter from "../features/categories/categories.routes.js";
 import incomeExpensesRouter from "../features/income_expenses/income_expenses.routes.js";
 import inventoryRouter from "../features/inventory/inventory.routes.js";
-import subscriptionRouter from "../features/subscription/subscription.routes.js";
+import { publicSubscriptionRouter, protectedSubscriptionRouter } from "../features/subscription/subscription.routes.js";
 import dashboardRouter from "../features/dashboard/dashboard.routes.js";
 
 // Subscription plan enforcement middleware
@@ -35,6 +35,10 @@ const router = express.Router();
 // ─────────────────────────────────────────────────────────────────────────────
 router.use("/health", healthRouter);
 router.use("/auth", authRouter);
+
+// /subscription/plans — public, no session or company needed.
+// The frontend fetches this on every cold start to drive plan-feature gating.
+router.use("/subscription", publicSubscriptionRouter);
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Protected Routes — dual-layer security:
@@ -67,8 +71,8 @@ router.use("/income-expenses", authMiddleware, companyAuthMiddleware, incomeExpe
 // ─────────────────────────────────────────────────────────────────────────────
 router.use("/inventory",       authMiddleware, companyAuthMiddleware, requireFeature('inventory_management'), inventoryRouter);
 
-// Subscription meta-routes (usage stats, plan info) — no plan gate needed
-router.use("/subscription",    authMiddleware, companyAuthMiddleware, subscriptionRouter);
+// /subscription/usage — protected (session + company required)
+router.use("/subscription",    authMiddleware, companyAuthMiddleware, protectedSubscriptionRouter);
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Global Error Handler — must be last

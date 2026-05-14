@@ -1,4 +1,13 @@
 
+// Normalize DB snake_case columns → camelCase for the frontend
+const normalizeCompany = (company) => {
+    if (!company) return company;
+    return {
+        ...company,
+        logoUrl: company.logo_url ?? company.logoUrl ?? null,
+        financialYearStart: company.financial_year_start ?? company.financialYearStart ?? null,
+    };
+};
 
 import { createCompany, getCompanies, getCompanyById, updateCompany } from "./companies.services.js";
 export const createCompanyController = async (req, res, next) => {
@@ -9,7 +18,7 @@ export const createCompanyController = async (req, res, next) => {
         res.status(201).json({
             success: true,
             message: "Company created successfully",
-            data: result
+            data: normalizeCompany(result)
         });
     } catch (error) {
         next(error);
@@ -51,7 +60,7 @@ export const getCompaniesController = async (req, res, next) => {
         res.status(200).json({
             success: true,
             message: "Companies fetched successfully",
-            data: result
+            data: result.map(normalizeCompany)
         });
     } catch (error) {
         next(error);
@@ -75,7 +84,7 @@ export const getCompanyByIdController = async (req, res, next) => {
         res.status(200).json({
             success: true,
             message: "Company fetched successfully",
-            data: result
+            data: normalizeCompany(result)
         });
     } catch (error) {
         next(error);
@@ -103,7 +112,7 @@ export const updateCompanyController = async (req, res, next) => {
         res.status(200).json({
             success: true,
             message: "Company updated successfully",
-            data: result
+            data: normalizeCompany(result)
         });
     } catch (error) {
         next(error);

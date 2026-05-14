@@ -29,10 +29,10 @@ export const getCompanyById = async (id) => {
 
 
 export const updateCompany = async (id, data) => {
-    const { name, gstin, address, logoUrl, type, currency, financial_year_start, invoice_settings } = data;
+    const { name, gstin, address, logoUrl, type, currency, financialYearStart, invoice_settings } = data;
     console.log(data)
-    await updateCompanyValidator({ name, gstin, address, logoUrl, type, currency, financial_year_start, invoice_settings });
+    await updateCompanyValidator({ name, gstin, address, logoUrl, type, currency, financialYearStart, invoice_settings });
     const query = `UPDATE companies SET name = $1, gstin = $2, address = $3, logo_url = $4, type = $5, currency = $6, financial_year_start = $7, invoice_settings = $8 WHERE id = $9 RETURNING *`;
-    const result = await pool.query(query, [name, gstin, address, logoUrl, type, currency, financial_year_start, JSON.stringify(invoice_settings || {}), id]);
+    const result = await pool.query(query, [name, gstin, address, logoUrl, type, currency, financialYearStart, JSON.stringify(invoice_settings || {}), id]);
     return result.rows[0];
 }

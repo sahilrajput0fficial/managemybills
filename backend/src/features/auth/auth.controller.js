@@ -34,7 +34,7 @@ const setAuthCookies = (res, session) => {
 // When the frontend calls this with a Supabase JWT (from cookie), we ensure the user exists locally.
 export const getMe = async (req, res, next) => {
     try {
-        const { id, email } = req.user;
+        const { id, email ,name} = req.user;
 
         // Sync user with local database (Upsert)
         // We use the ID from Supabase (sub) as our local ID
@@ -44,11 +44,24 @@ export const getMe = async (req, res, next) => {
              VALUES ($1, $2, $3, $4)
              ON CONFLICT (email) DO UPDATE 
              SET id = EXCLUDED.id, name = EXCLUDED.name, updated_at = NOW()
-             RETURNING id, name, email, created_at, updated_at, plan, subscription_status`,
-            [id, email.split('@')[0], email.toLowerCase(), 'managed_by_supabase']
+             RETURNING id, name, email, avatar_url, created_at, updated_at, plan, subscription_status`,
+            [id, name , email.toLowerCase(), 'managed_by_supabase']
         );
 
-        const user = syncResult.rows[0];
+        let user = syncResult.rows[0];
+        const onboardingStatus = await pool.query(
+            `SELECT
+               EXISTS(SELECT 1 from public.parties where created_by = $1 and type='Customer' ) as "isPartyAdded",
+               EXISTS(SELECT 1 from public.accounts where created_by = $1) as "isAccountsAdded",
+               EXISTS(SELECT 1 from public.items where created_by = $1) as "isItemsAdded"`,
+            [id]
+        )
+        const onboardingResult = onboardingStatus.rows[0];
+       
+
+        user = {...user,...onboardingResult }
+        console.log(user)
+
 
         res.status(200).json({
             success: true,
@@ -56,11 +69,15 @@ export const getMe = async (req, res, next) => {
                 id: user.id,
                 name: user.name,
                 email: user.email,
+                avatarUrl: user.avatar_url || null,
                 emailVerified: !!req.user.email_confirmed_at,
                 createdAt: user.created_at,
                 updatedAt: user.updated_at,
                 plan: user.plan,
-                subscriptionStatus: user.subscription_status
+                subscriptionStatus: user.subscription_status,
+                isPartyAdded: user.isPartyAdded,
+                isAccountsAdded: user.isAccountsAdded,
+                isItemsAdded: user.isItemsAdded
             },
         });
     } catch (error) {
@@ -115,7 +132,39 @@ export const login = async (req, res, next) => {
 
         setAuthCookies(res, data.session);
 
-        res.status(200).json({ success: true, user: data.user, message: "Login successful" });
+        // Sync with local database at supabase and return enriched user (same shape as getMe).
+        // Without this, user.plan is undefined in Redux until the next page refresh,
+        // causing SubscriptionGuard to treat every user as FREE immediately after login.
+        const syncResult = await pool.query(
+            `INSERT INTO users (id, name, email, password_hash)
+             VALUES ($1, $2, $3, $4)
+             ON CONFLICT (email) DO UPDATE
+             SET id = EXCLUDED.id, name = EXCLUDED.name, updated_at = NOW()
+             RETURNING id, name, email, avatar_url, created_at, updated_at, plan, subscription_status`,
+            [data.user.id, data.user.email.split('@')[0], data.user.email.toLowerCase(), 'managed_by_supabase']
+        );
+
+        
+
+        let localUser = syncResult.rows[0];
+        
+
+
+        res.status(200).json({
+            success: true,
+            user: {
+                id: localUser.id,
+                name: localUser.name,
+                email: localUser.email,
+                avatarUrl: localUser.avatar_url || null,
+                emailVerified: !!data.user.email_confirmed_at,
+                createdAt: localUser.created_at,
+                updatedAt: localUser.updated_at,
+                plan: localUser.plan,
+                subscriptionStatus: localUser.subscription_status,
+            },
+            message: "Login successful",
+        });
     } catch (error) {
         next(error);
     }
@@ -169,6 +218,53 @@ export const updatePassword = async (req, res, next) => {
         }
         res.status(200).json({ success: true, message: "Password updated successfully" });
 
+    } catch (error) {
+        next(error);
+    }
+};
+
+/**
+ * PUT /api/v1/auth/profile-image
+ * Body: { avatarUrl: string }
+ * Saves the uploaded avatar URL to the users table.
+ */
+export const updateProfileImage = async (req, res, next) => {
+    try {
+        const { id } = req.user;
+        const { avatarUrl } = req.body;
+
+        if (!avatarUrl || typeof avatarUrl !== 'string') {
+            return res.status(400).json({ message: 'avatarUrl is required.' });
+        }
+
+        // Ensure the avatar_url column exists (idempotent migration)
+        await pool.query(
+            `ALTER TABLE users ADD COLUMN IF NOT EXISTS avatar_url TEXT`
+        ).catch(() => {}); // Silently ignore if already exists or no permission
+
+        const result = await pool.query(
+            `UPDATE users SET avatar_url = $1, updated_at = NOW()
+             WHERE id = $2
+             RETURNING id, name, email, avatar_url, updated_at`,
+            [avatarUrl, id]
+        );
+
+        if (result.rowCount === 0) {
+            return res.status(404).json({ message: 'User not found.' });
+        }
+
+        const updated = result.rows[0];
+        res.status(200).json({
+            success: true,
+            message: 'Profile image updated successfully.',
+            user: {
+                id: updated.id,
+                name: updated.name,
+                email: updated.email,
+                avatarUrl: updated.avatar_url,
+                updatedAt: updated.updated_at,
+            },
+        });
     } catch (error) {
         next(error);
     }

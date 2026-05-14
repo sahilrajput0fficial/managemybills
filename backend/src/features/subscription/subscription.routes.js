@@ -2,21 +2,26 @@ import express from "express";
 import { getPlans, getSubscriptionUsage } from "./subscription.controller.js";
 import { cacheMiddleware } from "../../middlewares/cache.js";
 
-const router = express.Router();
+// ─── Public router — no authentication required ────────────────────────────
+// The frontend fetches /plans on every cold-start to drive plan-feature gating.
+// Keeping this public means it resolves even before cookies are attached.
+const publicRouter = express.Router();
 
 /**
  * GET /api/v1/subscription/plans
- * Public endpoint — returns the full plan catalog (names, features, limits).
- * The frontend fetches this once on startup to drive UI gating.
- * No authentication required.
+ * Returns the full plan catalog (names, features, limits).
+ * No auth required — plan metadata is not sensitive.
  */
-router.get("/plans", cacheMiddleware(3600), getPlans);
+publicRouter.get("/plans", cacheMiddleware(3600), getPlans);
+
+// ─── Protected router — requires authMiddleware + companyAuthMiddleware ─────
+const protectedRouter = express.Router();
 
 /**
  * GET /api/v1/subscription/usage
- * Protected — requires authMiddleware (applied in routes/index.js).
  * Returns current user's plan + usage stats relative to plan limits.
  */
-router.get("/usage", cacheMiddleware(300), getSubscriptionUsage);
+protectedRouter.get("/usage", cacheMiddleware(300), getSubscriptionUsage);
 
-export default router;
+export { publicRouter as publicSubscriptionRouter, protectedRouter as protectedSubscriptionRouter };
+
