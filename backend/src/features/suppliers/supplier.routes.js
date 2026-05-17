@@ -1,5 +1,5 @@
 import express from "express";
-import { createSupplierController, getSupplierController } from "./supplier.controller.js";
+import { createSupplierController, getSupplierController, softDeleteSupplierController } from "./supplier.controller.js";
 import { cacheMiddleware } from "../../middlewares/cache.js";
 
 export const router = express.Router();
@@ -84,6 +84,28 @@ router.post("/create", requireUnderLimit('suppliers'), createSupplierController)
  *         description: Suppliers fetched successfully
  */
 router.get("/get", cacheMiddleware(600), getSupplierController);
+
+/**
+ * @swagger
+ * /api/v1/supplier/{id}:
+ *   delete:
+ *     summary: Delete a supplier (Soft delete)
+ *     tags: [Suppliers]
+ *     security:
+ *       - cookieAuth: []
+ *       - companyId: []
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: string
+ *           format: uuid
+ *     responses:
+ *       200:
+ *         description: Supplier deleted successfully
+ */
+router.delete("/:id", softDeleteSupplierController);
 
 export default router;
 

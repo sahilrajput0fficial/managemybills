@@ -1,5 +1,5 @@
 import express from "express";
-import { getCustomerController, createCustomerController, getPartyByIdController, updateCustomerController } from "./customer.controller.js";
+import { getCustomerController, createCustomerController, getPartyByIdController, updateCustomerController, softDeletePartyController } from "./customer.controller.js";
 import { cacheMiddleware } from "../../middlewares/cache.js";
 
 export const router = express.Router();
@@ -203,6 +203,28 @@ router.get("/get", cacheMiddleware(600), getCustomerController);
  *         description: Customer updated successfully
  */
 router.put("/update/:id", updateCustomerController);
+
+/**
+ * @swagger
+ * /api/v1/customer/{id}:
+ *   delete:
+ *     summary: Delete a customer/supplier (Soft delete)
+ *     tags: [Customers]
+ *     security:
+ *       - cookieAuth: []
+ *       - companyId: []
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: string
+ *           format: uuid
+ *     responses:
+ *       200:
+ *         description: Party deleted successfully
+ */
+router.delete("/:id", softDeletePartyController);
 
 export default router;
 

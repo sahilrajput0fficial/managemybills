@@ -24,6 +24,7 @@ import incomeExpensesRouter from "../features/income_expenses/income_expenses.ro
 import inventoryRouter from "../features/inventory/inventory.routes.js";
 import { publicSubscriptionRouter, protectedSubscriptionRouter } from "../features/subscription/subscription.routes.js";
 import dashboardRouter from "../features/dashboard/dashboard.routes.js";
+import recycleBinRouter from "../features/recycle_bin/recycle_bin.routes.js";
 
 // Subscription plan enforcement middleware
 import { requireFeature } from "../middlewares/subscriptionMiddleware.js";
@@ -64,6 +65,7 @@ router.use("/sales-orders",    authMiddleware, companyAuthMiddleware, salesOrder
 router.use("/sales-estimates", authMiddleware, companyAuthMiddleware, salesEstimateRoutes);
 router.use("/categories",      authMiddleware, companyAuthMiddleware, categoriesRouter);
 router.use("/income-expenses", authMiddleware, companyAuthMiddleware, incomeExpensesRouter);
+router.use("/recycle-bin",    authMiddleware, companyAuthMiddleware, requireFeature('recycle_bin'), recycleBinRouter);
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Plan-gated Routes — require Pro subscription at the route GROUP level.

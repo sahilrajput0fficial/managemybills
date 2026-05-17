@@ -55,6 +55,16 @@ export const customerService = {
         const response = await apiClient.get(`/customer/get/${id}`);
         return response.data;
     },
+
+    deleteCustomer: async (id) => {
+        try {
+            const response = await apiClient.delete(`/customer/${id}`);
+            return response.data;
+        } catch (error) {
+            console.error('Error deleting customer:', error);
+            throw error;
+        }
+    },
 };
 
 

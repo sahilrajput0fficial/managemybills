@@ -62,6 +62,18 @@ export const updateSupplier = createAsyncThunk(
   }
 );
 
+export const deleteSupplier = createAsyncThunk(
+  'supplier/deleteSupplier',
+  async (id, { rejectWithValue }) => {
+    try {
+      await supplierService.deleteSupplier(id);
+      return id;
+    } catch (err) {
+      return rejectWithValue(err.response?.data?.message || err.message || 'Failed to delete supplier');
+    }
+  }
+);
+
 const initialState = {
   items: [],
   totalItems: 0,
@@ -115,6 +127,11 @@ const supplierSlice = createSlice({
         state.totalItems++;
         state.loading = false;
         state.error = null;
+        state.lastFetched = null;
+      })
+      .addCase(deleteSupplier.fulfilled, (state, action) => {
+        state.items = state.items.filter(s => s.id !== action.payload);
+        state.totalItems--;
         state.lastFetched = null;
       });
   },

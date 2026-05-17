@@ -1,4 +1,5 @@
 import { createSupplier, getSuppliers } from "./supplier.services.js";
+import { softDeleteParty } from "../customer/customer.services.js";
 import { clearCache } from "../../middlewares/cache.js";
 
 export const createSupplierController = async (req, res, next) => {
@@ -40,6 +41,27 @@ export const getSupplierController = async (req, res, next) => {
             message: "Suppliers fetched successfully",
             data,
             totalCount
+        });
+    } catch (error) {
+        next(error);
+    }
+}
+
+export const softDeleteSupplierController = async (req, res, next) => {
+    try {
+        const { id } = req.params;
+        const companyId = req.currentCompanyId;
+        
+        await softDeleteParty(id, companyId);
+        
+        // Invalidate caches
+        clearCache("supplier", companyId);
+        clearCache("usage", companyId);
+        clearCache("dashboard", companyId);
+        
+        res.status(200).json({
+            success: true,
+            message: "Supplier moved to Recycle Bin"
         });
     } catch (error) {
         next(error);

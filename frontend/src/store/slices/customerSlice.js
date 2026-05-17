@@ -64,6 +64,18 @@ export const updateCustomer = createAsyncThunk(
   }
 );
 
+export const deleteCustomer = createAsyncThunk(
+  'customer/deleteCustomer',
+  async (id, { rejectWithValue }) => {
+    try {
+      await customerService.deleteCustomer(id);
+      return id;
+    } catch (err) {
+      return rejectWithValue(err.response?.data?.message || err.message || 'Failed to delete customer');
+    }
+  }
+);
+
 const initialState = {
   items: [],
   totalItems: 0,
@@ -124,6 +136,11 @@ const customerSlice = createSlice({
       .addCase(updateCustomer.fulfilled, (state, action) => {
         const idx = state.items.findIndex(c => c.id === action.payload?.id);
         if (idx !== -1) state.items[idx] = { ...state.items[idx], ...action.payload };
+        state.lastFetched = null;
+      })
+      .addCase(deleteCustomer.fulfilled, (state, action) => {
+        state.items = state.items.filter(c => c.id !== action.payload);
+        state.totalItems--;
         state.lastFetched = null;
       });
   },

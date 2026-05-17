@@ -137,6 +137,36 @@ export const updateCustomer = async (id, data) => {
     return result.rows[0];
 };
 
+export const softDeleteParty = async (partyId, companyId, userId) => {
+    const client = await pool.connect();
+    try {
+        await client.query('BEGIN');
+
+        // 1. Fetch party data
+        const result = await client.query('SELECT * FROM parties WHERE id = $1 AND company_id = $2', [partyId, companyId]);
+        if (result.rows.length === 0) throw new Error("Party not found");
+        const party = result.rows[0];
+
+        // 2. Insert into recycle_bin
+        await client.query(
+            `INSERT INTO recycle_bin (company_id, entity_type, entity_id, original_data, deleted_by) 
+             VALUES ($1, $2, $3, $4, $5)`,
+            [companyId, party.type.toLowerCase(), partyId, JSON.stringify(party), userId]
+        );
+
+        // 3. Hard delete from parties table
+        await client.query('DELETE FROM parties WHERE id = $1', [partyId]);
+
+        await client.query('COMMIT');
+        return true;
+    } catch (err) {
+        await client.query('ROLLBACK');
+        throw err;
+    } finally {
+        client.release();
+    }
+};
+
 /**? 
  * accountNo
 : 

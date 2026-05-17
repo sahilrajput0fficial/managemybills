@@ -12,7 +12,7 @@ import Dropdown from '../../../components/ui/Dropdown';
 import BulkActionBar from '../../../components/ui/BulkActionBar';
 import Pagination from '../../../components/ui/Pagination';
 import { useDispatch, useSelector } from 'react-redux';
-import { fetchItems, setCurrentProductsPage } from '../../../store/slices/itemsSlice';
+import { fetchItems, setCurrentProductsPage, deleteItem } from '../../../store/slices/itemsSlice';
 import { selectActiveCompany } from '../../../store/slices/companySlice';
 import Loader from '../../../components/ui/Loader';
 import FeatureGate from '../../../components/FeatureGate';
@@ -124,11 +124,22 @@ const InventoryItems = () => {
 
 
 
+  const handleDeleteItem = async (item) => {
+    if (confirm(`Are you sure you want to delete "${item.name}"? It will be moved to the Recycle Bin.`)) {
+      try {
+        await dispatch(deleteItem(item.id)).unwrap();
+        alert('Item moved to Recycle Bin');
+      } catch (err) {
+        alert(err || 'Failed to delete item');
+      }
+    }
+  };
+
   const getActionItems = (item) => [
     { label: 'View Details', icon: 'visibility', onClick: () => console.log('View', item) },
     { label: 'Edit Item', icon: 'edit', onClick: () => console.log('Edit', item) },
     { label: 'Duplicate', icon: 'content_copy', onClick: () => console.log('Duplicate', item) },
-    { label: 'Delete', icon: 'delete', variant: 'danger', onClick: () => console.log('Delete', item) },
+    { label: 'Delete', icon: 'delete', variant: 'danger', onClick: () => handleDeleteItem(item) },
   ];
 
   const bulkActions = [

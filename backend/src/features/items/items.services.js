@@ -282,3 +282,33 @@ export const updateStock = async (client, itemId, qty) => {
     );
     return result.rows[0];
 };
+
+export const softDeleteItem = async (itemId, companyId, userId) => {
+    const client = await pool.connect();
+    try {
+        await client.query('BEGIN');
+
+        // 1. Fetch item data
+        const result = await client.query('SELECT * FROM items WHERE id = $1 AND company_id = $2', [itemId, companyId]);
+        if (result.rows.length === 0) throw new Error("Item not found");
+        const item = result.rows[0];
+
+        // 2. Insert into recycle_bin
+        await client.query(
+            `INSERT INTO recycle_bin (company_id, entity_type, entity_id, original_data, deleted_by) 
+             VALUES ($1, $2, $3, $4, $5)`,
+            [companyId, 'item', itemId, JSON.stringify(item), userId]
+        );
+
+        // 3. Hard delete from items table
+        await client.query('DELETE FROM items WHERE id = $1', [itemId]);
+
+        await client.query('COMMIT');
+        return true;
+    } catch (err) {
+        await client.query('ROLLBACK');
+        throw err;
+    } finally {
+        client.release();
+    }
+};

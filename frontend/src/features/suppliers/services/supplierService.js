@@ -50,6 +50,16 @@ export const supplierService = {
         const response = await apiClient.get(`/supplier/${id}`);
         return response.data;
     },
+
+    deleteSupplier: async (id) => {
+        try {
+            const response = await apiClient.delete(`/supplier/${id}`);
+            return response.data;
+        } catch (error) {
+            console.error('Error deleting supplier:', error);
+            throw error;
+        }
+    },
 };
 
 

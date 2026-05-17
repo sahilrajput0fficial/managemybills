@@ -1,4 +1,4 @@
-import { getCustomers, createCustomer, getPartyById, updateCustomer } from "./customer.services.js";
+import { getCustomers, createCustomer, getPartyById, updateCustomer, softDeleteParty } from "./customer.services.js";
 import { clearCache } from "../../middlewares/cache.js";
 
 export const createCustomerController = async (req, res, next) => {
@@ -88,6 +88,26 @@ export const updateCustomerController = async (req, res, next) => {
             success: true,
             message: "Customer updated successfully",
             data: result
+        });
+    } catch (error) {
+        next(error);
+    }
+}
+
+export const softDeletePartyController = async (req, res, next) => {
+    try {
+        const { id } = req.params;
+        await softDeleteParty(id, req.currentCompanyId, req.user.id);
+
+        // Invalidate caches
+        clearCache("customer", req.currentCompanyId);
+        clearCache("supplier", req.currentCompanyId);
+        clearCache("dashboard", req.currentCompanyId);
+        clearCache("usage", req.currentCompanyId);
+
+        res.status(200).json({
+            success: true,
+            message: "Party moved to recycle bin"
         });
     } catch (error) {
         next(error);

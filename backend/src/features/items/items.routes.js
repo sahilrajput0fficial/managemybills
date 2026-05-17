@@ -3,7 +3,8 @@ import {
     addBrandController, getBrandsController, 
     addUnitController, getUnitsController, 
     addModelController, getModelsController,
-    addItemController, getItemsController
+    addItemController, getItemsController,
+    softDeleteItemController
 } from "./items.controller.js";
 import express from "express";
 import { cacheMiddleware } from "../../middlewares/cache.js";
@@ -350,5 +351,27 @@ itemsRoutes.post("/add", checkDataLimit('items'), addItemController);
  *         description: Items fetched successfully
  */
 itemsRoutes.get("/get", cacheMiddleware(600), getItemsController);
+
+/**
+ * @swagger
+ * /api/v1/items/{id}:
+ *   delete:
+ *     summary: Delete an item (Soft delete)
+ *     tags: [Items]
+ *     security:
+ *       - cookieAuth: []
+ *       - companyId: []
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: string
+ *           format: uuid
+ *     responses:
+ *       200:
+ *         description: Item deleted successfully
+ */
+itemsRoutes.delete("/:id", softDeleteItemController);
 
 export default itemsRoutes;

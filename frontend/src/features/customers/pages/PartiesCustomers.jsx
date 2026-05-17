@@ -10,7 +10,7 @@ import Dropdown from '../../../components/ui/Dropdown';
 import ExportOptions from '../../../components/ui/ExportOptions';
 import { useDispatch, useSelector } from 'react-redux';
 import { selectActiveCompany } from '../../../store/slices/companySlice';
-import { fetchCustomers, setCurrentPage, resetCustomerState } from '../../../store/slices/customerSlice';
+import { fetchCustomers, setCurrentPage, resetCustomerState, deleteCustomer } from '../../../store/slices/customerSlice';
 import PartyProfile from '../../parties/components/PartyProfile';
 import FeatureGate from '../../../components/FeatureGate';
 import { PLAN_LEVELS, FEATURE_KEYS } from '../../../constants/plans';
@@ -132,7 +132,21 @@ const PartiesCustomers = () => {
             },
             { label: 'Edit Customer', icon: 'edit' },
             { label: 'View Ledger', icon: 'menu_book' },
-            { label: 'Delete', icon: 'delete', variant: 'danger' },
+            { 
+              label: 'Delete', 
+              icon: 'delete', 
+              variant: 'danger',
+              onClick: async () => {
+                if (confirm(`Are you sure you want to delete "${item.name}"? It will be moved to the Recycle Bin.`)) {
+                  try {
+                    await dispatch(deleteCustomer(item.id)).unwrap();
+                    alert('Customer moved to Recycle Bin');
+                  } catch (err) {
+                    alert(err || 'Failed to delete customer');
+                  }
+                }
+              }
+            },
           ]}
         />
       )

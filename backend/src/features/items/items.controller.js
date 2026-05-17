@@ -1,4 +1,8 @@
-import { addCategory, getCategories, addBrand, getBrands, addUnit, getUnits, addModel, getModels, addItem, getItems } from "./items.services.js";
+import { 
+    addCategory, getCategories, addBrand, getBrands, 
+    addUnit, getUnits, addModel, getModels, 
+    addItem, getItems, softDeleteItem 
+} from "./items.services.js";
 import { clearCache } from "../../middlewares/cache.js";
 
 export const addItemController = async (req, res, next) => {
@@ -35,6 +39,25 @@ export const getItemsController = async (req, res, next) => {
 
         const result = await getItems(company_id, page, limit, search);
         res.status(200).json(result);
+    } catch (error) {
+        next(error);
+    }
+}
+
+export const softDeleteItemController = async (req, res, next) => {
+    try {
+        const { id } = req.params;
+        await softDeleteItem(id, req.currentCompanyId, req.user.id);
+
+        // Invalidate caches
+        clearCache("/api/v1/items/get", req.currentCompanyId);
+        clearCache("dashboard", req.currentCompanyId);
+        clearCache("inventory", req.currentCompanyId);
+
+        res.status(200).json({
+            success: true,
+            message: "Item moved to recycle bin"
+        });
     } catch (error) {
         next(error);
     }

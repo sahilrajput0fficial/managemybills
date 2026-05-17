@@ -117,6 +117,16 @@ export const itemsService = {
             console.error('Error fetching items:', error);
             throw error;
         }
+    },
+
+    deleteItem: async (id) => {
+        try {
+            const response = await apiClient.delete(`/items/${id}`);
+            return response.data;
+        } catch (error) {
+            console.error('Error deleting item:', error);
+            throw error;
+        }
     }
 };
 

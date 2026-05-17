@@ -3,6 +3,7 @@ dotenv.config();
 
 import app from "./app.js";
 import pool from "./config/db.js";
+import { purgeItemAtInterval } from "./features/recycle_bin/recycle_bin.services.js";
 
 
 const PORT = process.env.PORT || 3000;
@@ -21,4 +22,7 @@ pool.query("SELECT NOW()", (err, res) => {
 
 app.listen(PORT, () => {
     console.log(`Server running in ${process.env.NODE_ENV || 'development'} mode on port ${PORT}`);
+    // Daily Auto-Purge for Recycle Bin (every 24 hours)
+    purgeItemAtInterval();
+    
 });

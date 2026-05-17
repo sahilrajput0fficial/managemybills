@@ -126,6 +126,18 @@ export const addItem = createAsyncThunk(
     }
 );
 
+export const deleteItem = createAsyncThunk(
+    'items/deleteItem',
+    async (id, { rejectWithValue }) => {
+        try {
+            await itemsService.deleteItem(id);
+            return id;
+        } catch (err) {
+            return rejectWithValue(err.response?.data?.message || err.message || 'Failed to delete item');
+        }
+    }
+);
+
 const initialState = {
     categories: [],
     totalItems: 0,
@@ -260,6 +272,10 @@ const itemsSlice = createSlice({
                 state.loading = false;
                 state.products.unshift(action.payload);
                 state.totalProducts++;
+            })
+            .addCase(deleteItem.fulfilled, (state, action) => {
+                state.products = state.products.filter(item => item.id !== action.payload);
+                state.totalProducts--;
             });
     },
 });

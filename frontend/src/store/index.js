@@ -13,6 +13,7 @@ import salesReturnReducer from './slices/salesReturnSlice';
 import salesOrderReducer from './slices/salesOrderSlice';
 import salesEstimateReducer from './slices/salesEstimateSlice';
 import incomeExpensesReducer from './slices/incomeExpensesSlice';
+import recycleBinReducer from './slices/recycleBinSlice';
 
 
 export const store = configureStore({
@@ -31,6 +32,7 @@ export const store = configureStore({
     salesOrders: salesOrderReducer,
     salesEstimates: salesEstimateReducer,
     incomeExpenses: incomeExpensesReducer,
+    recycleBin: recycleBinReducer,
   },
 
 });

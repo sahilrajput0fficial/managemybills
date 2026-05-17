@@ -15,13 +15,14 @@ export default defineConfig({
     sitemap({
       hostname: 'https://app.managemybills.live',
       dynamicRoutes: [
-        '/',
         '/login',
-        '/register',
-        '/dashboard',
-        '/bills',
-        '/settings',
+        '/signup',
+        '/forgot-password',
+        '/verify-email',
       ],
+      exclude: ['/dashboard', '/settings', '/profile'],
+      changefreq: 'weekly',
+      priority: 0.8,
     }),
   ],
   resolve: {
