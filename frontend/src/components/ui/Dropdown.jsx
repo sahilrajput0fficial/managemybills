@@ -75,7 +75,7 @@ const Dropdown = ({ trigger, items, align = 'right' }) => {
     <div 
       ref={menuRef}
       style={{ top: coords.top, left: coords.left }}
-      className={`fixed z-[99999] w-56 max-h-[350px] overflow-y-auto rounded-xl bg-white dark:bg-slate-800 shadow-xl border border-slate-200 dark:border-slate-700 py-1 animate-in fade-in zoom-in-95 duration-100 custom-scrollbar-sm`}
+      className={`fixed z-[99999] w-56 max-h-[350px] overflow-y-auto rounded-xl bg-white/80 dark:bg-slate-900/80 backdrop-blur-md shadow-xl border border-slate-200/80 dark:border-slate-800/80 py-1 animate-in fade-in zoom-in-95 duration-100 custom-scrollbar-sm`}
     >
       {items.map((item, index) => (
         item.divider ? (

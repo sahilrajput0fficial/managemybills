@@ -148,23 +148,53 @@ const SalesEstimates = () => {
         <Table>
           <THead className="bg-slate-50/50 dark:bg-slate-800/20">
             <TR className="border-b border-slate-100 dark:border-slate-800">
-              <TH className="w-12"><Checkbox checked={selectedItems.length === filteredEstimates.length && filteredEstimates.length > 0} onChange={handleSelectAll} /></TH>
-              <TH className="text-[10px] font-black uppercase tracking-widest text-slate-500 py-3 text-left">Date</TH>
-              <TH className="text-[10px] font-black uppercase tracking-widest text-slate-500 py-3 text-left">ESTIMATE #</TH>
+              <TH className="w-12 py-4">
+                <div 
+                  onClick={handleSelectAll}
+                  className={`size-5 rounded-full flex items-center justify-center cursor-pointer transition-all duration-200 border-2 select-none ${
+                    selectedItems.length === filteredEstimates.length && filteredEstimates.length > 0 
+                      ? 'bg-slate-900 border-slate-900 text-white dark:bg-white dark:border-white dark:text-slate-900 shadow-sm' 
+                      : 'border-slate-350 hover:border-slate-400 dark:border-slate-700 dark:hover:border-slate-600 bg-transparent'
+                  }`}
+                >
+                  {selectedItems.length === filteredEstimates.length && filteredEstimates.length > 0 && (
+                    <span className="material-symbols-outlined text-[10px] font-extrabold select-none">
+                      remove
+                    </span>
+                  )}
+                </div>
+              </TH>
+              <TH className="text-[10px] font-black uppercase tracking-widest text-slate-500 py-3 text-left">
+                <div className="flex items-center gap-1 cursor-pointer select-none group/col">
+                  Date
+                  <span className="material-symbols-outlined text-[12px] text-slate-400 opacity-60 group-hover/col:opacity-100 transition-opacity">unfold_more</span>
+                </div>
+              </TH>
+              <TH className="text-[10px] font-black uppercase tracking-widest text-slate-500 py-3 text-left">
+                <div className="flex items-center gap-1 cursor-pointer select-none group/col">
+                  Estimate #
+                  <span className="material-symbols-outlined text-[12px] text-slate-400 opacity-60 group-hover/col:opacity-100 transition-opacity">unfold_more</span>
+                </div>
+              </TH>
               <TH className="text-[10px] font-black uppercase tracking-widest text-slate-500 py-3 text-left">Party Name</TH>
               <TH className="text-[10px] font-black uppercase tracking-widest text-slate-500 py-3 text-center">Features</TH>
               <TH className="text-[10px] font-black uppercase tracking-widest text-slate-500 py-3 text-right">Amount</TH>
               <TH className="text-[10px] font-black uppercase tracking-widest text-slate-500 py-3 text-right">TDS AMT</TH>
               <TH className="text-[10px] font-black uppercase tracking-widest text-slate-500 py-3 text-right">Balance Due</TH>
-              <TH className="text-[10px] font-black uppercase tracking-widest text-slate-500 py-3 text-center">Status</TH>
-              <TH className="text-[10px] font-black uppercase tracking-widest text-slate-500 py-3 text-right">Actions</TH>
+              <TH className="text-[10px] font-black uppercase tracking-widest text-slate-500 py-3 text-center">
+                <div className="flex items-center justify-center gap-1 cursor-pointer select-none group/col">
+                  Status
+                  <span className="material-symbols-outlined text-[12px] text-slate-400 opacity-60 group-hover/col:opacity-100 transition-opacity">unfold_more</span>
+                </div>
+              </TH>
+              <TH className="text-[10px] font-black uppercase tracking-widest text-slate-500 py-3 text-right pr-6">Actions</TH>
             </TR>
           </THead>
           <TBody>
             {loading ? (
               [...Array(5)].map((_, i) => (
                 <TR key={i}>
-                  <TD><Skeleton className="h-4 w-4" /></TD>
+                  <TD><Skeleton className="h-4 w-4 rounded-full" /></TD>
                   <TD><Skeleton className="h-4 w-20" /></TD>
                   <TD><Skeleton className="h-4 w-24" /></TD>
                   <TD><Skeleton className="h-4 w-32" /></TD>
@@ -180,41 +210,79 @@ const SalesEstimates = () => {
               <TR>
                 <TD colSpan={10} className="py-10 text-center text-slate-400 font-medium">No sales estimates found</TD>
               </TR>
-            ) : estimates.map(est => (
-              <TR
-                key={est.id}
-                className={`hover:bg-slate-50/50 dark:hover:bg-slate-800/20 transition-all ${est.status === 'declined' ? 'opacity-60' : ''
-                  }`}
-              >
-                <TD className="w-12"><Checkbox checked={selectedItems.includes(est.id)} onChange={() => handleSelection(est.id)} /></TD>
-                <TD className="text-xs font-semibold text-slate-500">{new Date(est.date).toLocaleDateString()}</TD>
-                <TD className={`py-4 font-bold text-sm ${est.status === 'declined' ? 'text-slate-400 line-through' : 'text-primary'}`}>{est.estimate_number}</TD>
-                <TD className="py-4 font-bold text-slate-900 dark:text-slate-100 text-sm">{est.customer_name}</TD>
-                <TD className="text-center">
-                  <div className="flex justify-center gap-1">
-                    {est.expiry_date && <span className="size-2 rounded-full bg-amber-500" title="Has Expiry Date"></span>}
-                  </div>
-                </TD>
-                <TD className="text-right font-black text-slate-900 dark:text-white text-sm">{formatCurrency(est.grand_total)}</TD>
-                <TD className="text-right text-xs font-bold text-slate-400 italic">{formatCurrency(0)}</TD>
-                <TD className="text-right font-black text-primary text-sm">{formatCurrency(est.grand_total)}</TD>
-                <TD className="text-center">
-                  <Badge variant={est.status}>
-                    {est.status.charAt(0).toUpperCase() + est.status.slice(1)}
-                  </Badge>
-                </TD>
-                <TD className="text-right">
-                  <Dropdown
-                    trigger={
-                      <button className="size-8 flex items-center justify-center rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-400 transition-all">
-                        <span className="material-symbols-outlined text-[18px]">more_vert</span>
+            ) : estimates.map(est => {
+              const isSelected = selectedItems.includes(est.id);
+              return (
+                <TR
+                  key={est.id}
+                  className={`group/row transition-all duration-200 hover:bg-slate-50/50 dark:hover:bg-slate-800/20 border-b border-slate-100 dark:border-slate-800/60 ${
+                    isSelected 
+                      ? 'bg-slate-50/70 dark:bg-slate-800/40 font-medium' 
+                      : 'bg-transparent'
+                  } ${est.status === 'declined' ? 'opacity-60' : ''}`}
+                >
+                  <TD className="w-12 py-4">
+                    <div 
+                      onClick={() => handleSelection(est.id)}
+                      className={`size-5 rounded-full flex items-center justify-center cursor-pointer transition-all duration-200 border-2 select-none ${
+                        isSelected 
+                          ? 'bg-slate-900 border-slate-900 text-white dark:bg-white dark:border-white dark:text-slate-900 shadow-sm animate-scale-up' 
+                          : 'border-slate-300 hover:border-slate-400 dark:border-slate-700 dark:hover:border-slate-600 bg-transparent'
+                      }`}
+                    >
+                      {isSelected && (
+                        <span className="material-symbols-outlined text-[10px] font-extrabold select-none">
+                          check
+                        </span>
+                      )}
+                    </div>
+                  </TD>
+                  <TD className="text-xs font-semibold text-slate-500">{new Date(est.date).toLocaleDateString()}</TD>
+                  <TD className={`py-4 font-bold text-sm ${est.status === 'declined' ? 'text-slate-400 line-through' : 'text-primary'}`}>{est.estimate_number}</TD>
+                  <TD className="py-4 font-bold text-slate-900 dark:text-slate-100 text-sm">{est.customer_name}</TD>
+                  <TD className="text-center">
+                    <div className="flex justify-center gap-1">
+                      {est.expiry_date && <span className="size-2 rounded-full bg-amber-500" title="Has Expiry Date"></span>}
+                    </div>
+                  </TD>
+                  <TD className="text-right font-black text-slate-900 dark:text-white text-sm">{formatCurrency(est.grand_total)}</TD>
+                  <TD className="text-right text-xs font-bold text-slate-400 italic">{formatCurrency(0)}</TD>
+                  <TD className="text-right font-black text-primary text-sm">{formatCurrency(est.grand_total)}</TD>
+                  <TD className="text-center">
+                    <Badge variant={est.status}>
+                      {est.status.charAt(0).toUpperCase() + est.status.slice(1)}
+                    </Badge>
+                  </TD>
+                  <TD className="text-right pr-6 py-4">
+                    <div className="flex justify-end items-center gap-1.5 opacity-90 group-hover/row:opacity-100 transition-opacity duration-200">
+                      <button 
+                        onClick={() => console.log('Print', est)}
+                        className="size-8 flex items-center justify-center rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 transition-all duration-200"
+                        title="Print PDF"
+                      >
+                        <span className="material-symbols-outlined text-[19px]">download</span>
                       </button>
-                    }
-                    items={getActionItems(est)}
-                  />
-                </TD>
-              </TR>
-            ))}
+                      <button 
+                        onClick={() => console.log('Delete', est)}
+                        className="size-8 flex items-center justify-center rounded-lg hover:bg-rose-50 dark:hover:bg-rose-950/20 text-slate-400 hover:text-rose-600 transition-all duration-200"
+                        title="Delete"
+                      >
+                        <span className="material-symbols-outlined text-[19px]">delete</span>
+                      </button>
+                      <div className="h-4 w-px bg-slate-200 dark:bg-slate-700 mx-0.5" />
+                      <Dropdown
+                        trigger={
+                          <button className="size-8 flex items-center justify-center rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-400 hover:text-slate-650 dark:hover:text-slate-200 transition-all duration-200">
+                            <span className="material-symbols-outlined text-[18px]">more_vert</span>
+                          </button>
+                        }
+                        items={getActionItems(est)}
+                      />
+                    </div>
+                  </TD>
+                </TR>
+              );
+            })}
             {/* Total Row */}
             {filteredEstimates.length > 0 && (
               <TR className="bg-slate-50/80 dark:bg-slate-900/80 font-black border-t-2 border-slate-200 dark:border-slate-700 text-sm text-right">

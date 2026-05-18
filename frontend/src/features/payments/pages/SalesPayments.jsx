@@ -174,11 +174,34 @@ const SalesPayments = () => {
             <Table className="border-none rounded-none w-full">
               <THead shadow={false}>
                 <TR className="bg-slate-50 dark:bg-slate-900/50 border-b border-slate-200 dark:border-slate-700">
-                  <TH className="w-12 px-6">
-                    <Checkbox checked={selectedItems.length === items.length && items.length > 0} onChange={handleSelectAll} />
+                  <TH className="w-12 px-6 py-4">
+                    <div 
+                      onClick={handleSelectAll}
+                      className={`size-5 rounded-full flex items-center justify-center cursor-pointer transition-all duration-200 border-2 select-none ${
+                        selectedItems.length === items.length && items.length > 0 
+                          ? 'bg-slate-900 border-slate-900 text-white dark:bg-white dark:border-white dark:text-slate-900 shadow-sm' 
+                          : 'border-slate-355 hover:border-slate-400 dark:border-slate-700 dark:hover:border-slate-600 bg-transparent'
+                      }`}
+                    >
+                      {selectedItems.length === items.length && items.length > 0 && (
+                        <span className="material-symbols-outlined text-[10px] font-extrabold select-none">
+                          remove
+                        </span>
+                      )}
+                    </div>
                   </TH>
-                  <TH className="px-6 text-left whitespace-nowrap uppercase tracking-widest text-[10px] font-black text-slate-500 py-3">Status</TH>
-                  <TH className="px-6 text-left whitespace-nowrap uppercase tracking-widest text-[10px] font-black text-slate-500 py-3">Receipt Info</TH>
+                  <TH className="px-6 text-left whitespace-nowrap uppercase tracking-widest text-[10px] font-black text-slate-500 py-3">
+                    <div className="flex items-center gap-1 cursor-pointer select-none group/col">
+                      Status
+                      <span className="material-symbols-outlined text-[12px] text-slate-400 opacity-60 group-hover/col:opacity-100 transition-opacity">unfold_more</span>
+                    </div>
+                  </TH>
+                  <TH className="px-6 text-left whitespace-nowrap uppercase tracking-widest text-[10px] font-black text-slate-500 py-3">
+                    <div className="flex items-center gap-1 cursor-pointer select-none group/col">
+                      Receipt Info
+                      <span className="material-symbols-outlined text-[12px] text-slate-400 opacity-60 group-hover/col:opacity-100 transition-opacity">unfold_more</span>
+                    </div>
+                  </TH>
                   <TH className="px-6 text-left whitespace-nowrap uppercase tracking-widest text-[10px] font-black text-slate-500 py-3">Party & Account</TH>
                   <TH className="px-6 text-right whitespace-nowrap uppercase tracking-widest text-[10px] font-black text-slate-500 py-3">Amount</TH>
                   <TH className="px-6 text-left whitespace-nowrap uppercase tracking-widest text-[10px] font-black text-slate-500 py-3">Method</TH>
@@ -191,10 +214,27 @@ const SalesPayments = () => {
                   return (
                     <TR
                       key={payment.id}
-                      className={`transition-colors border-b border-slate-100 dark:border-slate-800 last:border-0 ${isSelected ? 'bg-primary/5 dark:bg-primary/10' : ''}`}
+                      className={`group/row transition-all duration-200 hover:bg-slate-50/50 dark:hover:bg-slate-800/20 border-b border-slate-100 dark:border-slate-800/60 last:border-0 ${
+                        isSelected 
+                          ? 'bg-slate-50/70 dark:bg-slate-800/40 font-medium' 
+                          : 'bg-transparent'
+                      }`}
                     >
                       <TD className="px-6 py-4">
-                        <Checkbox checked={isSelected} onChange={() => handleSelection(payment.id)} />
+                        <div 
+                          onClick={() => handleSelection(payment.id)}
+                          className={`size-5 rounded-full flex items-center justify-center cursor-pointer transition-all duration-200 border-2 select-none ${
+                            isSelected 
+                              ? 'bg-slate-900 border-slate-900 text-white dark:bg-white dark:border-white dark:text-slate-900 shadow-sm animate-scale-up' 
+                              : 'border-slate-300 hover:border-slate-400 dark:border-slate-700 dark:hover:border-slate-600 bg-transparent'
+                          }`}
+                        >
+                          {isSelected && (
+                            <span className="material-symbols-outlined text-[10px] font-extrabold select-none">
+                              check
+                            </span>
+                          )}
+                        </div>
                       </TD>
                       <TD className="px-6 py-4"><Badge variant="success">Received</Badge></TD>
                       <TD className="px-6 py-4">
@@ -223,15 +263,36 @@ const SalesPayments = () => {
                         </span>
                       </TD>
                       <TD className="px-6 py-4 text-right pr-8">
-                        <Dropdown
-                          trigger={<button className="material-symbols-outlined text-slate-400 hover:text-slate-600 transition-colors">more_vert</button>}
-                          items={[
-                            { label: 'View Receipt', icon: 'visibility' },
-                            { label: 'Edit Entry', icon: 'edit' },
-                            { label: 'Print PDF', icon: 'print' },
-                            { label: 'Delete', icon: 'delete', variant: 'danger' },
-                          ]}
-                        />
+                        <div className="flex justify-end items-center gap-1.5 opacity-90 group-hover/row:opacity-100 transition-opacity duration-200">
+                          <button 
+                            onClick={() => console.log('Print PDF', payment)}
+                            className="size-8 flex items-center justify-center rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 transition-all duration-200"
+                            title="Print Receipt"
+                          >
+                            <span className="material-symbols-outlined text-[19px]">download</span>
+                          </button>
+                          <button 
+                            onClick={() => console.log('Delete', payment)}
+                            className="size-8 flex items-center justify-center rounded-lg hover:bg-rose-50 dark:hover:bg-rose-950/20 text-slate-400 hover:text-rose-600 transition-all duration-200"
+                            title="Delete Entry"
+                          >
+                            <span className="material-symbols-outlined text-[19px]">delete</span>
+                          </button>
+                          <div className="h-4 w-px bg-slate-200 dark:bg-slate-700 mx-0.5" />
+                          <Dropdown
+                            trigger={
+                              <button className="size-8 flex items-center justify-center rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-400 hover:text-slate-650 dark:hover:text-slate-200 transition-all duration-200">
+                                <span className="material-symbols-outlined text-[18px]">more_vert</span>
+                              </button>
+                            }
+                            items={[
+                              { label: 'View Receipt', icon: 'visibility', onClick: () => console.log('View', payment) },
+                              { label: 'Edit Entry', icon: 'edit', onClick: () => console.log('Edit', payment) },
+                              { label: 'Print PDF', icon: 'print', onClick: () => console.log('Print', payment) },
+                              { label: 'Delete', icon: 'delete', variant: 'danger', onClick: () => console.log('Delete', payment) },
+                            ]}
+                          />
+                        </div>
                       </TD>
                     </TR>
                   );

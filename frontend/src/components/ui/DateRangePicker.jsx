@@ -17,7 +17,7 @@ const DateRangePicker = ({
   const [isOpen, setIsOpen] = useState(false);
   const containerRef = useRef(null);
   const popoverRef = useRef(null);
-  const [coords, setCoords] = useState({ top: 0, left: 0 });
+  const [coords, setCoords] = useState(null);
 
   const [localValue, setLocalValue] = useState({
     start: null,
@@ -35,6 +35,26 @@ const DateRangePicker = ({
     }
   };
 
+  // Update position with viewport boundary checking
+  const updatePosition = () => {
+    if (containerRef.current) {
+      const rect = containerRef.current.getBoundingClientRect();
+      const popoverWidth = 250;
+      
+      // Calculate viewport-safe horizontal placement
+      let left = rect.left;
+      if (left + popoverWidth > window.innerWidth) {
+        // Align to the right edge of the button if it overflows the screen
+        left = Math.max(16, rect.right - popoverWidth);
+      }
+      
+      setCoords({
+        top: rect.bottom + window.scrollY + 6,
+        left: left + window.scrollX
+      });
+    }
+  };
+
   // Sync local state when opened
   useEffect(() => {
     if (isOpen) {
@@ -43,30 +63,27 @@ const DateRangePicker = ({
         end: toCalendarDate(value?.end)
       });
       updatePosition();
+      const frameId = requestAnimationFrame(updatePosition);
+      return () => cancelAnimationFrame(frameId);
+    } else {
+      setCoords(null);
     }
   }, [isOpen, value]);
-
-  // Update position
-  const updatePosition = () => {
-    if (containerRef.current) {
-      const rect = containerRef.current.getBoundingClientRect();
-      setCoords({
-        top: rect.bottom + window.scrollY + 6,
-        left: rect.left + window.scrollX
-      });
-    }
-  };
 
   useEffect(() => {
     if (isOpen) {
       window.addEventListener('scroll', updatePosition);
       window.addEventListener('resize', updatePosition);
+      
+      updatePosition();
+      const frameId = requestAnimationFrame(updatePosition);
+      
+      return () => {
+        window.removeEventListener('scroll', updatePosition);
+        window.removeEventListener('resize', updatePosition);
+        cancelAnimationFrame(frameId);
+      };
     }
-
-    return () => {
-      window.removeEventListener('scroll', updatePosition);
-      window.removeEventListener('resize', updatePosition);
-    };
   }, [isOpen]);
 
   // Close on outside click
@@ -130,16 +147,18 @@ const DateRangePicker = ({
     <div
       ref={popoverRef}
       style={{
-        top: coords.top,
-        left: coords.left,
-        width: '250px'
+        top: coords?.top ?? 0,
+        left: coords?.left ?? 0,
+        width: '250px',
+        opacity: coords ? 1 : 0,
+        pointerEvents: coords ? 'auto' : 'none'
       }}
-      className="fixed z-[9999] bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-lg rounded-xl p-3"
+      className="absolute z-[9999] bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-lg rounded-xl p-3 transition-opacity duration-150"
     >
       <div className="flex flex-col gap-2">
         <RangeCalendar
           aria-label="Date range"
-          value={localValue.start && localValue.end ? localValue : null}
+          value={localValue.start || localValue.end ? localValue : null}
           onChange={setLocalValue}
           autoFocus
           className="scale-90 origin-top-left"
@@ -173,18 +192,21 @@ const DateRangePicker = ({
   );
 
   return (
-    <div className="relative w-full sm:w-auto" ref={containerRef}>
+    <div className="relative w-full sm:w-auto select-none" ref={containerRef}>
       <button
         type="button"
         onClick={handleToggle}
-        className="flex items-center gap-2 px-3 py-2 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg hover:border-primary transition-all text-left w-full sm:w-auto sm:min-w-[200px] shadow-sm"
+        className="inline-flex items-center gap-2 h-10 px-4 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl hover:border-slate-350 dark:hover:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-850 transition-all text-left w-full sm:w-auto sm:min-w-[180px] shadow-sm"
       >
         <span className="material-symbols-outlined text-slate-400 text-[18px]">
-          calendar_month
+          calendar_today
         </span>
 
-        <span className="text-sm font-medium text-slate-700 dark:text-slate-200 truncate">
+        <span className="text-xs font-bold text-slate-700 dark:text-slate-300 truncate">
           {displayText}
+        </span>
+        <span className="material-symbols-outlined text-slate-400 text-xs ml-auto">
+          keyboard_arrow_down
         </span>
       </button>
 

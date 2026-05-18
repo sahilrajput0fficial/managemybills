@@ -1,7 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Menu, X, ChevronRight } from 'lucide-react';
-import { redirect, useNavigate } from 'react-router-dom';
+import { Menu, X, Link2 } from 'lucide-react';
 
 const Header = () => {
   const [isScrolled, setIsScrolled] = useState(false);
@@ -16,56 +15,63 @@ const Header = () => {
   }, []);
 
   const navLinks = [
-    { name: 'Features', href: '#features' },
-    { name: 'Pricing', href: '#pricing' },
-    { name: 'Documentation', href: '#docs' },
+    { name: 'Freelancer', href: '#' },
+    { name: 'Agency', href: '#' },
+    { name: 'Pricing', href: '#' },
+    { name: 'Blog', href: '#' },
+    { name: 'Guides', href: '#' },
   ];
 
   return (
-    <header
-      className={`fixed top-0 w-full z-50 transition-all duration-300 ${isScrolled ? 'py-4' : ''
-        }`}
-    >
-      <div className={` mx-auto  transition-all duration-300 ${!isScrolled ? 'max-w-full px-0' : 'max-w-7xl px-6'}`}>
+    <header className="fixed top-4 left-0 right-0 z-50 px-4 md:px-6">
+      <div className={`mx-auto max-w-6xl transition-all duration-300`}>
         <div
-          className={`flex items-center justify-between px-6 py-3  border transition-all duration-300 bg-white/80 backdrop-blur-md border-gray-200 ${isScrolled ? 'shadow-md rounded-2xl ' : 'shadow-sm '
-            }`}
+          className={`flex items-center justify-between px-6 py-3 transition-all duration-300 bg-white rounded-full ${
+            isScrolled ? 'shadow-md border border-gray-100' : 'shadow-sm border border-transparent'
+          }`}
         >
-          {/* Logo */}
-          <a href="/" className="flex items-center gap-2 text-xl font-bold tracking-tight text-black cursor-pointer hover:opacity-80 transition-opacity">
-            <div className="w-8 h-8 rounded-lg bg-gradient-brand flex items-center justify-center text-white text-xs">GB</div>
-            <span>Biller</span>
-          </a>
+          {/* Logo and Nav Links Group */}
+          <div className="flex items-center gap-10">
+            {/* Logo */}
+            <a href="/" className="flex items-center gap-2.5 text-xl font-bold tracking-tight text-gray-900 cursor-pointer hover:opacity-90 transition-opacity">
+              <div className="flex items-center justify-center w-8 h-8 rounded-lg bg-gradient-brand text-white shadow-sm shadow-violet-500/10">
+                <div className="-rotate-45 flex items-center justify-center">
+                  <Link2 className="w-4 h-4" strokeWidth={3} />
+                </div>
+              </div>
+              <span className="tracking-tight font-black text-gray-900 text-[19px]">ManageMyBills</span>
+            </a>
 
-          {/* Desktop Nav */}
-          <nav className="hidden md:flex items-center gap-8">
-            {navLinks.map((link) => (
-              <a
-                key={link.name}
-                href={link.href}
-                className="text-sm font-medium text-gray-500 hover:text-black transition-colors"
-              >
-                {link.name}
-              </a>
-            ))}
-          </nav>
+            {/* Desktop Nav */}
+            <nav className="hidden lg:flex items-center gap-6">
+              {navLinks.map((link) => (
+                <a
+                  key={link.name}
+                  href={link.href}
+                  className="text-[15px] font-medium text-gray-600 hover:text-violet-600 transition-colors"
+                >
+                  {link.name}
+                </a>
+              ))}
+            </nav>
+          </div>
 
           {/* Desktop Actions */}
-          <div className="hidden md:flex items-center gap-3">
-            <a href={`${import.meta.env.VITE_APP_URL}/`} className="px-5 py-2 text-sm font-medium text-gray-600 hover:text-black transition-colors">
-              Sign in
+          <div className="hidden lg:flex items-center gap-5">
+            <a href={`${import.meta.env.VITE_APP_URL || ''}/login`} className="text-[15px] font-medium text-gray-700 hover:text-black transition-colors">
+              Log in
             </a>
             <a
-              href={`${import.meta.env.VITE_APP_URL}/`}
-              className="px-6 py-2.5 rounded-xl bg-black text-white text-sm font-semibold hover:bg-black/90 transition-all active:scale-95 shadow-lg shadow-black/10"
+              href={`${import.meta.env.VITE_APP_URL || ''}/signup`}
+              className="px-6 py-2.5 rounded-full bg-[#0f172a] text-white text-[15px] font-medium hover:bg-black transition-all active:scale-95"
             >
-              Get Started
+              Sign up for free
             </a>
           </div>
 
           {/* Mobile Menu Toggle */}
           <button
-            className="md:hidden p-2 text-black"
+            className="lg:hidden p-2 text-black"
             onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
           >
             {isMobileMenuOpen ? <X size={24} /> : <Menu size={24} />}
@@ -77,34 +83,34 @@ const Header = () => {
       <AnimatePresence>
         {isMobileMenuOpen && (
           <motion.div
-            initial={{ opacity: 0, y: -20 }}
+            initial={{ opacity: 0, y: -10 }}
             animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -20 }}
-            className="absolute top-full left-0 w-full bg-white border-t border-gray-100 shadow-2xl md:hidden"
+            exit={{ opacity: 0, y: -10 }}
+            className="absolute top-[calc(100%+0.5rem)] left-4 right-4 bg-white rounded-2xl border border-gray-100 shadow-xl lg:hidden overflow-hidden"
           >
-            <div className="px-6 py-8 flex flex-col gap-6">
+            <div className="px-6 py-6 flex flex-col gap-4">
               {navLinks.map((link) => (
                 <a
                   key={link.name}
                   href={link.href}
-                  className="text-lg font-medium text-gray-600 active:text-black"
+                  className="text-lg font-medium text-gray-800 active:text-black"
                   onClick={() => setIsMobileMenuOpen(false)}
                 >
                   {link.name}
                 </a>
               ))}
-              <div className="flex flex-col gap-3 pt-6 border-t border-gray-100">
+              <div className="flex flex-col gap-3 pt-4 border-t border-gray-100 mt-2">
                 <a
-                  href={`${import.meta.env.VITE_APP_URL}/`}
-                  className="w-full py-4 text-center font-bold text-gray-600 bg-gray-50 rounded-xl"
+                  href={`${import.meta.env.VITE_APP_URL || ''}/login`}
+                  className="w-full py-3.5 text-center font-medium text-gray-800 bg-gray-50 rounded-full"
                 >
-                  Sign in
+                  Log in
                 </a>
                 <a
-                  href={`${import.meta.env.VITE_APP_URL}/`}
-                  className="w-full py-4 text-center font-bold text-white bg-black rounded-xl shadow-lg"
+                  href={`${import.meta.env.VITE_APP_URL || ''}/signup`}
+                  className="w-full py-3.5 text-center font-medium text-white bg-[#0f172a] rounded-full shadow-md"
                 >
-                  Get Started
+                  Sign up for free
                 </a>
               </div>
             </div>

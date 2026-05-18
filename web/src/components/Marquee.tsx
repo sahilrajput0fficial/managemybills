@@ -9,7 +9,9 @@ const items = [...partners, ...partners];
 
 const Marquee = () => {
   return (
+
     <div className="py-14 bg-white border-y border-gray-100/80 overflow-hidden">
+      <div className="flex items-center justify-center mb-4 text-gray-500 font-semibold text-lg">Trusted by 5,000+ businesses & freelancers</div>
       <div className="relative flex overflow-hidden group">
         <div
           className="flex gap-20 whitespace-nowrap items-center animate-marquee group-hover:[animation-play-state:paused]"

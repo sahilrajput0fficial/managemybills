@@ -85,22 +85,37 @@ const InvoiceTable = ({
             <Table className="border-none rounded-none w-full">
               <THead>
                 <TR className="bg-slate-50 dark:bg-slate-900/50 border-b border-slate-200 dark:border-slate-700">
-                  <TH className="w-12 px-6">
-                    <Checkbox
-                      id="select-all"
-                      checked={isAllSelected}
-                      onChange={onToggleAll}
-                    />
+                  <TH className="w-12 px-6 py-4">
+                    <div 
+                      onClick={onToggleAll}
+                      className={`size-5 rounded-full flex items-center justify-center cursor-pointer transition-all duration-200 border-2 select-none ${
+                        isAllSelected 
+                          ? 'bg-slate-900 border-slate-900 text-white dark:bg-slate-100 dark:border-slate-100 dark:text-slate-900 shadow-sm' 
+                          : 'border-slate-300 hover:border-slate-400 dark:border-slate-700 dark:hover:border-slate-600 bg-transparent'
+                      }`}
+                    >
+                      {isAllSelected && (
+                        <span className="material-symbols-outlined text-[11px] font-extrabold select-none">
+                          remove
+                        </span>
+                      )}
+                    </div>
                   </TH>
-                  <TH className="px-6 py-4 text-left whitespace-nowrap">Date</TH>
-                  <TH className="px-6 py-4 text-left whitespace-nowrap">Invoice No</TH>
-                  <TH className="px-6 py-4 text-left whitespace-nowrap">Party Name</TH>
-                  <TH className="px-6 py-4 text-left whitespace-nowrap">Features</TH>
-                  <TH className="px-6 py-4 text-right whitespace-nowrap">Amount</TH>
-                  <TH className="px-6 py-4 text-right whitespace-nowrap">TDS Amt</TH>
-                  <TH className="px-6 py-4 text-right whitespace-nowrap">Balance Due</TH>
-                  <TH className="px-6 py-4 text-left whitespace-nowrap">Status</TH>
-                  <TH className="px-6 py-4 text-right whitespace-nowrap">Action</TH>
+                  <TH className="px-6 py-4 text-left whitespace-nowrap select-none">
+                    Date <span className="material-symbols-outlined text-[12px] text-slate-400 align-middle ml-0.5">unfold_more</span>
+                  </TH>
+                  <TH className="px-6 py-4 text-left whitespace-nowrap select-none">
+                    Invoice No <span className="material-symbols-outlined text-[12px] text-slate-400 align-middle ml-0.5">unfold_more</span>
+                  </TH>
+                  <TH className="px-6 py-4 text-left whitespace-nowrap select-none">Party Name</TH>
+                  <TH className="px-6 py-4 text-left whitespace-nowrap select-none">Features</TH>
+                  <TH className="px-6 py-4 text-right whitespace-nowrap select-none">Amount</TH>
+                  <TH className="px-6 py-4 text-right whitespace-nowrap select-none">TDS Amt</TH>
+                  <TH className="px-6 py-4 text-right whitespace-nowrap select-none">Balance Due</TH>
+                  <TH className="px-6 py-4 text-left whitespace-nowrap select-none">
+                    Status <span className="material-symbols-outlined text-[12px] text-slate-400 align-middle ml-0.5">unfold_more</span>
+                  </TH>
+                  <TH className="px-6 py-4 text-right whitespace-nowrap select-none">Actions</TH>
                 </TR>
               </THead>
               <TBody>
@@ -109,17 +124,27 @@ const InvoiceTable = ({
                   return (
                     <TR
                       key={invoice.id}
-                      className={`transition-colors border-b border-slate-100 dark:border-slate-800 last:border-0 ${isSelected ? 'bg-primary/5 dark:bg-primary/10' : ''
-                        } ${invoice.status === 'cancelled' ? 'opacity-60' : ''}`}
+                      className={`transition-colors border-b border-slate-100 dark:border-slate-800 last:border-0 ${
+                        isSelected ? 'bg-slate-50/80 dark:bg-slate-800/40' : ''
+                      } ${invoice.status === 'cancelled' ? 'opacity-60' : ''}`}
                     >
                       <TD className="px-6 py-4">
-                        <Checkbox
-                          id={`select-${invoice.id}`}
-                          checked={isSelected}
-                          onChange={() => onSelectionChange(invoice.id)}
-                        />
+                        <div 
+                          onClick={() => onSelectionChange(invoice.id)}
+                          className={`size-5 rounded-full flex items-center justify-center cursor-pointer transition-all duration-200 border-2 select-none ${
+                            isSelected 
+                              ? 'bg-slate-900 border-slate-900 text-white dark:bg-white dark:border-white dark:text-slate-900 shadow-sm' 
+                              : 'border-slate-300 hover:border-slate-400 dark:border-slate-700 dark:hover:border-slate-600 hover:bg-slate-50 dark:hover:bg-slate-800 bg-transparent'
+                          }`}
+                        >
+                          {isSelected && (
+                            <span className="material-symbols-outlined text-[11px] font-extrabold select-none">
+                              check
+                            </span>
+                          )}
+                        </div>
                       </TD>
-                      <TD className="px-6 py-4 text-slate-500 whitespace-nowrap">{new Date(invoice.date).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })}</TD>
+                      <TD className="px-6 py-4 text-slate-500 dark:text-slate-400 whitespace-nowrap text-xs">{new Date(invoice.date).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })}</TD>
                       <TD className="px-6 py-4">
                         {editingId === invoice.id ? (
                           <div className="flex items-center gap-2">
@@ -152,31 +177,35 @@ const InvoiceTable = ({
                         ) : (
                           <button
                             onDoubleClick={() => handleStartEdit(invoice)}
-                            className={`font-bold transition-all hover:underline text-left ${invoice.status === 'cancelled' ? 'text-slate-400 line-through' : 'text-primary px-2 py-1 bg-primary/5 rounded'
-                              }`}>
+                            className={`font-black tracking-wider text-[11px] uppercase transition-all hover:underline text-left ${
+                              invoice.status === 'cancelled' ? 'text-slate-400 line-through' : 'text-primary px-2 py-0.5 bg-primary/10 dark:bg-primary/20 rounded-md'
+                            }`}>
                             {invoice.invoice_number}
                           </button>
                         )}
                       </TD>
                       <TD className="px-6 py-4">
-                        <div className={`font-semibold ${invoice.status === 'cancelled' ? 'text-slate-400' : 'text-slate-900 dark:text-white'
-                          }`}>
+                        <div className={`font-semibold text-sm ${
+                          invoice.status === 'cancelled' ? 'text-slate-400 line-through' : 'text-slate-900 dark:text-white'
+                        }`}>
                           {invoice.customer_name}
                         </div>
                       </TD>
-                      <TD className="flex justify-center items-center px-4 py-6">
+                      <TD className="px-6 py-4">
                         <div className="flex gap-2">
-                          <span onClick={() => handleAction('View', invoice.id)} className="material-symbols-outlined text-sm text-slate-400 cursor-pointer hover:text-primary" title="View Invoice">visibility</span>
-                          <span onClick={() => handleAction('Share WhatsApp', invoice.id)} className="material-symbols-outlined text-sm text-slate-400 cursor-pointer hover:text-primary" title="Share Invoice">share</span>
+                          <span onClick={() => handleAction('View', invoice.id)} className="material-symbols-outlined text-sm text-slate-400 cursor-pointer hover:text-primary transition-colors" title="View Invoice">visibility</span>
+                          <span onClick={() => handleAction('Share WhatsApp', invoice.id)} className="material-symbols-outlined text-sm text-slate-400 cursor-pointer hover:text-emerald-500 transition-colors" title="Share Invoice">share</span>
                         </div>
                       </TD>
-                      <TD className={`px-6 py-4 text-right font-bold ${invoice.status === 'cancelled' ? 'text-slate-400' : 'text-slate-900 dark:text-white'
-                        }`}>
+                      <TD className={`px-6 py-4 text-right font-extrabold text-sm ${
+                        invoice.status === 'cancelled' ? 'text-slate-400' : 'text-slate-900 dark:text-white'
+                      }`}>
                         {formatCurrency(invoice.grand_total)}
                       </TD>
-                      <TD className="px-6 py-4 text-right text-slate-500">{formatCurrency(invoice.tds_amount || 0)}</TD>
-                      <TD className={`px-6 py-4 text-right font-bold ${invoice.status === 'overdue' ? 'text-rose-600' : 'text-slate-900 dark:text-white'
-                        }`}>
+                      <TD className="px-6 py-4 text-right text-slate-500 dark:text-slate-400 text-xs">{formatCurrency(invoice.tds_amount || 0)}</TD>
+                      <TD className={`px-6 py-4 text-right font-extrabold text-sm ${
+                        invoice.status === 'overdue' ? 'text-rose-600 dark:text-rose-450' : 'text-slate-900 dark:text-white'
+                      }`}>
                         {formatCurrency(invoice.balance_due)}
                       </TD>
                       <TD className="px-6 py-4">
@@ -185,10 +214,25 @@ const InvoiceTable = ({
                         </Badge>
                       </TD>
                       <TD className="px-6 py-4 text-right sticky">
-                        <div className="flex justify-end">
+                        <div className="flex justify-end items-center gap-1.5">
+                          <button
+                            onClick={() => handleAction('Download PDF', invoice.id)}
+                            className="flex items-center justify-center w-8 h-8 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 transition-all duration-200"
+                            title="Download PDF"
+                          >
+                            <span className="material-symbols-outlined text-[19px]">download</span>
+                          </button>
+                          <button
+                            onClick={() => handleAction('Delete', invoice.id)}
+                            className="flex items-center justify-center w-8 h-8 rounded-lg hover:bg-rose-50 dark:hover:bg-rose-950/20 text-slate-400 hover:text-rose-600 transition-all duration-200"
+                            title="Move to Trash"
+                          >
+                            <span className="material-symbols-outlined text-[19px]">delete</span>
+                          </button>
+                          <div className="h-4 w-px bg-slate-200 dark:bg-slate-700 mx-0.5" />
                           <Dropdown
                             trigger={
-                              <button className="flex items-center justify-center w-8 h-8 rounded-full hover:bg-slate-100 dark:hover:bg-slate-700/50 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition-all duration-200">
+                              <button className="flex items-center justify-center w-8 h-8 rounded-full hover:bg-slate-100 dark:hover:bg-slate-750 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition-all duration-200">
                                 <span className="material-symbols-outlined text-xl">more_vert</span>
                               </button>
                             }
@@ -216,7 +260,7 @@ const InvoiceTable = ({
                   <TR className="bg-slate-50/80 dark:bg-slate-900/80 font-black border-t-2 border-slate-200 dark:border-slate-700">
                     <TD className="px-6 py-4" colSpan={5}>Total</TD>
                     <TD className="px-6 py-4 text-right text-primary">{formatCurrency(totals.amount)}</TD>
-                    <TD className="px-6 py-4 text-right text-slate-700 dark:text-slate-300">{formatCurrency(totals.tdsAmt)}</TD>
+                    <TD className="px-6 py-4 text-right text-slate-700 dark:text-slate-350">{formatCurrency(totals.tdsAmt)}</TD>
                     <TD className="px-6 py-4 text-right text-rose-600">{formatCurrency(totals.balanceDue)}</TD>
                     <TD className="px-6 py-4" colSpan={2}></TD>
                   </TR>
@@ -239,11 +283,20 @@ const InvoiceTable = ({
                   {/* Top Bar: Checkbox + Number & Status + Dropdown */}
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-3">
-                      <Checkbox
-                        id={`select-mobile-${invoice.id}`}
-                        checked={isSelected}
-                        onChange={() => onSelectionChange(invoice.id)}
-                      />
+                      <div 
+                        onClick={() => onSelectionChange(invoice.id)}
+                        className={`size-5 rounded-full flex items-center justify-center cursor-pointer transition-all duration-200 border-2 select-none flex-shrink-0 ${
+                          isSelected 
+                            ? 'bg-slate-900 border-slate-900 text-white dark:bg-white dark:border-white dark:text-slate-900 shadow-sm' 
+                            : 'border-slate-300 hover:border-slate-400 dark:border-slate-700 dark:hover:border-slate-600 bg-transparent'
+                        }`}
+                      >
+                        {isSelected && (
+                          <span className="material-symbols-outlined text-[10px] font-extrabold select-none">
+                            check
+                          </span>
+                        )}
+                      </div>
                       {editingId === invoice.id ? (
                         <div className="flex items-center gap-1.5">
                           <input

@@ -51,51 +51,56 @@ const SalesFilters = ({
       </div>
 
       {/* Desktop-Only Row Filters */}
-      <div className="hidden md:flex flex-col gap-4 bg-white dark:bg-slate-800 p-4 rounded-xl border border-slate-200 dark:border-slate-700 shadow-sm transition-all mb-6">
-        <div className="flex flex-wrap items-center gap-4 w-full">
-          <div className="relative w-full md:flex-1 md:min-w-[240px]">
+      <div className="hidden md:flex items-center justify-between gap-4 w-full mb-6 select-none">
+        {/* Left Side: Search + Status Switcher */}
+        <div className="flex items-center gap-3 flex-1 max-w-[65%]">
+          <div className="w-[300px] flex-shrink-0">
             <Input 
               icon="search" 
               placeholder={placeholder}
-              className="w-full"
+              className="w-full shadow-sm"
               value={search}
               onChange={(e) => onSearchChange(e.target.value)}
             />
           </div>
           
-          <div className="flex items-center border border-slate-200 dark:border-slate-700 rounded-lg p-1 bg-slate-50 dark:bg-slate-900/50 overflow-x-auto custom-scrollbar no-scrollbar w-full sm:w-auto justify-between sm:justify-start">
+          <div className="flex items-center border border-slate-200 dark:border-slate-800 rounded-xl p-1 bg-slate-100/70 dark:bg-slate-900/40 overflow-hidden shadow-inner">
             {statuses.map((s) => (
               <button 
                 key={s}
                 type="button"
                 onClick={() => onStatusChange(s)}
-                className={`flex-1 sm:flex-none text-center px-4 py-1.5 text-xs font-bold rounded-md transition-all whitespace-nowrap ${
+                className={`px-4 py-1.5 text-[11px] font-black rounded-lg transition-all uppercase tracking-wider whitespace-nowrap ${
                   status === s 
-                    ? 'bg-white dark:bg-slate-700 shadow-sm text-primary dark:text-primary-light' 
-                    : 'text-slate-500 hover:text-slate-900 dark:hover:text-slate-300'
+                    ? 'bg-white dark:bg-slate-800 shadow-sm text-slate-900 dark:text-white scale-105' 
+                    : 'text-slate-500 hover:text-slate-850 dark:hover:text-slate-250 hover:bg-slate-200/40 dark:hover:bg-slate-800/20'
                 }`}
               >
-                {s.toUpperCase()}
+                {s}
               </button>
             ))}
           </div>
-          
-          <div className="w-full sm:w-auto">
-            <DateRangePicker 
-              value={dateRange} 
-              onChange={onDateRangeChange} 
-            />
-          </div>
+        </div>
 
-          {children}
+        {/* Right Side: Date Range + Advanced Actions + Reset */}
+        <div className="flex items-center gap-3 shrink-0">
+          <DateRangePicker 
+            value={dateRange} 
+            onChange={onDateRangeChange} 
+          />
           
-          <button 
-            type="button"
-            onClick={onReset}
-            className="text-[10px] font-black text-primary hover:underline transition-all uppercase tracking-widest w-full sm:w-auto text-center sm:text-left mt-1 sm:mt-0"
-          >
-            Reset filters
-          </button>
+          {children}
+
+          {hasActiveFilters && (
+            <button 
+              type="button"
+              onClick={onReset}
+              className="inline-flex items-center gap-1.5 h-10 px-4 rounded-xl border border-slate-200 dark:border-slate-850 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 font-bold hover:bg-rose-50 dark:hover:bg-rose-950/20 hover:text-rose-600 dark:hover:text-rose-450 hover:border-rose-200/60 transition-all text-xs shadow-sm"
+            >
+              <span className="material-symbols-outlined text-[18px]">restart_alt</span>
+              Reset
+            </button>
+          )}
         </div>
       </div>
 
