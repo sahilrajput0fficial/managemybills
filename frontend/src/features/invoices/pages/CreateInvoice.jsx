@@ -168,6 +168,11 @@ const CreateInvoice = ({
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
+  useEffect(() => {
+    document.body.classList.add('form-mode-active');
+    return () => document.body.classList.remove('form-mode-active');
+  }, []);
+
   const filteredCustomers = useMemo(() => {
     if (!invoiceData.customerName || !showCustomerDropdown) return [];
     return customers.filter(c =>

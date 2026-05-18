@@ -53,15 +53,15 @@ const ProfileHeader = ({ party, onEdit }) => {
         </div>
 
         {/* Action Buttons */}
-        <div className="flex items-center gap-2">
-          <button onClick={onEdit} className="flex items-center gap-2 px-4 py-2 rounded-xl bg-primary text-white text-xs font-semibold hover:bg-primary/90 transition-all shadow-sm shadow-primary/20">
+        <div className="flex items-center gap-2 w-full md:w-auto justify-between md:justify-start">
+          <button onClick={onEdit} className="flex flex-1 md:flex-none items-center justify-center gap-2 px-4 py-2 h-10 rounded-xl bg-primary text-white text-xs font-semibold hover:bg-primary/90 transition-all shadow-sm shadow-primary/20">
             <Edit3 className="size-3.5" />
             Edit Profile
           </button>
-          <button className="p-2 rounded-xl border border-slate-200 dark:border-slate-800 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition-all">
+          <button className="p-2.5 rounded-xl border border-slate-200 dark:border-slate-800 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition-all shrink-0">
             <Share2 className="size-4" />
           </button>
-          <button className="p-2 rounded-xl border border-slate-200 dark:border-slate-800 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition-all">
+          <button className="p-2.5 rounded-xl border border-slate-200 dark:border-slate-800 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition-all shrink-0">
             <MoreVertical className="size-4" />
           </button>
         </div>

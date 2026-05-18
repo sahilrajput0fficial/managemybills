@@ -141,7 +141,7 @@ const PartyProfile = ({ isOpen, onClose, party }) => {
       >
         <div className="flex flex-col h-[85vh] bg-white dark:bg-slate-950">
           {/* Header Section */}
-          <div className="px-8 pt-8 bg-white dark:bg-slate-950">
+          <div className="px-4 sm:px-8 pt-4 sm:pt-8 bg-white dark:bg-slate-950">
             <ProfileHeader
               party={fullParty}
               onEdit={() => setIsEditOpen(true)}
@@ -154,7 +154,7 @@ const PartyProfile = ({ isOpen, onClose, party }) => {
           </div>
 
           {/* Content Section */}
-          <div className="flex-1 overflow-y-auto custom-scrollbar px-8 pb-8">
+          <div className="flex-1 overflow-y-auto custom-scrollbar px-4 sm:px-8 pb-4 sm:pb-8">
             <AnimatePresence mode="wait">
               {loading ? (
                 <motion.div
@@ -229,7 +229,7 @@ const PartyProfile = ({ isOpen, onClose, party }) => {
           </div>
 
           {/* Footer */}
-          <div className="px-8 py-4 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between bg-slate-50/50 dark:bg-slate-900/20">
+          <div className="px-4 sm:px-8 py-4 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between bg-slate-50/50 dark:bg-slate-900/20">
             <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest flex items-center gap-2">
               <span className="size-1.5 rounded-full bg-emerald-500 animate-pulse" />
               Live Sync: {new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}

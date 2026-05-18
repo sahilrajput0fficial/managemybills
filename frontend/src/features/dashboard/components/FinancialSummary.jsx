@@ -16,7 +16,7 @@ const FinancialSummary = ({ kpis = {}, loading }) => {
   const turnoverRatio = parseFloat(inventory_turnover).toFixed(2);
 
   return (
-    <div className="bg-white dark:bg-slate-800 p-5 rounded-xl border border-slate-200 dark:border-slate-700 shadow-sm h-full">
+    <div className="bg-white dark:bg-slate-800 p-4 sm:p-5 rounded-xl border border-slate-200 dark:border-slate-700 shadow-sm h-full">
       <div className="flex items-center justify-between mb-6">
         <h4 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
           <span className="material-symbols-outlined text-primary text-lg">account_balance_wallet</span>

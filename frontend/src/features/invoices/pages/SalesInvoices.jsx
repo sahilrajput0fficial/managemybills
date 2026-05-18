@@ -334,17 +334,21 @@ const SalesInvoices = () => {
           <h1 className="text-3xl font-extrabold tracking-tight text-slate-900 dark:text-white">Invoices</h1>
           <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">Manage and track your customer billing.</p>
         </div>
-        <div className="flex items-center gap-4">
-          <ExportOptions onExport={handleExport} />
+        <div className="flex items-center flex-wrap gap-2 w-full md:w-auto justify-between md:justify-start">
+          <div className="flex-1 md:flex-none">
+            <ExportOptions onExport={handleExport} />
+          </div>
 
-          <FeatureGate feature="DATA_EXPORT_IMPORT" mode="disabled">
-            <Button variant="outline" className="shadow-sm bg-white dark:bg-slate-800" onClick={handleImport}>
-              <span className="material-symbols-outlined text-lg text-slate-400 mr-2">upload</span>
-              Import
-            </Button>
-          </FeatureGate>
+          <div className="flex-1 md:flex-none">
+            <FeatureGate feature="DATA_EXPORT_IMPORT" mode="disabled">
+              <Button variant="outline" className="shadow-sm bg-white dark:bg-slate-800 w-full justify-center" onClick={handleImport}>
+                <span className="material-symbols-outlined text-lg text-slate-400 mr-2">upload</span>
+                Import
+              </Button>
+            </FeatureGate>
+          </div>
 
-          <Button variant='primary' className='shrink-0'
+          <Button variant='primary' className='flex-1 md:flex-none justify-center shrink-0'
             onClick={() => setInvoiceMode('create')}
           >
             <span className="material-symbols-outlined text-lg mr-2 font-bold">add_circle</span>

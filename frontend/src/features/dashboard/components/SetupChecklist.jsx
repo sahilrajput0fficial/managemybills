@@ -47,8 +47,8 @@ const SetupChecklist = () => {
       <div className="absolute inset-0 opacity-[0.03] pointer-events-none" 
            style={{ backgroundImage: 'radial-gradient(#3b82f6 1px, transparent 1px)', backgroundSize: '24px 24px' }}></div>
       
-      <div className="relative p-6 lg:p-8">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-8">
+      <div className="relative p-4 sm:p-6 lg:p-8">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6 lg:gap-8">
           <div className="max-w-md">
             <div className="flex items-center gap-3 mb-4">
               <div className="px-2 py-1 bg-primary/10 border border-primary/20 rounded text-[10px] font-black text-primary uppercase tracking-[0.2em]">

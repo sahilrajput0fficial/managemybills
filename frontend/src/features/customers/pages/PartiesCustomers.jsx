@@ -166,11 +166,13 @@ const PartiesCustomers = () => {
           <h1 className="text-3xl font-extrabold tracking-tight text-slate-900 dark:text-white">Customers</h1>
           <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">Manage your customer list and outstanding balances.</p>
         </div>
-        <div className="flex items-center gap-4">
-          <FeatureGate feature={FEATURE_KEYS.DATA_EXPORT_IMPORT} mode="lock">
-            <ExportOptions onExport={(type) => console.log(`Exporting Customers as ${type}`)} />
-          </FeatureGate>
-          <Button variant='primary' onClick={() => setIsModalOpen(true)}>
+        <div className="flex items-center gap-2 w-full md:w-auto justify-between md:justify-start">
+          <div className="flex-1 md:flex-none">
+            <FeatureGate feature={FEATURE_KEYS.DATA_EXPORT_IMPORT} mode="lock">
+              <ExportOptions onExport={(type) => console.log(`Exporting Customers as ${type}`)} />
+            </FeatureGate>
+          </div>
+          <Button variant='primary' onClick={() => setIsModalOpen(true)} className="flex-1 md:flex-none justify-center">
             <span className="material-symbols-outlined text-lg mr-2 font-bold">person_add</span>
             Add Customer
           </Button>

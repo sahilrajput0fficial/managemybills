@@ -13,7 +13,7 @@ const AnalyticsChart = ({ data = [], loading }) => {
   ];
 
   return (
-    <div className="relative bg-white dark:bg-slate-800 p-5 rounded-xl border border-slate-200 dark:border-slate-700 shadow-sm flex flex-col h-full min-h-[250px]">
+    <div className="relative bg-white dark:bg-slate-800 p-4 sm:p-5 rounded-xl border border-slate-200 dark:border-slate-700 shadow-sm flex flex-col h-full min-h-[250px]">
       <div className="flex items-center justify-between mb-6">
         <h4 className="text-sm font-bold text-slate-900 dark:text-white">Sales vs Purchases</h4>
         <div className="flex items-center gap-4 text-[10px] font-bold">

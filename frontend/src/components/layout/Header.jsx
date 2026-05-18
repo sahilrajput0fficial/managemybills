@@ -60,9 +60,11 @@ const Header = ({ onMenuToggle }) => {
           <div className="hidden md:flex size-8 items-center justify-center rounded-lg bg-slate-200 dark:bg-slate-800">
             <span className="material-symbols-outlined text-[#372fa2] dark:text-slate-400 text-[20px]">payments</span>
           </div>
-          <div className="flex flex-col">
-            <h2 className="text-sm font-black leading-tight text-slate-900 dark:text-white uppercase italic tracking-tight">{activeCompany?.name || 'No Company'}</h2>
-            <span className="text-[10px] text-slate-500 uppercase font-black tracking-widest">Active Workspace</span>
+          <div className="flex flex-col min-w-0">
+            <h2 className="text-sm font-black leading-tight text-slate-900 dark:text-white uppercase italic tracking-tight max-w-[120px] sm:max-w-[200px] md:max-w-none truncate" title={activeCompany?.name || 'No Company'}>
+              {activeCompany?.name || 'No Company'}
+            </h2>
+            <span className="text-[10px] text-slate-500 uppercase font-black tracking-widest whitespace-nowrap">Active Workspace</span>
           </div>
         </div>
 
@@ -76,9 +78,8 @@ const Header = ({ onMenuToggle }) => {
           />
         </div>
       </div>
-
       <div className="flex items-center gap-3">
-        <button className="flex h-10 w-10 items-center justify-center rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors text-slate-500 dark:text-slate-400" title="Help">
+        <button className="hidden sm:flex h-10 w-10 items-center justify-center rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors text-slate-500 dark:text-slate-400" title="Help">
           <span className="material-symbols-outlined">help</span>
         </button>
         <button className="flex h-10 w-10 items-center justify-center rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors text-slate-500 dark:text-slate-400 relative" title="Notifications">

@@ -173,11 +173,11 @@ const DateRangePicker = ({
   );
 
   return (
-    <div className="relative" ref={containerRef}>
+    <div className="relative w-full sm:w-auto" ref={containerRef}>
       <button
         type="button"
         onClick={handleToggle}
-        className="flex items-center gap-2 px-3 py-2 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg hover:border-primary transition-all text-left min-w-[200px] shadow-sm"
+        className="flex items-center gap-2 px-3 py-2 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg hover:border-primary transition-all text-left w-full sm:w-auto sm:min-w-[200px] shadow-sm"
       >
         <span className="material-symbols-outlined text-slate-400 text-[18px]">
           calendar_month

@@ -95,3 +95,8 @@ body {
     scrollbar-width: none;
   }
 }
+
+/* Form mode responsive bottom nav hiding */
+body.form-mode-active .mobile-bottom-nav {
+  display: none !important;
+}

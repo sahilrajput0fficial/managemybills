@@ -150,7 +150,7 @@ const InventoryItems = () => {
 
   return (
     <div className="animate-in fade-in slide-in-from-bottom-2 duration-500 pb-10">
-      <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-8">
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 mb-8 w-full">
         <div>
           <h1 className="text-2xl font-extrabold tracking-tight text-slate-900 dark:text-white">Inventory Items</h1>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 flex items-center gap-2">
@@ -158,30 +158,30 @@ const InventoryItems = () => {
             {totalProducts.toLocaleString()} Items found in inventory
           </p>
         </div>
-        <div className="flex items-center gap-2 flex-wrap">
+        <div className="flex items-center gap-2 flex-wrap w-full lg:w-auto justify-between lg:justify-start">
           <FeatureGate feature={FEATURE_KEYS.DATA_EXPORT_IMPORT} mode="lock">
-            <Button variant="secondary" className="h-9 px-3 shadow-sm">
+            <Button variant="secondary" className="h-9 px-3 shadow-sm flex-1 sm:flex-none justify-center">
               <span className="material-symbols-outlined text-[18px] mr-1.5 font-bold text-red-500">picture_as_pdf</span>
               PDF
             </Button>
           </FeatureGate>
           <FeatureGate feature={FEATURE_KEYS.DATA_EXPORT_IMPORT} mode="lock">
-            <Button variant="secondary" className="h-9 px-3 shadow-sm">
+            <Button variant="secondary" className="h-9 px-3 shadow-sm flex-1 sm:flex-none justify-center">
               <span className="material-symbols-outlined text-[18px] mr-1.5 font-bold text-emerald-500">description</span>
               Excel
             </Button>
           </FeatureGate>
           <FeatureGate feature={FEATURE_KEYS.DATA_EXPORT_IMPORT} mode="lock">
-            <Button variant="secondary" className="h-9 px-3 shadow-sm" onClick={() => setIsImportModalOpen(true)}>
+            <Button variant="secondary" className="h-9 px-3 shadow-sm flex-1 sm:flex-none justify-center" onClick={() => setIsImportModalOpen(true)}>
               <span className="material-symbols-outlined text-[18px] mr-1.5 font-bold text-slate-400">upload</span>
               Import
             </Button>
           </FeatureGate>
-          <Button variant="primary" className="h-9 px-4 shadow-md shadow-primary/10" onClick={() => setIsAddItemModalOpen(true)}>
+          <Button variant="primary" className="h-9 px-4 shadow-md shadow-primary/10 flex-1 sm:flex-none justify-center whitespace-nowrap" onClick={() => setIsAddItemModalOpen(true)}>
             <span className="material-symbols-outlined text-[18px] mr-1.5 font-bold">bolt</span>
             Quick Create
           </Button>
-          <Button variant="primary" className="h-9 px-4 shadow-md shadow-primary/10" onClick={() => setIsAddItemModalOpen(true)}>
+          <Button variant="primary" className="h-9 px-4 shadow-md shadow-primary/10 flex-1 sm:flex-none justify-center whitespace-nowrap" onClick={() => setIsAddItemModalOpen(true)}>
             <span className="material-symbols-outlined text-[18px] mr-1.5 font-bold">add_circle</span>
             Add Item
           </Button>

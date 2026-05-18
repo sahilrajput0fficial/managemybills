@@ -86,27 +86,29 @@ const DashboardOverview = () => {
           <p className="text-xs text-slate-500 mt-0.5">Real-time performance and operational insights.</p>
         </div>
 
-        <div className="flex flex-wrap items-center bg-white dark:bg-slate-800 p-1 rounded-xl border border-slate-200 dark:border-slate-700 shadow-sm">
-          <button
-            onClick={() => setFilterRange('this_month')}
-            className={`px-3.5 py-1.5 text-xs font-semibold rounded-lg transition-all ${filterRange === 'this_month' ? 'bg-primary text-white shadow-sm shadow-primary/20' : 'text-slate-500 hover:text-slate-700 dark:hover:text-slate-300'}`}
-          >
-            This Month
-          </button>
-          <button
-            onClick={() => setFilterRange('last_month')}
-            className={`px-3.5 py-1.5 text-xs font-semibold rounded-lg transition-all ${filterRange === 'last_month' ? 'bg-primary text-white shadow-sm shadow-primary/20' : 'text-slate-500 hover:text-slate-700 dark:hover:text-slate-300'}`}
-          >
-            Last Month
-          </button>
-          <button
-            onClick={() => setFilterRange('this_year')}
-            className={`px-3.5 py-1.5 text-xs font-semibold rounded-lg transition-all ${filterRange === 'this_year' ? 'bg-primary text-white shadow-sm shadow-primary/20' : 'text-slate-500 hover:text-slate-700 dark:hover:text-slate-300'}`}
-          >
-            This Year
-          </button>
-          <div className="h-5 w-[1px] bg-slate-200 dark:bg-slate-700 mx-1.5"></div>
-          <div className="flex items-center gap-2 px-3 py-1.5 rounded-lg border border-slate-100 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-900/50 cursor-default">
+        <div className="flex flex-col sm:flex-row sm:items-center gap-3">
+          <div className="flex items-center bg-white dark:bg-slate-800 p-1 rounded-xl border border-slate-200 dark:border-slate-700 shadow-sm w-full sm:w-auto">
+            <button
+              onClick={() => setFilterRange('this_month')}
+              className={`flex-1 sm:flex-none text-center px-3.5 py-1.5 text-xs font-semibold rounded-lg transition-all ${filterRange === 'this_month' ? 'bg-primary text-white shadow-sm shadow-primary/20' : 'text-slate-500 hover:text-slate-700 dark:hover:text-slate-300'}`}
+            >
+              This Month
+            </button>
+            <button
+              onClick={() => setFilterRange('last_month')}
+              className={`flex-1 sm:flex-none text-center px-3.5 py-1.5 text-xs font-semibold rounded-lg transition-all ${filterRange === 'last_month' ? 'bg-primary text-white shadow-sm shadow-primary/20' : 'text-slate-500 hover:text-slate-700 dark:hover:text-slate-300'}`}
+            >
+              Last Month
+            </button>
+            <button
+              onClick={() => setFilterRange('this_year')}
+              className={`flex-1 sm:flex-none text-center px-3.5 py-1.5 text-xs font-semibold rounded-lg transition-all ${filterRange === 'this_year' ? 'bg-primary text-white shadow-sm shadow-primary/20' : 'text-slate-500 hover:text-slate-700 dark:hover:text-slate-300'}`}
+            >
+              This Year
+            </button>
+          </div>
+
+          <div className="flex items-center gap-2 px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 shadow-sm w-full sm:w-auto justify-center sm:justify-start">
             <span className="material-symbols-outlined text-sm text-slate-400">calendar_today</span>
             <span className="text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-tight">
               {formatDate(currentRangeDates.startDate)} - {formatDate(currentRangeDates.endDate)}
@@ -159,7 +161,7 @@ const DashboardOverview = () => {
       )}
 
       {/* KPI Cards Grid */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <Card
           title="Total Sales"
           value={`₹${parseFloat(stats.total_sales || 0).toLocaleString()}`}
@@ -198,7 +200,7 @@ const DashboardOverview = () => {
         />
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <Card
           title="Purchases"
           value={`₹${parseFloat(stats.total_purchases || 0).toLocaleString()}`}

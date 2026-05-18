@@ -15,7 +15,7 @@ const LedgerTab = ({ ledger, formatCurrency }) => {
   }
 
   return (
-    <div className="border border-slate-100 dark:border-slate-800 rounded-2xl overflow-hidden animate-in fade-in slide-in-from-bottom-2 duration-500">
+    <div className="border border-slate-100 dark:border-slate-800 rounded-2xl overflow-x-auto custom-scrollbar whitespace-nowrap animate-in fade-in slide-in-from-bottom-2 duration-500">
       <Table>
         <THead>
           <TR className="bg-slate-50/80 dark:bg-slate-800/50">

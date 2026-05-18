@@ -149,14 +149,14 @@ const CreateParty = ({ isOpen, onClose, onSave, type: defaultType = 'Customer', 
       isOpen={isOpen}
       onClose={onClose}
       title={
-        <div className="flex items-center justify-between w-full pr-10">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 w-full pr-6 md:pr-10">
           <div className="flex items-center gap-3">
-            <div className="size-10 rounded-xl bg-primary/10 flex items-center justify-center text-primary group transition-all hover:bg-primary hover:text-white">
+            <div className="size-10 rounded-xl bg-primary/10 flex items-center justify-center text-primary group transition-all hover:bg-primary hover:text-white shrink-0">
               <span className="material-symbols-outlined text-[24px] font-bold group-hover:scale-110 transition-transform">{editMode ? 'edit' : 'person_add'}</span>
             </div>
-            <span className="text-2xl font-black tracking-tight text-slate-900 dark:text-white uppercase">{editMode ? 'Edit Party' : 'Add Party'}</span>
+            <span className="text-xl sm:text-2xl font-black tracking-tight text-slate-900 dark:text-white uppercase">{editMode ? 'Edit Party' : 'Add Party'}</span>
           </div>
-          <div className="flex items-center gap-6">
+          <div className="flex items-center gap-3 sm:gap-6 flex-wrap">
             <div className="flex items-center gap-4 bg-slate-100 dark:bg-slate-800/50 p-1 rounded-lg border border-slate-200 dark:border-slate-700">
               <Radio
                 label="Customer"
@@ -181,15 +181,15 @@ const CreateParty = ({ isOpen, onClose, onSave, type: defaultType = 'Customer', 
       }
       maxWidth="max-w-4xl"
       footer={
-        <div className="flex items-center justify-between w-full p-2">
-          <Button variant="outline" onClick={onClose} className="px-8 h-12 text-[11px] font-black uppercase tracking-widest border-2 hover:bg-slate-50 transition-all">
+        <div className="flex flex-col-reverse sm:flex-row sm:items-center justify-between gap-3 w-full p-2">
+          <Button variant="outline" onClick={onClose} className="px-8 h-12 text-[11px] font-black uppercase tracking-widest border-2 hover:bg-slate-50 transition-all w-full sm:w-auto justify-center">
             Cancel
           </Button>
-          <div className="flex gap-4">
-            <Button variant="secondary" onClick={handleSaveAndNew} className="px-8 h-12 text-[11px] font-black uppercase tracking-widest border-2 border-slate-200 shadow-sm">
+          <div className="flex flex-col sm:flex-row gap-2 sm:gap-4 w-full sm:w-auto">
+            <Button variant="secondary" onClick={handleSaveAndNew} className="px-8 h-12 text-[11px] font-black uppercase tracking-widest border-2 border-slate-200 shadow-sm w-full sm:w-auto justify-center">
               Save & New
             </Button>
-            <Button onClick={handleSubmit} className="px-12 h-12 text-[11px] font-black uppercase tracking-[0.2em] shadow-xl shadow-primary/25 bg-primary hover:bg-primary/90">
+            <Button onClick={handleSubmit} className="px-12 h-12 text-[11px] font-black uppercase tracking-[0.2em] shadow-xl shadow-primary/25 bg-primary hover:bg-primary/90 w-full sm:w-auto justify-center">
               <span className="material-symbols-outlined text-lg mr-2 font-bold">check_circle</span>
               Save Party
             </Button>

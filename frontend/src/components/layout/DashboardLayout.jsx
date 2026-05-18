@@ -69,7 +69,7 @@ const DashboardLayout = ({ children }) => {
         <div className="flex flex-col flex-1 min-w-0 h-full relative overflow-hidden">
           <Header onMenuToggle={toggleMobileMenu} />
           
-          <main className="flex-1 overflow-y-auto bg-background-light dark:bg-background-dark p-6 transition-colors duration-300 custom-scrollbar">
+          <main className="flex-1 overflow-y-auto bg-background-light dark:bg-background-dark p-3 sm:p-6 transition-colors duration-300 custom-scrollbar">
             <div className="max-w-7xl mx-auto min-h-full">
               {children || <Outlet />}
             </div>

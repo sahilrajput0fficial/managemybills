@@ -7,8 +7,8 @@ const ProfileTabs = ({ activeTab, onTabChange, partyType = 'Customer' }) => {
   const tabs = [...baseTabs, ...extraTabs];
 
   return (
-    <div className="flex items-center border-b border-slate-100 dark:border-slate-800 w-full mb-8">
-      <div className="flex gap-8">
+    <div className="flex items-center border-b border-slate-100 dark:border-slate-800 w-full mb-8 overflow-x-auto custom-scrollbar scrollbar-none whitespace-nowrap">
+      <div className="flex gap-6 sm:gap-8 pb-px">
         {tabs.map((tab) => {
           const isActive = activeTab === tab;
           
